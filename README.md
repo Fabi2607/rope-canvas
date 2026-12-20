@@ -51,6 +51,11 @@ CONTENT=none npm run dev                       # also works for the development 
 
 The site is the Cloudflare Pages project `rope-canvas` (https://rope-canvas.pages.dev). Log in once with `npx wrangler login`. Do not run `wrangler deploy`: it may set the project up as a Worker and publish `dist/`.
 
+Forgejo does this by itself: `.forgejo/workflows/deploy.yml` checks every push and publishes `main`. It needs a runner with the label `docker` and two secrets under Settings → Actions → Secrets:
+
+- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token with only the permission Account → Cloudflare Pages → Edit
+- `CLOUDFLARE_ACCOUNT_ID`: the account ID from the Cloudflare dashboard
+
 ## Keys
 
 | Key | Action |
