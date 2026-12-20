@@ -1,4 +1,5 @@
 import { PETZL_CARABINERS } from '../model/petzl'
+import { PETZL_PULLEYS, type PulleyLook } from '../model/petzl-pulleys'
 import { CarabinerArt, type Looks } from './carabiners'
 import type { Art } from './symbols'
 
@@ -68,7 +69,34 @@ const carabinerArt = PETZL_CARABINERS.map(({ id, shape }): [string, Art] => {
   return [id, { back: <CarabinerArt shape={shape} looks={looks} /> }]
 })
 
+const TONES: Record<PulleyLook['tone'], [fill: string, shade: string]> = {
+  yellow: ['#f6b81c', '#c98b06'], orange: ['#f39a1e', '#c06d0b'], red: ['#d2232f', '#9c1520'], grey: ['#aeb3b8', '#80878e'],
+}
+/** A pulley from its measured outlines: black parts and the sheave behind the rope, the side plate in front. */
+function pulleyArt({ tone, back, front, frontDark, metal, wheels, pins }: PulleyLook, double: boolean): Art {
+  const [fill, shade] = TONES[tone]
+  const pin = ([x, y, r]: [number, number, number], i: number) => <Pin key={i} x={x} y={y} r={r} />
+  return {
+    back: (
+      <>
+        {back.map((d, i) => <path key={i} d={d} fillRule="evenodd" fill={BLACK} {...line} strokeWidth={1} />)}
+        {wheels.map((w, i) => <g key={i}><Wheel x={w.x} y={w.y} r={w.r} />{double && <circle cx={w.x} cy={w.y} r={w.r * 0.6} fill="none" stroke={SILVER_DARK} strokeWidth={1} />}</g>)}
+      </>
+    ),
+    front: (
+      <>
+        {front.map((d, i) => <path key={i} d={d} fillRule="evenodd" fill={fill} {...line} strokeWidth={1} />)}
+        {front.map((d, i) => <path key={`e${i}`} d={d} fillRule="evenodd" fill="none" stroke={shade} strokeWidth={0.6} transform="translate(0.5 0.6)" opacity={0.5} />)}
+        {frontDark.map((d, i) => <path key={`d${i}`} d={d} fillRule="evenodd" fill={BLACK} {...line} strokeWidth={1} />)}
+        {metal.map((d, i) => <path key={`m${i}`} d={d} fillRule="evenodd" fill={SILVER} {...line} strokeWidth={0.8} />)}
+        {pins.map(pin)}
+      </>
+    ),
+  }
+}
+
 export const PETZL_ART: Record<string, Art> = {
+  ...Object.fromEntries(PETZL_PULLEYS.map((p) => [p.id, pulleyArt(p.look, p.kind === 'pulley-double')])),
   ...Object.fromEntries(carabinerArt),
   'petzl-stop': {
     back: (
