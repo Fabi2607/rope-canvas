@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-import { KNOT_EYE } from '../model/catalog'
-import { LOAD_SHARING, TIED, type KnotRun, type TiedStrand } from '../model/knots'
+import { CORD, SHARING, TIED, type KnotRun, type Tied } from '../model/knots'
 
 /*
  * Original RopeCanvas artwork. Coordinates match the boxes and ports in model/catalog.ts.
@@ -85,24 +84,25 @@ const Litter = () => (
 
 const disc = (fill: string, inner: ReactNode): Art => ({ front: <><circle r={12} fill={fill} />{inner}</> })
 
-const Runs = ({ runs, pale }: { runs: KnotRun[]; pale?: boolean }) => (
+/** `pale` is the rope drawn lighter, to tell two ropes apart. */
+const Runs = ({ runs, pale, scale = 1 }: { runs: KnotRun[]; pale?: number; scale?: number }) => (
   <g fill="none" strokeLinejoin="round">
-    {runs.map((r) => (
-      <g key={r.d}>
-        <path d={r.d} stroke={INK} strokeWidth={6} /><path d={r.d} stroke="currentColor" strokeWidth={4} />
-        {/* The second of two ropes is lighter. */}
-        {pale && <path d={r.d} stroke="#fff" strokeWidth={4} opacity={0.55} />}
-        <path d={r.d} stroke={pale ? INK : '#fff'} strokeWidth={1.3} strokeDasharray="2.5 5" strokeDashoffset={r.from} opacity={pale ? 0.4 : 0.75} />
-      </g>
-    ))}
+    {runs.map((r) => {
+      const light = r.strand === pale
+      return (
+        <g key={r.d}>
+          <path d={r.d} stroke={INK} strokeWidth={6 * scale} /><path d={r.core} stroke="currentColor" strokeWidth={4 * scale} />
+          {light && <path d={r.core} stroke="#fff" strokeWidth={4 * scale} opacity={0.55} />}
+          <path d={r.d} stroke={light ? INK : '#fff'} strokeWidth={1.3 * scale} strokeDasharray={`${2.5 * scale} ${5 * scale}`} strokeDashoffset={r.from} opacity={light ? 0.4 : 0.75} />
+        </g>
+      )
+    })}
   </g>
 )
 /** Over the ropes, which end below it. */
-const tied = (strands: TiedStrand[], two = false): Art => ({
-  front: <>{(['under', 'over'] as const).flatMap((pass) => strands.map((s, i) => <Runs key={`${pass}${i}`} runs={s[pass]} pale={two && i === 1} />))}</>,
-})
+const tied = (t: Tied, pale?: number, scale?: number): Art => ({ ...(t.behind.length ? { back: <Runs runs={t.behind} pale={pale} scale={scale} /> } : {}), front: <Runs runs={t.runs} pale={pale} scale={scale} /> })
 /** A hitch goes round the bar of a connector: place it before the connector. */
-const hitch = ([s]: TiedStrand[]): Art => ({ back: <Runs runs={s.under} />, front: <Runs runs={s.over} /> })
+const hitch = (t: Tied, scale?: number): Art => ({ back: <Runs runs={t.behind} scale={scale} />, front: <Runs runs={t.runs} scale={scale} /> })
 const Sleeve = ({ x, y, turn = 0 }: { x: number; y: number; turn?: number }) => (
   <g transform={`translate(${x} ${y}) rotate(${turn})`}><rect x={-4.5} y={-8.5} width={9} height={17} rx={2} fill={STEEL_DARK} {...line} /><path d="M-1.7 -5.5V5.5M1.7 -5.5V5.5" stroke={INK} strokeWidth={1} /></g>
 )
@@ -213,30 +213,12 @@ export const ART: Record<string, Art> = {
   'double-eight': tied(TIED['double-eight']),
   'bowline-bight': tied(TIED['bowline-bight']),
   butterfly: tied(TIED.butterfly),
-  'flat-overhand': tied(TIED['flat-overhand'], true),
+  'flat-overhand': tied(TIED['flat-overhand'], 1),
   'clove-hitch': hitch(TIED['clove-hitch']),
   'munter-hitch': hitch(TIED['munter-hitch']),
-  autoblock: {
-    front: (
-      <>
-        <Tube d="M7 -19Q12 4 1.5 30" w={3.4} color="currentColor" />
-        {[0, 1, 2, 3, 4].map((i) => <Tube key={i} d={`M-7 ${-13 + i * 5.6}L7 ${-18 + i * 5.6}`} w={3.4} color="currentColor" />)}
-        <Tube d="M-7 10Q-8 22 -1.5 30" w={3.4} color="currentColor" />
-      </>
-    ),
-  },
+  autoblock: hitch(TIED.autoblock, CORD),
 
-  'load-sharing-knot': {
-    // Over the ropes: the loops to the anchor points end below the last turn.
-    front: (
-      <g transform={`translate(0 ${KNOT_EYE}) rotate(-90)`} fill="none" strokeLinejoin="round">
-        <path d={LOAD_SHARING.outline} stroke={INK} strokeWidth={6} />
-        {[...LOAD_SHARING.under, ...LOAD_SHARING.over].map((r) => (
-          <g key={r.d}><path d={r.d} stroke={INK} strokeWidth={6} /><path d={r.d} stroke="currentColor" strokeWidth={4} /><path d={r.d} stroke="#fff" strokeWidth={1.3} strokeDasharray="2.5 5" strokeDashoffset={r.from} opacity={0.75} /></g>
-        ))}
-      </g>
-    ),
-  },
+  'load-sharing-knot': tied(TIED['load-sharing-knot'], undefined, SHARING.scale),
 
   pulley: pulley(STEEL, false),
   'pulley-capture': pulley(RED, true),
@@ -299,9 +281,7 @@ export const ART: Record<string, Art> = {
   'rope-clamp': {
     front: <><path d="M-14 -12H14V2Q10 5 8 18a8 7 0 0 1 -16 0Q-10 5 -14 2Z" fill={ORANGE} {...line} /><path d="M-8 -4L7 -6L4 5L-4 4Z" fill={INK} {...line} /><Hole y={18} r={3.8} /></>,
   },
-  'friction-hitch': {
-    front: <><Tube d="M-7 4Q-8 18 0 25Q8 18 7 4" w={3} color="#4caf50" /><Tube d="M-9 -11L-6 4M-3 -11L0 4M3 -11L6 4" w={3.4} color="#4caf50" /><Tube d="M-9 -2H9" w={3} color="#4caf50" /></>,
-  },
+  'friction-hitch': hitch(TIED['friction-hitch'], CORD),
 
   'rescuer-standing': {
     back: (

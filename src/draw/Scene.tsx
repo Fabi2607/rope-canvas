@@ -1,7 +1,7 @@
-import { memo, useId, type ReactNode } from 'react'
+import { Fragment, memo, useId, type ReactNode } from 'react'
 import { gearType } from '../model/catalog'
 import {
-  ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, dist, gearBox, gearLabelAnchor, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit,
+  ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, dist, gearBox, gearLabelAnchor, gearPorts, labelInside, len, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit, type Box, type PathNode,
 } from '../model/geometry'
 import { KNOTS } from '../model/knots'
 import { layerOf } from '../model/ops'
@@ -50,12 +50,12 @@ const knotScale = (r: Rope) => (ropeWidth(r) + 2) / 6
 const knotRoom = (r: Rope, end: RopeEnd) => (KNOTS[end]?.length ?? 0) * knotScale(r)
 
 /** A strand with its outline and twist marks, the same for plain rope and knots. */
-function Strand({ d, rope, scale = 1, from = 0 }: { d: string; rope: Rope; scale?: number; from?: number }) {
+function Strand({ d, core = d, rope, scale = 1, from = 0 }: { d: string; core?: string; rope: Rope; scale?: number; from?: number }) {
   const w = ropeWidth(rope)
   return (
     <>
       <path d={d} stroke={INK} strokeWidth={(w + 2) / scale} />
-      <path d={d} stroke={rope.color} strokeWidth={w / scale} />
+      <path d={core} stroke={rope.color} strokeWidth={w / scale} />
       {rope.weight === 'rope' && <path d={d} stroke="#fff" strokeWidth={1.3 / scale} strokeDasharray={`${2.5 / scale} ${5 / scale}`} strokeDashoffset={from} opacity={0.75} />}
     </>
   )
@@ -73,13 +73,41 @@ function KnotView({ end, at, cut, rope }: { end: RopeEnd; at: Vec; cut: Vec; rop
   return (
     <g transform={`translate(${at.x} ${at.y}) rotate(${turn}) scale(${scale})`} fill="none" strokeLinejoin="round">
       {rope.highlight && <path d={k.outline} stroke={HALO} strokeWidth={14} strokeLinecap="round" />}
-      <path d={k.outline} stroke={INK} strokeWidth={6} />
-      {[...k.under, ...k.over].map((r) => <Strand key={r.from} d={r.d} from={r.from} rope={rope} scale={strand} />)}
+      {k.runs.map((r) => <Strand key={r.from} d={r.d} core={r.core} from={r.from} rope={rope} scale={strand} />)}
     </g>
   )
 }
 
-function RopeView({ rope, items, labels }: { rope: Rope; items: Item[]; labels: boolean }) {
+const LOOPS = new Set<RopeEnd>(['eight-loop', 'bowline', 'overhand-loop', 'slip-loop'])
+const inBox = (p: Vec, b: Box) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h
+
+/**
+ * A rope tied to a connector, or bending round it, goes through it: one of its two legs lies behind
+ * the bar. There the connector is drawn once more over the rope.
+ */
+function Through({ rope, items, nodes, uid }: { rope: Rope; items: Item[]; nodes: PathNode[]; uid: string }) {
+  const end = nodes.length - 1
+  const closed = end > 1 && rope.start === 'none' && rope.end === 'none' && dist(nodes[0], nodes[end]) < 0.01
+  return rope.nodes.map((n, i) => {
+    const knot = !i ? rope.start : i === end ? rope.end : 'none'
+    const g = items.find((o): o is Gear => o.type === 'gear' && (n.attach ? o.id === n.attach.gear : LOOPS.has(knot) && gearType(o.kind)?.category === 'Connectors' && inBox(nodes[i], gearBox(o))))
+    if (!g || (n.attach && !gearPorts(g).find((p) => p.id === n.attach!.port)?.bar)) return null
+    if (closed ? i === end : (!i && rope.start === 'none') || (i === end && rope.end === 'none')) return null
+    const back = nodes[i - 1] ?? nodes[closed ? end - 1 : i + 1], on = nodes[i + 1] ?? nodes[i - 1]
+    const way = !closed && (!i || i === end) ? sub(i ? nodes[i - 1] : nodes[1], nodes[i]) : add(unit(sub(back, nodes[i])), unit(sub(on, nodes[i])))
+    if (len(way) < 0.2) return null // straight past the bar
+    const id = `${uid}${rope.id}-${i}`, s = ropeWidth(rope) / 4
+    return (
+      <Fragment key={i}>
+        {/* A mask, not a clip path: a clipped outline would shimmer through along the edge. */}
+        <mask id={id} maskUnits="userSpaceOnUse" x={nodes[i].x - 40} y={nodes[i].y - 40} width={80} height={80}><rect fill="#fff" x={-5} y={0.5} width={16} height={13 * Math.max(1, s)} transform={`translate(${nodes[i].x} ${nodes[i].y}) rotate(${(Math.atan2(way.y, way.x) * 180) / Math.PI})`} /></mask>
+        <g mask={`url(#${id})`}><g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>{artOf(g)?.back}</g></g>
+      </Fragment>
+    )
+  })
+}
+
+function RopeView({ rope, items, labels, uid }: { rope: Rope; items: Item[]; labels: boolean; uid: string }) {
   const nodes = resolveNodes(rope, items)
   const s = ropeShape(nodes, { start: knotRoom(rope, rope.start), end: knotRoom(rope, rope.end) })
   const w = ropeWidth(rope)
@@ -93,6 +121,7 @@ function RopeView({ rope, items, labels }: { rope: Rope; items: Item[]; labels: 
       </g>
       <KnotView end={rope.start} at={first} cut={s.startCut} rope={rope} />
       <KnotView end={rope.end} at={last} cut={s.endCut} rope={rope} />
+      <Through rope={rope} items={items} nodes={nodes} uid={uid} />
       {rope.start === 'arrow' && <ArrowEnd at={first} dir={s.startDir} color={rope.color} />}
       {rope.end === 'arrow' && <ArrowEnd at={last} dir={s.endDir} color={rope.color} />}
       {labels && rope.label && at && <text x={at.x + 9} y={at.y - 7} fontSize={GEAR_LABEL_SIZE} fill={INK} {...outlined}>{rope.label}</text>}
@@ -229,7 +258,7 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
         </Faded>
       ))}
       {/* Attachments are looked up in all items: hiding the gear layer must not move ropes. */}
-      {of('rope').map((r) => <Faded key={r.id} item={r}><RopeView rope={r} items={items} labels={labels} /></Faded>)}
+      {of('rope').map((r) => <Faded key={r.id} item={r}><RopeView rope={r} items={items} labels={labels} uid={`${uid}${labels ? '' : 'i'}`} /></Faded>)}
       {solid.map((g) => front(g, labels))}
       {of('rope').filter((r) => r.nodes.some((n) => n.over)).map((r) => <Faded key={r.id} item={r}><RopeInFront rope={r} items={items} /></Faded>)}
     </>

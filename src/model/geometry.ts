@@ -20,10 +20,10 @@ export const rotate = (a: Vec, deg: number): Vec => {
 export const gearPoint = (g: Gear, p: Vec): Vec =>
   add(g, rotate({ x: p.x * g.scale * (g.flip ? -1 : 1), y: p.y * g.scale }, g.rot))
 
-export interface WorldPort extends Vec { id: string; r: number; gear: string; bar?: true }
+export interface WorldPort extends Vec { id: string; r: number; gear: string; bar?: true; lead?: Vec }
 
 export const gearPorts = (g: Gear): WorldPort[] =>
-  (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar }))
+  (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar, ...(p.lead && { lead: unit(sub(gearPoint(g, add(p, p.lead)), gearPoint(g, p))) }) }))
 
 export function findPort(items: Item[], at: Attach): WorldPort | undefined {
   const g = items.find((i): i is Gear => i.id === at.gear && i.type === 'gear')
@@ -32,7 +32,7 @@ export function findPort(items: Item[], at: Attach): WorldPort | undefined {
 
 // ---------------------------------------------------------------- rope path
 
-export interface PathNode extends Vec { r: number; bend?: Vec; flip?: boolean }
+export interface PathNode extends Vec { r: number; bend?: Vec; flip?: boolean; lead?: Vec }
 
 /** Rope nodes with attachments looked up. Rope ends meet the port centre, except on a sling: that has no ends. */
 export function resolveNodes(rope: Rope, items: Item[]): PathNode[] {
@@ -41,7 +41,7 @@ export function resolveNodes(rope: Rope, items: Item[]): PathNode[] {
   return rope.nodes.map((n, i) => {
     const port = n.attach && findPort(items, n.attach)
     const inner = sling || (i > 0 && i < rope.nodes.length - 1)
-    return { x: port?.x ?? n.x, y: port?.y ?? n.y, r: inner ? (port?.r ?? 0) : 0, bend: n.bend, flip: n.flip }
+    return { x: port?.x ?? n.x, y: port?.y ?? n.y, r: inner ? (port?.r ?? 0) : 0, bend: n.bend, flip: n.flip, lead: inner ? undefined : port?.lead }
   })
 }
 
@@ -77,6 +77,10 @@ function tangent(a: Vec, ra: number, b: Vec, rb: number): [Vec, Vec] {
 
 /** Rope does not fold at a waypoint. This is how far before and after it the curve begins. */
 const CORNER = 9
+/** Within this length a rope turns from the way a knot's strand leaves to its own. */
+const LEAD = 34
+/** It starts this much inside the knot, so that the joint does not show. */
+const LAP = 1.5
 
 const f = (n: number) => String(Math.round(n * 100) / 100)
 const xy = (p: Vec) => `${f(p.x)} ${f(p.y)}`
@@ -112,16 +116,31 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
   const mids: Vec[] = []
   let d = ''
   let last: Vec | null = null
+  let lastWay: Vec = { x: 1, y: 0 }
+  let firstWay: Vec = lastWay
   let startDir = empty.startDir
   let endDir = empty.endDir
   let { startCut, endCut } = empty
   let first: Vec | null = null
-  const rounded = (i: number) => !signed[i] && (closed || (i > 0 && i < segs))
+  /** Ways into and out of a waypoint. Where they agree, the rope is smooth already. */
+  const ways = (i: number): [Vec, Vec] => {
+    const before = i ? i - 1 : segs - 1, after = i < segs ? i : 0
+    return [unit(sub(nodes[i], ctrl(before) ?? nodes[before])), unit(sub(ctrl(after) ?? nodes[after + 1], nodes[i]))]
+  }
+  const rounded = (i: number) => {
+    if (signed[i] || !(closed || (i > 0 && i < segs))) return false
+    const [a, b] = ways(i)
+    return a.x * b.x + a.y * b.y < 0.996
+  }
 
   /** Leads the rope round node i, from the end of one segment to the start of the next. */
-  const turnAt = (i: number, from: Vec, to: Vec, seg: number) => {
-    const c = nodes[i]
+  const turnAt = (i: number, from: Vec, to: Vec, seg: number, wayIn: Vec, wayOut: Vec) => {
+    let c: Vec = nodes[i]
     if (rounded(i)) {
+      // Bent sections do not point at the waypoint: turn where their directions meet.
+      const k = cross(wayIn, wayOut), gap = sub(to, from)
+      const [p, q] = Math.abs(k) < 0.05 ? [0, 0] : [cross(gap, wayOut) / k, cross(gap, wayIn) / -k]
+      if (p > 0 && q > 0 && p < 3 * CORNER && q < 3 * CORNER) c = add(from, mul(wayIn, p))
       d += `Q${xy(c)} ${xy(to)}`
       for (const t of [0.25, 0.5, 0.75]) push(add(add(mul(from, (1 - t) ** 2), mul(c, 2 * t * (1 - t))), mul(to, t * t)), seg)
       return
@@ -153,8 +172,11 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
       : add(mul(p, 1 - t), mul(q, t))
     const most = dist(p, q) * (segs === 1 && room.start && room.end ? 0.45 : 0.85)
     const corner = Math.min(CORNER, dist(p, q) * 0.35)
-    const cut0 = rounded(i) ? corner : i === 0 ? Math.min(room.start, most) : 0
-    const cut1 = rounded(i + 1) ? corner : i === segs - 1 ? Math.min(room.end, most) : 0
+    const lead = Math.min(LEAD, dist(p, q) * 0.35)
+    const leadIn = i === 0 && !closed && !room.start ? a.lead : undefined
+    const leadOut = i === segs - 1 && !closed && !room.end ? b.lead : undefined
+    const cut0 = rounded(i) ? corner : leadIn ? lead : i === 0 ? Math.min(room.start, most) : 0
+    const cut1 = rounded(i + 1) ? corner : leadOut ? lead : i === segs - 1 ? Math.min(room.end, most) : 0
     let t0 = 0, t1 = 1
     while (t0 < 0.9 && dist(at(t0), p) < cut0) t0 += 0.002
     while (t1 > t0 + 0.05 && dist(at(t1), q) < cut1) t1 -= 0.002
@@ -162,20 +184,29 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
     if (i === 0) startCut = from0
     if (i === segs - 1) endCut = to1
 
-    if (!last) { d += `M${xy(from0)}`; first = from0 }
-    else turnAt(i, last, from0, i)
+    // A cubic that starts along the strand and ends along the rope: no corner at either end.
+    const along = (t: number) => unit(c ? add(mul(sub(c, p), 1 - t), mul(sub(q, c), t)) : sub(q, p))
+    const cubic = (pts: [Vec, Vec, Vec, Vec]) => {
+      for (const t of [0, 0.2, 0.4, 0.6, 0.8]) push(pts.reduce((s, v, k) => add(s, mul(v, [1, 3, 3, 1][k] * (1 - t) ** (3 - k) * t ** k)), { x: 0, y: 0 }), i)
+      return `C${xy(pts[1])} ${xy(pts[2])} ${xy(pts[3])}`
+    }
+    if (leadIn) d += `M${xy(sub(p, mul(leadIn, LAP)))}L${xy(p)}${cubic([p, add(p, mul(leadIn, lead * 0.4)), sub(from0, mul(along(t0), lead * 0.4)), from0])}`
+    else if (!last) { d += `M${xy(from0)}`; first = from0; firstWay = along(t0) }
+    else turnAt(i, last, from0, i, lastWay, along(t0))
 
     if (c) {
       const part = add(add(mul(p, (1 - t0) * (1 - t1)), mul(c, t0 * (1 - t1) + t1 * (1 - t0))), mul(q, t0 * t1))
       d += `Q${xy(part)} ${xy(to1)}`
     } else d += `L${xy(to1)}`
-    for (let t = 0; t <= 16; t++) push(at(rounded(i) || rounded(i + 1) ? t0 + ((t1 - t0) * t) / 16 : t / 16), i)
+    for (let t = 0; t <= 16; t++) push(at(rounded(i) || rounded(i + 1) || leadIn || leadOut ? t0 + ((t1 - t0) * t) / 16 : t / 16), i)
     mids.push(at(0.5))
     if (i === 0) startDir = unit(sub(c ?? q, p))
     if (i === segs - 1) endDir = unit(sub(c ?? p, q))
+    if (leadOut) { d += cubic([to1, add(to1, mul(along(t1), lead * 0.4)), add(q, mul(leadOut, lead * 0.4)), q]); d += `L${xy(sub(q, mul(leadOut, LAP)))}`; push(q, i) }
     last = to1
+    lastWay = along(t1)
   }
-  if (closed && last && first) turnAt(segs, last, first, segs - 1)
+  if (closed && last && first) turnAt(segs, last, first, segs - 1, lastWay, firstWay)
   return { d, mids, samples, segmentOf, startDir, endDir, startCut, endCut }
 }
 

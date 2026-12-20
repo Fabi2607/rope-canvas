@@ -32,6 +32,20 @@ it('escapes text and leaves hidden layers out', () => {
   const hidden = { ...d, layers: { ...d.layers, gear: { visible: false, locked: false } } }
   expect(stepSvg(hidden, d.steps[0])).not.toContain('script')
 })
+it('leads a loop through a connector: the bar lies over one of its legs', () => {
+  const d = newDesign('Through')
+  const clip = newGear('carabiner', { x: 0, y: 0 }, { id: 'clip' })
+  const bars = (nodes: Parameters<typeof newRope>[0], over = {}) => {
+    d.steps[0].items = [clip, newRope(nodes, over)]
+    return [...stepSvg(d, d.steps[0]).matchAll(/<mask /g)].length
+  }
+  const on = { x: 0, y: 23.5, attach: { gear: 'clip', port: 'bottom' } }
+  expect(bars([on, { x: 0, y: 200 }], { start: 'eight-loop' })).toBe(1)
+  expect(bars([{ x: 4, y: 23 }, { x: 4, y: 200 }], { start: 'eight-loop' })).toBe(1)
+  expect(bars([{ x: -20, y: 200 }, on, { x: 20, y: 200 }])).toBe(1)
+  expect(bars([on, { x: 0, y: 200 }])).toBe(0)
+  expect(bars([{ x: -200, y: 23.5 }, on, { x: 200, y: 23.5 }])).toBe(0)
+})
 it('draws a rope section in front of gear only when asked to', () => {
   expect(ART.pulley.front).toBeTruthy()
   const svg = (over: boolean) => {

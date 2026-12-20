@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CENTRES, KNOTS, LOAD_SHARING, TIED, crossings, crossingsOf, defaultEnd } from './knots'
+import { KNOT_PATHS } from './knot-paths'
+import { KNOTS, TIED, crossings, crossingsOf, defaultEnd } from './knots'
 
 type Path = Parameters<typeof crossings>[0]
 
@@ -9,7 +10,7 @@ type Path = Parameters<typeof crossings>[0]
  */
 function determinant(open: Path): number {
   const a = open[0], b = open[open.length - 1]
-  const path: Path = [...open, [b[0] + 300, b[1] + 1, -9], [b[0] + 301, 400, -9], [a[0] - 0.37, 401, -9], [a[0], a[1], -9]]
+  const path: Path = [...open, [b[0], b[1] + 0.01, -99], [b[0] + 300, b[1] + 1, -99], [b[0] + 301, 400, -99], [a[0] - 0.37, 401, -99], [a[0], a[1] + 0.01, -99]]
   const found = crossings(path)
   const unders = found.map((c) => (c.iOver ? c.j : c.i)).sort((x, y) => x - y)
   const n = unders.length
@@ -33,64 +34,97 @@ function determinant(open: Path): number {
   return Math.round(Math.abs(det))
 }
 
-describe('knots are tied correctly', () => {
-  it('figure of eight: four alternating crossings', () => {
-    const c = crossings(CENTRES.eight)
-    expect(c).toHaveLength(4)
-    const order = c.flatMap((x) => [[x.i, x.iOver], [x.j, !x.iOver]] as [number, boolean][]).sort((a, b) => a[0] - b[0]).map((x) => x[1])
-    order.forEach((over, i) => i && expect(over).toBe(!order[i - 1]))
-    expect(determinant(CENTRES.eight)).toBe(5)
+/** The two halves of a knot with a loop, parted at the tip of the loop. */
+function halves(path: Path, axis: 0 | 1 = 0, side = -1): [Path, Path] {
+  const tip = path.reduce((best, p, i) => (side * p[axis] > side * path[best][axis] ? i : best), 0)
+  return [path.slice(0, tip + 1), path.slice(tip)]
+}
+/** On which side of its bar a hitch passes, from the loaded strand on. */
+const passes = (path: Path) => path.slice(1).flatMap((p, i) => (p[1] * path[i][1] < 0 ? [p[2] > 0 ? 'front' : 'behind'] : []))
+
+describe('tightened knots are still the knots they claim to be', () => {
+  it('figure of eight, single and in both strands of a bight', () => {
+    expect(crossings(KNOTS['eight-stopper']!.path)).toHaveLength(4)
     expect(determinant(KNOTS['eight-stopper']!.path)).toBe(5)
+    for (const h of halves(KNOTS['eight-loop']!.path)) expect(determinant(h)).toBe(5)
   })
-  it('overhand', () => {
-    expect(crossings(CENTRES.overhand)).toHaveLength(3)
-    expect(determinant(CENTRES.overhand)).toBe(3)
+  it('overhand in both strands of a bight', () => {
+    for (const h of halves(KNOTS['overhand-loop']!.path)) expect(determinant(h)).toBe(3)
   })
-  it('on a bight, both strands cross at every crossing of the single knot', () => {
-    expect(crossings(KNOTS['eight-loop']!.path)).toHaveLength(16)
-    expect(crossings(KNOTS['overhand-loop']!.path)).toHaveLength(12)
+  it('a loop tied on a bight comes undone without its ends', () => {
+    expect(determinant(KNOTS['eight-loop']!.path)).toBe(1)
+    expect(determinant(KNOTS['overhand-loop']!.path)).toBe(1)
   })
-  it('bowline: up through the small loop, behind the standing part, back down', () => {
-    const c = crossings(KNOTS.bowline!.path)
-    const visits = c.flatMap((x) => [[x.i, x.iOver], [x.j, !x.iOver]] as [number, boolean][]).sort((a, b) => a[0] - b[0]).map((v) => (v[1] ? 'O' : 'U')).join('')
-    // Tail: under the far rim, over the near one, behind the standing part, and back the same way.
-    // Then the small loop closes on top of the standing part.
-    expect(visits).toBe('UOOUOU' + 'UOUOOUUO')
-    expect(determinant(KNOTS.bowline!.path)).toBeGreaterThan(1)
+  it('bowline: knotted, but neither half of it is', () => {
+    const { path } = KNOTS.bowline!
+    expect(determinant(path)).toBeGreaterThan(1)
+    for (const h of halves(path)) expect(determinant(h)).toBe(1)
   })
   it('double overhand', () => expect(determinant(KNOTS['barrel-stopper']!.path)).toBe(5))
   it('slip knot: an overhand that comes undone by pulling the tail', () => {
-    const path = KNOTS['slip-loop']!.path
+    const { path } = KNOTS['slip-loop']!
     expect(determinant(path)).toBe(1)
-    // Cut at the tip of the loop, what is left is the overhand that holds it.
-    const tip = path.reduce((best, p, i) => (p[0] < path[best][0] ? i : best), 0)
-    expect(determinant(path.slice(tip))).toBe(3)
+    expect(determinant(halves(path)[1])).toBe(3)
   })
   it('load-sharing knot: a figure of eight in six strands', () => {
-    expect(determinant(LOAD_SHARING.centre)).toBe(5)
-    expect(LOAD_SHARING.strands).toHaveLength(3)
-    // The middle loop, with its two sides led on below the last turn as the legs do.
-    const s = LOAD_SHARING.strands[0]
-    const eye = s.reduce((best, p, i) => (p[0] < s[best][0] ? i : best), 0)
-    const led = (half: Path): Path => [...half, [130, half[half.length - 1][1], -1]]
-    expect(determinant(led(s.slice(0, eye + 1).reverse()))).toBe(5)
-    expect(determinant(led(s.slice(eye)))).toBe(5)
+    const { strands } = TIED['load-sharing-knot']
+    expect(strands).toHaveLength(3)
+    for (const s of strands) for (const h of halves(s, 1, 1)) expect(determinant(h)).toBe(5)
   })
   it('double figure-eight and flat overhand: every rope makes the same knot', () => {
-    for (const s of TIED['double-eight']) expect(determinant(s.path)).toBe(5)
-    for (const s of TIED['flat-overhand']) expect(determinant(s.path)).toBe(3)
-    const [a, b] = TIED['flat-overhand']
-    expect(crossingsOf(a.path, b.path)).toHaveLength(6)
+    for (const s of TIED['double-eight'].strands) expect(determinant(s)).toBe(5)
+    const [a, b] = TIED['flat-overhand'].strands
+    for (const s of [a, b]) expect(determinant(s)).toBe(3)
+    expect(crossingsOf(a, b)).toHaveLength(6)
   })
   it('butterfly: tied without an end, from two interlocked overhands', () => {
-    const { path } = TIED.butterfly[0]
+    const [path] = TIED.butterfly.strands
     expect(determinant(path)).toBe(1)
-    const top = path.reduce((best, p, i) => (p[1] < path[best][1] ? i : best), 0)
-    expect(determinant(path.slice(0, top + 1))).toBe(3)
-    expect(determinant(path.slice(top))).toBe(3)
+    for (const h of halves(path, 1)) expect(determinant(h)).toBe(3)
   })
   it('bowline on a bight: tied without an end', () => {
-    expect(determinant(TIED['bowline-bight'][0].path)).toBe(1)
+    expect(determinant(TIED['bowline-bight'].strands[0])).toBe(1)
+  })
+  it('munter hitch: the crosspiece holds the loaded strand and both its ends go up behind the bar', () => {
+    const [path] = TIED['munter-hitch'].strands
+    expect(passes(path)).toEqual(['front', 'behind', 'behind', 'front'])
+    const c = crossings(path)
+    expect(c).toHaveLength(1)
+    expect(c[0].iOver).toBe(false)
+  })
+  it('clove hitch: two turns the same way, with the loaded strand and the tail held by the crosspiece', () => {
+    const [path] = TIED['clove-hitch'].strands
+    expect(passes(path)).toEqual(['front', 'behind', 'front', 'behind'])
+    // Crosspiece over load, tail over crosspiece, tail over load: what comes later lies on top.
+    const c = crossings(path)
+    expect(c).toHaveLength(3)
+    for (const x of c) expect(x.iOver).toBe(false)
+  })
+  it('hitches: only the turns behind the bar are drawn behind it', () => {
+    for (const k of ['clove-hitch', 'munter-hitch'] as const) expect(TIED[k].behind).toHaveLength(2)
+  })
+  it('friction hitches: a prusik is a loop passed through itself, an autoblock is only wound on', () => {
+    const turns = (path: Path) => path.slice(1).reduce((t, [, y, z], i) => {
+      const [, y0, z0] = path[i]
+      return t + Math.atan2(y0 * z - z0 * y, y0 * y + z0 * z) / (2 * Math.PI)
+    }, 0)
+    const [prusik] = KNOT_PATHS['friction-hitch'], [autoblock] = KNOT_PATHS.autoblock
+    expect(Math.abs(turns(prusik))).toBeLessThan(0.1)
+    const middle = prusik.length / 2
+    const [one, two] = [turns(prusik.slice(0, middle)), turns(prusik.slice(middle))]
+    expect(Math.abs(one)).toBeGreaterThan(2.5)
+    expect(one * two).toBeLessThan(0)
+    expect(Math.abs(turns(autoblock))).toBeGreaterThan(4)
+    // What winds behind the rope, and the leg behind the connector.
+    for (const k of ['friction-hitch', 'autoblock'] as const) expect(TIED[k].behind.length).toBeGreaterThan(4)
+  })
+  it('draws every run after what it passes over', () => {
+    for (const k of Object.values(KNOTS)) {
+      const at = k.runs.map((r) => r.from)
+      const lengthTo = k.path.reduce<number[]>((l, p, i) => [...l, i ? l[i - 1] + Math.hypot(p[0] - k.path[i - 1][0], p[1] - k.path[i - 1][1]) : 0], [])
+      const order = (i: number) => { const from = [...at].sort((a, b) => a - b).filter((f) => f <= lengthTo[Math.floor(i)] + 1e-6).pop()!; return at.indexOf(from) }
+      for (const c of crossings(k.path)) expect(order(c.iOver ? c.i : c.j), k.name).toBeGreaterThan(order(c.iOver ? c.j : c.i))
+    }
   })
   it('leaves every knot on the axis, where the rope continues', () => {
     for (const k of Object.values(KNOTS)) expect(k.path.at(-1)![1]).toBeCloseTo(0)

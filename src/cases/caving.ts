@@ -1,5 +1,6 @@
+import { KNOTS } from '../model/knots'
 import type { Gear, Item, RopeNode, Vec } from '../model/types'
-import { aim, arrow, at, cord, design, dimension, gear, inset, on, over, portOf, rope, seat, step, terrain, text, v, type Case } from './kit'
+import { aim, arrow, at, cord, design, dimension, gear, inset, leave, on, over, portOf, rope, seat, smooth, step, terrain, text, v, type Case } from './kit'
 
 /** Every tip that Petzl lists under caving, with the facts of the tip and our own drawings and words. */
 const source = 'Caving tech tip' as const
@@ -11,24 +12,19 @@ const tip = (id: string, figure: string, steps: ReturnType<typeof step>[], rest:
 const caution = (x: number, y: number, label = '') => gear('caution', 'caution', x, y, { scale: 1.5, label })
 const correct = (x: number, y: number) => gear('correct', 'correct', x, y, { scale: 1.4 })
 
-/** Bends every section so that the rope runs smoothly through all points. */
-const smooth = (nodes: RopeNode[]): RopeNode[] => nodes.map((b, i) => {
-  const c = nodes[i + 1]
-  if (!c) return b
-  const a = nodes[i - 1] ?? b, d = nodes[i + 2] ?? c
-  return { ...b, bend: v((-a.x + b.x + c.x - d.x) / 12, (-a.y + b.y + c.y - d.y) / 12) }
-})
-
 // ---- friction hitches
 function frictionHitches(): Case {
   const tied = (kind: string): Item[] => {
-    const hitch = gear('hitch', kind, 0, 0, { scale: 1.6, color: ORANGE })
-    return [rope('rope', [at(0, -130), at(0, 170)]), hitch, seat('clip', 'carabiner-lock', 'top', portOf(hitch, 'eye'), { scale: 1.2 })]
+    const hitch = gear('hitch', kind, 0, 0, { color: ORANGE })
+    return [rope('rope', [at(0, -80), at(0, 120)]), hitch, seat('clip', 'carabiner-lock', 'top', portOf(hitch, 'eye'), { scale: 0.8 })]
   }
-  const start: Item[] = [rope('rope', [at(0, -130), at(0, 130)])]
-  const turns = (n: number): RopeNode[] => Array.from({ length: n }, (_, i) => [over(at(-13, -34 + i * 16, v(0, 0))), at(13, -40 + i * 16, v(0, 0))]).flat()
+  // Round the rope: across the front to the right, and back to the left behind it.
+  const turns = Array.from({ length: 5 }, (_, i) => {
+    const y = -20 + i * 9
+    return [over(at(-5.4, y)), over(at(0, y + 1.5)), at(5.4, y + 3.6), at(0, y + 6.3)]
+  }).flat()
   return tip('friction-hitches', 'Friction hitches', [
-    step('Autoblock: wrap', [...start, cord('loop', [at(-60, -56, v(0, 4)), ...turns(5), at(70, 44)], { color: ORANGE }), arrow('turn', v(34, -60), v(40, 16), '', { bend: v(16, 0) })], 'A loop of thin cord is wound round the rope several times.'),
+    step('Autoblock: wrap', [cord('loop', smooth([at(-48, -44), at(-22, -30), ...turns, over(at(-5.4, 25)), over(at(0, 26.5)), at(22, 34), at(46, 50)]), { color: ORANGE }), rope('rope', [at(0, -80), at(0, 120)]), arrow('turn', v(26, -34), v(30, 14), '', { bend: v(10, 0) })], 'A loop of thin cord is wound round the rope several times.'),
     step('Autoblock: clipped', tied('autoblock'), 'Both ends of the loop are clipped into one carabiner. The hitch is easy to release and holds in both directions.'),
     step('Prusik', tied('friction-hitch'), 'The loop is passed through itself several times. The hitch holds in both directions. More wraps hold better, fewer release more easily.'),
   ], { simplified: 'The wraps are shown without the second strand of the cord loop.' })
@@ -39,10 +35,11 @@ function knots(): Case {
   const c = { color: ORANGE }
   const ring = seat('ring', 'maillon', 'top', v(0, 0), { scale: 1.2 })
   const hook = gear('clip', 'carabiner-lock', 0, 0, { scale: 1.2 })
-  const bolt = seat('bolt', 'hanger', 'eye', portOf(hook, 'top'))
+  const pear = gear('clip', 'carabiner-pear', 0, 0, { scale: 1.3 })
+  const bolt = seat('bolt', 'hanger', 'eye', portOf(hook, 'top')), bolt2 = seat('bolt', 'hanger', 'eye', portOf(pear, 'top'))
   const tied = (end: 'eight-loop' | 'bowline') => [ring, rope('rope', [at(0, -140), on(ring, 'top')], { ...c, end })]
-  const hitch = (kind: string) => seat('hitch', kind, 'line1', v(-3.5, portOf(hook, 'bottom').y + (kind === 'clove-hitch' ? 24 : 26)), c)
-  const onClip = (kind: string, b: Vec) => { const h = hitch(kind); return [bolt, h, hook, rope('load', [on(h, 'line1'), at(-4, 190)], c), rope('tail', [on(h, 'line2', v(-6, 6)), at(b.x, b.y)], c)] }
+  const hitch = (kind: string) => gear('hitch', kind, 0, portOf(pear, 'bottom').y, c)
+  const onClip = (kind: string, b: Vec) => { const h = hitch(kind); return [bolt2, h, pear, rope('load', [on(h, 'line1'), at(portOf(h, 'line1').x, 190)], c), rope('tail', leave(h, 'line2', b), c)] }
   const bend = gear('bend', 'flat-overhand', 0, 0, c)
   const bowline = gear('two', 'bowline-bight', 0, 0, c)
   const [l, r] = [seat('left', 'carabiner-lock', 'top', v(-50, -110), { rot: 22 }), seat('right', 'carabiner-lock', 'top', v(50, -124), { rot: -22 })]
@@ -50,20 +47,20 @@ function knots(): Case {
   const ears = [rope('ear1', [on(double, 'leg1', v(3, 0)), on(l, 'bottom', v(-3, 0)), on(double, 'leg1')], c), rope('ear2', [on(double, 'leg2', v(3, 0)), on(r, 'bottom', v(-3, 0)), on(double, 'leg2')], c)]
   const butterfly = gear('butterfly', 'butterfly', 0, 0, { rot: 90, ...c })
   const a1 = v(-90, -190)
-  const wide = gear('butterfly', 'butterfly', 40, 60, { rot: 35, ...c })
-  const c1 = seat('c1', 'carabiner-lock', 'top', a1, { rot: -20 }), c2 = seat('c2', 'carabiner-lock', 'bottom', portOf(wide, 'eye'), { rot: 35 })
-  const bolts = [seat('b1', 'hanger', 'eye', a1, { rot: -20 }), seat('b2', 'hanger', 'eye', portOf(c2, 'top'), { rot: 35 })]
+  const wide = gear('butterfly', 'butterfly', 10, 60, { rot: 76, ...c })
+  const c1 = seat('c1', 'carabiner-lock', 'top', a1, { rot: -20 }), c2 = seat('c2', 'carabiner-lock', 'bottom', portOf(wide, 'eye'), { rot: 76 })
+  const bolts = [seat('b1', 'hanger', 'eye', a1, { rot: -20 }), seat('b2', 'hanger', 'eye', portOf(c2, 'top'), { rot: 76 })]
   return tip('knots', 'Knots', [
     step('Figure-eight, tying in', tied('eight-loop'), 'A figure-eight is followed back with the end of the rope, through the ring that is tied in.'),
     step('Figure-eight on a bight', [bolt, hook, rope('rope', [on(hook, 'bottom'), at(0, 210)], { ...c, start: 'eight-loop' })], 'Tied in a doubled rope and clipped to the anchor.'),
-    step('Flat overhand bend', [bend, rope('one', [on(bend, 'line1'), at(5, 120)], c), rope('two', [on(bend, 'line2'), at(-5, 120)], { color: '#f9d0a5' }), dimension('tail', v(80, -130), v(80, -14), '30 cm min.'), rope('tail1', [at(3, -34), at(12, -128)], c), rope('tail2', [at(-3, -34), at(-6, -124)], { color: '#f9d0a5' })], 'Joins two ropes. Both tails are at least 30 cm long.'),
+    step('Flat overhand bend', [bend, rope('one', [on(bend, 'line1'), at(8, 120)], c), rope('two', [on(bend, 'line2'), at(-4, 120)], { color: '#f9d0a5' }), dimension('tail', v(80, -130), v(80, -14), '30 cm min.'), rope('tail1', [on(bend, 'tail1'), at(12, -128)], c), rope('tail2', [on(bend, 'tail2'), at(-6, -124)], { color: '#f9d0a5' })], 'Joins two ropes. Both tails are at least 30 cm long.'),
     step('Bowline', [...tied('bowline'), text('backup', 26, -60, '+ backup knot')], 'Easier to untie than a figure-eight. It needs a backup knot in the tail.'),
-    step('Clove hitch', onClip('clove-hitch', v(44, 150)), 'A knot at the anchor whose length is quickly adjusted.'),
+    step('Clove hitch', onClip('clove-hitch', v(-44, 150)), 'A knot at the anchor whose length is quickly adjusted.'),
     step('Munter hitch', onClip('munter-hitch', v(70, 140)), 'A friction hitch on the carabiner. It brakes the rope but does not lock it.'),
-    step('Double figure-eight', [l, r, double, ...ears, rope('line', [on(double, 'line1'), at(3, 170)], c), rope('tail', [on(double, 'line2', v(-4, 4)), at(-34, 108)], c)], 'Two loops share the load between two anchors. Used for vertical ropes and traverse lines.'),
-    step('Bowline on a bight', [bowline, rope('line', [on(bowline, 'line1'), at(-3, -160)], c), rope('tail', [on(bowline, 'line2', v(-2, 6)), at(24, -120)], c)], 'Also gives two loops. It can be easier to untie after a heavy load.'),
-    step('Butterfly', [butterfly, rope('up', [on(butterfly, 'line1'), at(-7.6, -120)], c), rope('down', [on(butterfly, 'line2'), at(-7.6, 120)], c)], 'A loop in the middle of the rope that costs little strength. It can also isolate a damaged piece of rope.'),
-    step('Butterfly between two anchors', [...bolts, c1, c2, wide, rope('first', [on(c1, 'bottom'), on(wide, 'line1')], { color, start: 'eight-loop' }), rope('down', [on(wide, 'line2', v(6, -6)), at(74, 220)], { color })].map((i) => (i.id === 'butterfly' ? { ...i, color } : i)), 'With a figure-eight at the first anchor, a butterfly shares the load with a second anchor, even one far away.'),
+    step('Double figure-eight', [l, r, double, ...ears, rope('line', [on(double, 'line1'), at(5, 170)], c), rope('tail', leave(double, 'line2', v(-40, 130)), c)], 'Two loops share the load between two anchors. Used for vertical ropes and traverse lines.'),
+    step('Bowline on a bight', [bowline, rope('line', [on(bowline, 'line1'), at(2, -160)], c), rope('tail', leave(bowline, 'line2', v(-40, -130)), c)], 'Also gives two loops. It can be easier to untie after a heavy load.'),
+    step('Butterfly', [butterfly, rope('up', leave(butterfly, 'line1', v(portOf(butterfly, 'line1').x, -120)), c), rope('down', leave(butterfly, 'line2', v(portOf(butterfly, 'line2').x, 120)), c)], 'A loop in the middle of the rope that costs little strength. It can also isolate a damaged piece of rope.'),
+    step('Butterfly between two anchors', [...bolts, c1, wide, c2, rope('first', [on(c1, 'bottom'), on(wide, 'line1')], { color, start: 'eight-loop' }), rope('down', leave(wide, 'line2', v(22, 220)), { color })].map((i) => (i.id === 'butterfly' ? { ...i, color } : i)), 'With a figure-eight at the first anchor, a butterfly shares the load with a second anchor, even one far away.'),
   ], { shows: ['30 cm min.', '+ backup knot'], simplified: 'Only the tied knots are shown. The collar of the double figure-eight is left out.' })
 }
 
@@ -71,7 +68,14 @@ function knots(): Case {
 const WALL = terrain('wall', 'rock', [[40, -230], [52, -160], [26, -80], [12, -24], [20, 50], [78, 120], [92, 230], [84, 340], [100, 430], [170, 430], [170, -230]])
 const bolt = seat('bolt', 'hanger', 'eye', v(0, 0), { scale: 0.9 })
 const clip = seat('clip', 'carabiner-lock', 'top', v(0, 0), { scale: 0.8 })
-const KNOT_END = v(-5, 100)
+/** Where the tail leaves the knot at the anchor: the slack loop goes on from there. */
+const [tailX, tailY] = KNOTS['eight-loop']!.path[0]
+const KNOT_END = v(portOf(clip, 'bottom').x - tailY, portOf(clip, 'bottom').y + tailX - 3)
+/** A slack loop that hangs from a point to the knot, down to some level. */
+const slackLoop = (p: Vec, low: number): RopeNode[] => {
+  const x = (p.x + KNOT_END.x) / 2
+  return [at(p.x, p.y, v((p.x - x) / 4, (low - p.y) / 4)), at(x, low, v((KNOT_END.x - x) / 4, (low - KNOT_END.y) / 4)), at(KNOT_END.x, KNOT_END.y)]
+}
 const BOTTOM = 420
 /** A caver whose harness or chest lies on a point. */
 const caver = (port: string, p: Vec, over: Partial<Gear> = {}) => seat('caver', 'rescuer-hanging', port, p, { scale: 1.25, ...over })
@@ -82,15 +86,15 @@ function rebelayDown(): Case {
   const p1 = v(-76, 40), s1 = stop(p1)
   const hang = v(-2, 236), s2 = stop(hang), low = stop(v(-2, 320))
   const short = (g: Gear, b = v(-8, 10)) => cord('cowstail', [on(clip, 'top', b), on(g, 'harness')], { color: ORANGE })
-  const slack = (from: Vec) => rope('upper', [at(from.x, -230), at(from.x + 2, -10, v(4, 60)), at(KNOT_END.x, KNOT_END.y)], { color })
+  const slack = (from: Vec) => rope('upper', [at(from.x, -230), ...slackLoop(v(from.x, 0), 140)], { color })
   const sitting = caver('harness', hang)
   const through = (s: Gear) => [on(s, 'upper'), on(s, 'lower')]
   const lowered = caver('harness', v(-2, 320))
   return tip('rebelay-descent', 'Passing a rebelay on descent', [
-    step('Clip in at the anchor', [WALL, bolt, clip, caver('harness', p1), s1, rope('upper', [at(-76, -230), ...through(s1), at(-98, 110, v(6, 40)), at(KNOT_END.x, KNOT_END.y)], { color }), lower(), { ...short(caver('harness', p1), v(0, 14)), highlight: true }], 'Level with the anchor, clip the short lanyard to it. Tie off the descender first if both hands are needed.'),
-    step('Move the descender', [WALL, bolt, clip, sitting, { ...s2, highlight: true }, short(sitting), slack(v(-90, 0)), lower([at(-2, 150), ...through(s2), at(-24, 300, v(-8, 20))])], 'Descend until the lanyard takes your weight. Take the descender off and put it on the rope below the anchor.'),
-    step('Take up the slack', [WALL, bolt, clip, sitting, s2, short(sitting), slack(v(-90, 0)), lower([at(-2, 150), ...through(s2), at(-30, 290, v(-8, 20))]), cord('foot-loop', [on(clip, 'top', v(14, 0)), at(portOf(sitting, 'harness').x + 34, portOf(sitting, 'harness').y + 60)], { color: GREEN, label: 'Foot loop' }), arrow('pull', v(-96, 300), v(-96, 250))], 'Stand up and pull the slack through the descender until it holds you. Where the rock is slippery or overhanging, use a foot loop in the anchor or a knee in the slack rope.'),
-    step('Unclip', [WALL, bolt, clip, sitting, s2, slack(v(-90, 0)), lower([at(-2, 150), ...through(s2), at(-30, 306, v(-8, 18))]), { ...cord('cowstail', [on(sitting, 'harness', v(-8, 20)), at(-56, 260)], { color: ORANGE }), highlight: true }, gear('brake', 'hand', -30, 306, { rot: 90, scale: 0.9 })], 'Check the descender and the rope. Hold the brake strand, then take the lanyard off the anchor.'),
+    step('Clip in at the anchor', [WALL, bolt, clip, caver('harness', p1), s1, rope('upper', [at(-76, -230), ...through(s1), ...slackLoop(v(-80, 100), 160)], { color }), lower(), { ...short(caver('harness', p1), v(0, 14)), highlight: true }], 'Level with the anchor, clip the short lanyard to it. Tie off the descender first if both hands are needed.'),
+    step('Move the descender', [WALL, bolt, clip, sitting, { ...s2, highlight: true }, short(sitting), slack(v(-90, 0)), lower([at(-2, 150), ...through(s2), at(-24, 300, v(-12, -5))])], 'Descend until the lanyard takes your weight. Take the descender off and put it on the rope below the anchor.'),
+    step('Take up the slack', [WALL, bolt, clip, sitting, s2, short(sitting), slack(v(-90, 0)), lower([at(-2, 150), ...through(s2), at(-30, 290, v(-16, -8))]), cord('foot-loop', [on(clip, 'top', v(14, 0)), at(portOf(sitting, 'harness').x + 34, portOf(sitting, 'harness').y + 60)], { color: GREEN, label: 'Foot loop' }), arrow('pull', v(-96, 300), v(-96, 250))], 'Stand up and pull the slack through the descender until it holds you. Where the rock is slippery or overhanging, use a foot loop in the anchor or a knee in the slack rope.'),
+    step('Unclip', [WALL, bolt, clip, sitting, s2, slack(v(-90, 0)), lower([at(-2, 150), ...through(s2), at(-30, 306, v(-14, -5))]), { ...cord('cowstail', [on(sitting, 'harness', v(-8, 20)), at(-56, 260)], { color: ORANGE }), highlight: true }, gear('brake', 'hand', -30, 306, { rot: 90, scale: 0.9 })], 'Check the descender and the rope. Hold the brake strand, then take the lanyard off the anchor.'),
     step('Go on', [WALL, bolt, clip, lowered, low, slack(v(-90, 0)), lower([...through(low), at(-16, 390, v(-4, 8))]), arrow('down', v(-96, 330), v(-96, 390)), text('free', -166, -170, 'Rope free')], 'Continue down. The rope above the anchor is free for the next person.'),
   ], { shows: ['Foot loop', 'Rope free'] })
 }
@@ -106,15 +110,15 @@ function rebelayUp(): Case {
   const body = caver('chest', v(-2, 222)), c = chest(v(-2, 222)), b = grip(v(-2, 136))
   const side = caver('chest', v(-66, 170)), c2 = chest(v(-96, 160)), b1 = grip(v(-2, 136)), b2 = grip(v(-92, 40))
   const c3 = chest(v(-88, 170)), hung = caver('chest', v(-88, 170))
-  const loop = (y: number) => rope('upper', [at(-84, -230), at(-90, y, v(-4, 40)), at(KNOT_END.x, KNOT_END.y)], { color })
+  const loop = (y: number) => rope('upper', [at(-84, -230), ...slackLoop(v(-86, y), y + 90)], { color })
   const short = (g: Gear) => cord('cowstail', [on(clip, 'top', v(-12, 6)), on(g, 'harness')], { color: ORANGE })
   const start = caver('chest', v(0, 60)), c4 = chest(v(0, 60)), b4 = grip(v(8, -60))
   return tip('rebelay-ascent', 'Passing rebelays when ascending ropes', [
     step('Up to the knot', [WALL, bolt, clip, body, c, b, ...ties(body, b), loop(60), lower(), { ...short(body), highlight: true }], 'Push the hand ascender up to just below the knot, but not against it, so that the cam can still open. Stand in the foot loop, clip the short lanyard to the anchor and take the chest ascender off.'),
-    step('Chest ascender above', [WALL, bolt, clip, side, { ...c2, highlight: true }, b1, ...ties(side, b1), rope('upper', [at(-84, -230), at(-96, 160, v(0, 40)), at(KNOT_END.x, KNOT_END.y)], { color }), lower(), short(side)], 'Hang from the lanyard and put the chest ascender on the rope above the anchor.'),
-    step('Hand ascender above', [WALL, bolt, clip, hung, c3, { ...b2, highlight: true }, ...ties(hung, b2), rope('upper', [at(-94, -230), at(-88, 170, v(0, 50)), at(KNOT_END.x, KNOT_END.y)], { color }), lower(), arrow('pull', v(-150, 200), v(-150, 260))], 'Move the hand ascender above the chest ascender. Pull the slack rope through until both hold you, check that they lock, then take off the lanyard and climb on.'),
+    step('Chest ascender above', [WALL, bolt, clip, side, { ...c2, highlight: true }, b1, ...ties(side, b1), rope('upper', [at(-84, -230), ...slackLoop(v(-96, 160), 204)], { color }), lower(), short(side)], 'Hang from the lanyard and put the chest ascender on the rope above the anchor.'),
+    step('Hand ascender above', [WALL, bolt, clip, hung, c3, { ...b2, highlight: true }, ...ties(hung, b2), rope('upper', [at(-94, -230), ...slackLoop(v(-88, 170), 222)], { color }), lower(), arrow('pull', v(-150, 200), v(-150, 260))], 'Move the hand ascender above the chest ascender. Pull the slack rope through until both hold you, check that they lock, then take off the lanyard and climb on.'),
     step('Starting on a slanting rope', [terrain('roof', 'rock', [[-280, -180], [120, -180], [90, -150], [-20, -140], [-100, -60], [-280, -50]]), terrain('floor', 'rock', [[-280, 190], [-120, 186], [-60, 200], [120, 206], [120, 240], [-280, 240]]),
-      start, c4, b4, ...ties(start, b4), rope('rope', [at(24, -146), on(b4, 'rope'), on(c4, 'rope'), at(16, 112, v(-10, 14)), at(-230, 60)], { color }), gear('far', 'hanger', -236, 56, { rot: 90, scale: 0.7 })], 'Where the rope comes in at an angle from below, lead it over one leg. The rope then runs straight into the chest ascender.'),
+      start, c4, b4, ...ties(start, b4), rope('rope', [at(24, -146), on(b4, 'rope'), on(c4, 'rope'), ...smooth([at(5, 96), at(-22, 118), at(-230, 60)], v(2, 70))], { color }), gear('far', 'hanger', -236, 56, { rot: 90, scale: 0.7 })], 'Where the rope comes in at an angle from below, lead it over one leg. The rope then runs straight into the chest ascender.'),
   ])
 }
 
@@ -154,20 +158,21 @@ function equipping(): Case {
   const line = (n: number, taut: boolean) => spots.slice(0, n).map((p) => at(p.x, p.y, v(0, taut ? 5 : 14)))
   const leader = (p: Vec, flip = false) => [caver('harness', p, { scale: 0.62, flip }), gear('bag', 'bag', p.x - 8, p.y + 58, { scale: 0.7 }), cord('bag-cord', [at(p.x, p.y), at(p.x - 8, p.y + 36)])]
   const y = (id: string, p: Vec): { gear: Item[]; knot: Gear } => {
-    const knot = gear(`${id}-knot`, 'double-eight', p.x, p.y + 44, { scale: 0.5, color })
+    const knot = gear(`${id}-knot`, 'double-eight', p.x, p.y + 62, { scale: 0.85, color })
     const ends = [v(p.x - 22, p.y + 8), v(p.x + 22, p.y)]
     return { knot, gear: [...ends.map((e, i) => seat(`${id}-bolt${i}`, 'hanger', 'eye', e, { scale: 0.6 })), knot, ...ends.map((e, i) => rope(`${id}-ear${i}`, [on(knot, `leg${i + 1}`, v(2, 0)), at(e.x, e.y, v(-2, 0)), on(knot, `leg${i + 1}`)], { color }))] }
   }
   const pitch = y('head', v((head[0].x + head[1].x) / 2, 84)), reb = y('rebelay', v(580, 500))
   // Details, drawn large beside the figure.
-  const [fly, flyClip] = [gear('detail-knot', 'butterfly', 480, -250, { scale: 1.2, color }), seat('detail-clip', 'carabiner-lock', 'bottom', v(480, -250 - 47 * 1.2))]
-  const detail = [fly, flyClip, rope('detail-left', [on(fly, 'line1', v(0, 6)), at(380, -230)], { color }), rope('detail-right', [on(fly, 'line2', v(0, 6)), at(580, -230)], { color }), text('detail-name', 360, -190, 'Butterfly at each anchor', { size: 22 })]
+  const fly = gear('detail-knot', 'butterfly', 480, -250, { scale: 1.2, color })
+  const flyClip = seat('detail-clip', 'carabiner-lock', 'bottom', portOf(fly, 'eye'))
+  const detail = [fly, flyClip, rope('detail-left', leave(fly, 'line1', v(380, -236)), { color }), rope('detail-right', leave(fly, 'line2', v(580, -236)), { color }), text('detail-name', 360, -190, 'Butterfly at each anchor', { size: 22 })]
   return tip('equipping-a-pitch', 'Techniques for equipping a pitch', [
     step('Traverse line for walking', [...cave(330), ...bolts(4), rope('line', [...line(4, false), at(262, 104)], { color }), ...leader(v(262, 104)), text('slack', -190, -50, 'Fixed line', { size: 22 })], 'The first person installs the line from anchor to anchor. They stay in tension on the descender and never let go of the brake strand. The others walk clipped to the line.'),
     step('Traverse line for climbing along', [...cave(330), ...bolts(8), rope('line', [...line(8, true).slice(0, -1), at(510, 100)], { color }), ...leader(v(520, 128)), ...detail], 'Where the line is used to pull on, anchors are close together and the rope is tight. A butterfly at each anchor makes the tension easy to set.'),
-    step('Pitch head', [...cave(330), ...bolts(8), ...pitch.gear, rope('line', [...line(8, true), on(pitch.knot, 'line2')], { color }), rope('pitch', [on(pitch.knot, 'line1'), at(596, 280, v(-10, 20)), at(570, 280, v(-4, -10)), at(566, 190)], { color }), ...leader(v(566, 190)), inset('detail', v(594, 118), v(860, 120), 120, 2.6)], 'A pitch head needs two anchors. A knot with two loops spreads the load and sets the direction of the rope.'),
+    step('Pitch head', [...cave(330), ...bolts(8), ...pitch.gear, rope('line', [...line(8, true), on(pitch.knot, 'line2')], { color }), rope('pitch', [on(pitch.knot, 'line1'), at(596, 280, v(-10, 20)), at(570, 280, v(-4, -10)), at(566, 190)], { color }), ...leader(v(566, 190)), inset('detail', v(594, 132), v(860, 130), 120, 2.2)], 'A pitch head needs two anchors. A knot with two loops spreads the load and sets the direction of the rope.'),
     step('Rebelay', [...cave(740), ...bolts(8), ...pitch.gear, ...reb.gear, rope('line', [...line(8, true), on(pitch.knot, 'line2')], { color }), rope('pitch', [on(pitch.knot, 'line1'), at(556, 500, v(-4, 22)), on(reb.knot, 'line2')], { color }),
-      rope('next', [on(reb.knot, 'line1'), at(584, 720)], { color, end: 'eight-stopper' }), caver('harness', v(552, 440), { scale: 0.62, flip: true }), inset('detail', v(580, 532), v(860, 480), 120, 2.4), text('end', 420, 716, 'Knot at the end', { size: 22 })], 'A rebelay splits the pitch. It reduces stretch and rubbing, and lets several people move at once, one on each section. The rope ends in a knot.'),
+      rope('next', [on(reb.knot, 'line1'), at(584, 720)], { color, end: 'eight-stopper' }), caver('harness', v(552, 440), { scale: 0.62, flip: true }), inset('detail', v(580, 546), v(860, 490), 120, 2.1), text('end', 420, 716, 'Knot at the end', { size: 22 })], 'A rebelay splits the pitch. It reduces stretch and rubbing, and lets several people move at once, one on each section. The rope ends in a knot.'),
   ], { shows: ['Fixed line', 'Butterfly at each anchor', 'Knot at the end'] })
 }
 
@@ -183,16 +188,16 @@ function tyingOff(): Case {
   const s = portOf(brake, 'spur')
   const line = (...nodes: RopeNode[]) => {
     // Smooth from where the rope leaves the upper wheel.
-    const [lead, ...rest] = smooth([at(34, -50), ...nodes])
+    const [lead, ...rest] = smooth([at(30, -51), ...nodes], v(10, -56))
     return rope('rope', [...top, lead, ...rest], { color })
   }
   const hand = (x: number, y: number, rot = 90) => gear('hand', 'hand', x, y, { rot, scale: 1.7 })
   // Front to the spur, round it, up the left side and behind the device to the right.
-  const toSpur: RopeNode[] = [over(at(30, -30)), over(at(s.x - 6, s.y - 12)), over(at(s.x + 2, s.y + 12))]
+  const toSpur: RopeNode[] = [over(at(40, -34)), over(at(6, 24)), over(at(s.x - 7, s.y - 8)), over(at(s.x + 2, s.y + 12))]
   const behind: RopeNode[] = [over(at(-34, 20)), at(-28, -18), at(24, -8)]
   const through: RopeNode[] = [over(at(28, -20)), over(at(16, 48)), over(at(0, 58)), over(at(-24, 46))]
   return tip('tying-off-the-stop', 'Tying off the STOP descender', [
-    step('Quick: round the spur', [device, brake, line(over(at(30, -30)), over(at(s.x - 6, s.y - 12)), at(s.x + 4, s.y + 16), at(54, 180)), hand(40, 164, 60)], 'A quick tie-off is for short stops where a slip would do no harm, such as clipping in at an anchor. With a braking carabiner, lead the brake strand across the front and round its spur.'),
+    step('Quick: round the spur', [device, brake, line(over(at(40, -34)), over(at(6, 24)), over(at(s.x - 7, s.y - 4)), at(s.x + 6, s.y + 16), at(54, 180)), hand(40, 164, 60)], 'A quick tie-off is for short stops where a slip would do no harm, such as clipping in at an anchor. With a braking carabiner, lead the brake strand across the front and round its spur.'),
     step('Quick: behind the device', [device, brake, line(...toSpur, ...behind, at(52, 60), at(58, 200)), correct(110, -60)], 'Lead the rope up again and behind the descender, and pull it down tight. Stay with your weight on the descender, so that the loop cannot come loose.'),
     step('Quick, without spur: loop', [device, plain, line(at(34, 0), over(at(30, 60)), over(at(-10, 84)), at(-56, 40), at(-50, -70), at(10, -120), at(74, -80), at(60, 40), at(64, 200))], 'STOP made before 2019, without a braking carabiner: lead the brake strand under the handle and lay a loop over the top of the descender.'),
     step('Quick, without spur: tight', [device, plain, line(at(34, 0), over(at(30, 50)), over(at(-8, 74)), at(-46, 36), at(-30, -14), at(24, -10), at(56, 60), at(62, 200)), correct(110, -60)], 'Pull the loop down behind the descender until it is tight.'),
@@ -290,7 +295,7 @@ function ropeToAnchor(): Case {
   const turned = (x: number, flip: boolean) => { const c = seat(`clip${x}`, 'carabiner-lock', 'top', v(x, 0), { scale: 1.5, flip, rot: flip ? 0 : 180 }); return c }
   const held = (x: number, flip: boolean): Item[] => { const c = { ...turned(x, flip), rot: 0, y: 23.5 * 1.5 }; return [seat(`bolt${x}`, 'hanger', 'eye', v(x, 0)), c, rope(`rope${x}`, [on(c, 'bottom'), at(x, 200)], { start: 'eight-loop' })] }
   return tip('carabiners-for-anchors', 'Choice of carabiners for attaching the rope to the anchor', [
-    step('Rope on two anchors', [...bolts, ...clips, knot, ...clips.map((c, i) => rope(`ear${i}`, [on(knot, `leg${i + 1}`, v(4, 0)), on(c, 'bottom', v(-4, 0)), on(knot, `leg${i + 1}`)])), rope('down', [on(knot, 'line1'), at(13, 320)]), rope('in', [on(knot, 'line2', v(16, 18)), at(-110, 250)])], 'These carabiners stay in place for a long time and are hard to watch. Several items often hang in them, and some anchors are reached with one hand only.'),
+    step('Rope on two anchors', [...bolts, ...clips, knot, ...clips.map((c, i) => rope(`ear${i}`, [on(knot, `leg${i + 1}`, v(4, 0)), on(c, 'bottom', v(-4, 0)), on(knot, `leg${i + 1}`)])), rope('down', [on(knot, 'line1'), at(13, 320)]), rope('in', leave(knot, 'line2', v(-110, 256)))], 'These carabiners stay in place for a long time and are hard to watch. Several items often hang in them, and some anchors are reached with one hand only.'),
     step('Main risks', warned(['open', 'minor', 'three', 'edge', 'lever', 'squeeze']), 'Gate open, loaded across, in three directions, over an edge, as a lever, or squeezed against the rock.'),
     step('Light: aluminium, screw sleeve', choices([['OK', 'carabiner-lock'], ['WILLIAM', 'carabiner-pear'], ['ATTACHE', 'carabiner-pear'], ["Am'D", 'carabiner-d'], ['SPIRIT', 'carabiner-d']], knotted), 'A screw sleeve is locked once, at the end, and works with one hand. Choose the shape for what is attached.'),
     step('Robust: steel, screw sleeve', choices([['OXAN', 'carabiner-lock'], ['VULCAN', 'carabiner-d']], knotted), 'Steel stands up to heavy systems and frequent use.'),
