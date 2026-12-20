@@ -11,7 +11,8 @@ import { onKey } from './shortcuts'
 import {
   addItem, commitDraft, designOf, dropDraft, editItems, editable, getState, previewItems, select, set, setTool, stepOf, useStore,
 } from './store'
-import { CANVAS_ID, fitView, zoomBy } from './view'
+import { useCoarse, useCompact } from './device'
+import { CANVAS_ID, clampZoom, fitView, zoomBy } from './view'
 
 const GRID = 10
 export const DRAG_TYPE = 'application/x-ropecanvas-gear'
@@ -22,6 +23,10 @@ type Drag =
   | { kind: 'move'; from: Vec; ids: ReadonlySet<string>; moved: boolean }
   | { kind: 'handle'; name: string; index: number; id: string; from: Vec }
   | { kind: 'create'; from: Vec }
+  // A finger: lifted where it went down it acts, moved it pans the view.
+  | { kind: 'tap'; px: Vec; view: View; moved: boolean; act: () => void }
+
+type View = { x: number; y: number; z: number }
 
 const patch = <T extends Item>(id: string, fn: (i: T) => T) => (items: Item[]) => items.map((i) => (i.id === id ? fn(i as T) : i))
 const distToSegment = (p: Vec, a: Vec, b: Vec) => {
@@ -45,6 +50,10 @@ export function Canvas() {
   const [snap, setSnap] = useState<MoveSnap | null>(null)
   const [created, setCreated] = useState<Item | null>(null)
   const [panning, setPanning] = useState(false)
+  const touches = useRef(new Map<number, Vec>())
+  const pinch = useRef<{ d: number; m: Vec; view: View } | null>(null)
+  const coarse = useCoarse()
+  const compact = useCompact()
 
   const updatePath = useCallback((p: RopeNode[]) => { pathRef.current = p; setPath(p) }, [])
   const local = (e: { clientX: number; clientY: number }): Vec => {
@@ -58,7 +67,8 @@ export function Canvas() {
   }
   const toGrid = (p: Vec, free: boolean): Vec =>
     getState().grid && !free ? { x: Math.round(p.x / GRID) * GRID, y: Math.round(p.y / GRID) * GRID } : { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }
-  const reach = 12 / view.z
+  // How close a port must be to catch a point: further for a finger.
+  const reach = (coarse ? 22 : 12) / view.z
 
   /** A rope point: on a port if one is near, else on the grid. Alt turns snapping off. */
   const ropePoint = (p: Vec, free: boolean): RopeNode => {
@@ -135,9 +145,40 @@ export function Canvas() {
     if (!stay) { const ids = getState().selected; setTool('select'); set({ selected: ids }) }
   }
 
+  const addText = (p: Vec) => {
+    addItem({ id: newId(), type: 'text', ...p, text: 'Text', size: 16, bold: false })
+    const ids = getState().selected
+    setTool('select')
+    // On a small screen the text field is in the properties panel.
+    set({ selected: ids, ...(compact ? { panel: 'inspector' } : {}) })
+  }
+  const addPoint = (p: Vec) => {
+    const node = tool === 'rope' ? ropePoint(p, false) : toGrid(p, false)
+    const last = pathRef.current.at(-1)
+    // A double tap may also arrive as two taps: one point is enough.
+    if (!last || dist(last, node) * view.z > 2) updatePath([...pathRef.current, node])
+  }
+  const cancel = () => { drag.current = null; dropDraft(); setSnap(null); setMarquee(null); setCreated(null); setPanning(false) }
+
   const onPointerDown = (e: RPointerEvent) => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     const p = world(e)
+    if (e.pointerType === 'touch') {
+      const at = touches.current.set(e.pointerId, local(e))
+      svg.current!.setPointerCapture(e.pointerId)
+      // A second finger turns whatever the first one started into a pinch.
+      if (at.size === 2) {
+        cancel()
+        const [a, b] = [...at.values()]
+        pinch.current = { d: Math.max(dist(a, b), 1), m: mid(a, b), view: getState().view }
+        return
+      }
+      if (at.size > 2 || pinch.current) return
+      const tap = (act: () => void) => { drag.current = { kind: 'tap', px: local(e), view, moved: false, act } }
+      if (tool === 'rope' || tool === 'terrain') return tap(() => addPoint(p))
+      if (tool === 'place') return tap(() => place(s.placing!, p))
+      if (tool === 'text') return tap(() => addText(toGrid(p, false)))
+    }
     if (e.button === 1 || (e.button === 0 && space.current)) {
       e.preventDefault()
       drag.current = { kind: 'pan', px: local(e), view }
@@ -153,12 +194,7 @@ export function Canvas() {
       return
     }
     if (tool === 'place') { place(s.placing!, p, e.shiftKey); return }
-    if (tool === 'text') {
-      addItem({ id: newId(), type: 'text', ...toGrid(p, e.altKey), text: 'Text', size: 16, bold: false })
-      const ids = getState().selected
-      setTool('select'); set({ selected: ids })
-      return
-    }
+    if (tool === 'text') { addText(toGrid(p, e.altKey)); return }
     svg.current!.setPointerCapture(e.pointerId)
     if (tool !== 'select') { drag.current = { kind: 'create', from: toGrid(p, e.altKey) }; return }
 
@@ -171,6 +207,8 @@ export function Canvas() {
     const item = items.find((i) => i.id === id)
     // Rock often fills the background: dragging over it draws a selection box unless it is selected.
     if (!item || (item.type === 'terrain' && !selected.has(item.id))) {
+      // A finger moves the view; drawing a box needs a mouse or pen.
+      if (e.pointerType === 'touch') { const pick = item ? [item.id] : []; drag.current = { kind: 'tap', px: local(e), view, moved: false, act: () => select(pick) }; return }
       drag.current = { kind: 'marquee', from: p, keep: e.shiftKey ? [...selected] : [], click: item ? [item.id] : [] }
       return
     }
@@ -224,14 +262,32 @@ export function Canvas() {
   const onPointerMove = (e: RPointerEvent) => {
     const p = world(e)
     const d = drag.current
-    if (tool === 'rope') setCursor(ropePoint(p, e.altKey))
+    if (e.pointerType === 'touch') {
+      if (!touches.current.has(e.pointerId)) return
+      touches.current.set(e.pointerId, local(e))
+      const z0 = pinch.current
+      if (z0) {
+        const [a, b] = [...touches.current.values()]
+        if (!b) return
+        // Zoom by the change in finger distance, and keep the point under the fingers under them.
+        const z = clampZoom(z0.view.z * (dist(a, b) / z0.d))
+        const m = mid(a, b)
+        set({ view: { z, x: m.x - ((z0.m.x - z0.view.x) / z0.view.z) * z, y: m.y - ((z0.m.y - z0.view.y) / z0.view.z) * z } })
+        return
+      }
+    } else if (tool === 'rope') setCursor(ropePoint(p, e.altKey))
     else if (tool !== 'select') setCursor(toGrid(p, e.altKey))
     if (!d) return
-    if (d.kind === 'pan') { const q = local(e); set({ view: { ...view, x: d.view.x + q.x - d.px.x, y: d.view.y + q.y - d.px.y } }) }
+    if (d.kind === 'tap') {
+      const q = local(e)
+      if (!d.moved && dist(q, d.px) < 8) return
+      if (!d.moved) { d.moved = true; setPanning(true) }
+      set({ view: { ...d.view, x: d.view.x + q.x - d.px.x, y: d.view.y + q.y - d.px.y } })
+    } else if (d.kind === 'pan') { const q = local(e); set({ view: { ...view, x: d.view.x + q.x - d.px.x, y: d.view.y + q.y - d.px.y } }) }
     else if (d.kind === 'marquee') {
       if (dist(p, d.from) * view.z > 4) setMarquee(boxOf([d.from, p]))
     } else if (d.kind === 'move') {
-      if (!d.moved && dist(p, d.from) * view.z < 3) return
+      if (!d.moved && dist(p, d.from) * view.z < (e.pointerType === 'touch' ? 8 : 3)) return
       d.moved = true
       const base = getState().history.now.steps.find((x) => x.id === getState().stepId)!.items
       const raw = sub(p, d.from)
@@ -243,10 +299,15 @@ export function Canvas() {
   }
 
   const onPointerUp = (e: RPointerEvent) => {
+    if (e.pointerType === 'touch') {
+      touches.current.delete(e.pointerId)
+      if (pinch.current) { if (!touches.current.size) pinch.current = null; return }
+    }
     const d = drag.current
     drag.current = null
     setPanning(false); setSnap(null)
     if (!d) return
+    if (d.kind === 'tap') { if (!d.moved) d.act(); return }
     if (d.kind === 'marquee') {
       const inside = marquee ? editable(getState()).filter((i) => {
         const b = itemBox(i, items)
@@ -299,17 +360,22 @@ export function Canvas() {
   }
 
   const px = 1 / view.z
+  // Handles a finger can hit.
+  const hpx = coarse ? 1.7 * px : px
   const picked = items.filter((i) => selected.has(i.id))
   const single = picked.length === 1 && tool === 'select' ? picked[0] : null
   const showPorts = tool === 'rope' || (drag.current?.kind === 'handle' && drag.current.name === 'node')
   const canEdit = new Set(editable(s).map((i) => i.id))
-  const pending = tool === 'rope' && path.length && cursor ? ropeShape(resolveNodes(newRope([...path, cursor as RopeNode]), items)).d : null
+  const ahead = cursor ? [...path, cursor as RopeNode] : path
+  const pending = tool === 'rope' && path.length && ahead.length > 1 ? ropeShape(resolveNodes(newRope(ahead), items)).d : null
+  const drawing = (tool === 'rope' || tool === 'terrain') && path.length > 0
 
   return (
+    <>
     <svg
       id={CANVAS_ID} ref={svg} className="canvas" role="application" aria-label="Drawing canvas"
       style={{ cursor: panning ? 'grabbing' : tool === 'select' ? 'default' : 'crosshair' }}
-      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { drag.current = null; dropDraft(); setSnap(null); setMarquee(null); setCreated(null); setPanning(false) }}
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={(e) => { touches.current.delete(e.pointerId); pinch.current = null; cancel() }}
       // Keeps focus in the field that opens for a newly placed text.
       onMouseDown={(e) => e.preventDefault()}
       onPointerLeave={() => setCursor(null)} onDoubleClick={onDoubleClick} onContextMenu={(e) => e.preventDefault()}
@@ -324,7 +390,7 @@ export function Canvas() {
       <g transform={`translate(${view.x} ${view.y}) scale(${view.z})`}>
         <g pointerEvents="none"><Scene items={items} layers={layers} />{created && <Scene items={[created]} />}</g>
 
-        {tool === 'select' && <g className="hits">{[...items].sort((a, b) => depth(a) - depth(b)).filter((i) => canEdit.has(i.id)).map((i) => <Hit key={i.id} item={i} items={items} px={px} />)}</g>}
+        {tool === 'select' && <g className="hits">{[...items].sort((a, b) => depth(a) - depth(b)).filter((i) => canEdit.has(i.id)).map((i) => <Hit key={i.id} item={i} items={items} px={hpx} />)}</g>}
 
         <g pointerEvents="none">
           {picked.length > 0 && !single && picked.map((i) => { const b = itemBox(i, items); return b && <rect key={i.id} {...rect(b)} className="outline" strokeWidth={px} /> })}
@@ -340,9 +406,17 @@ export function Canvas() {
           {snap?.port && <circle cx={snap.port.x} cy={snap.port.y} r={8 * px} className="joined" strokeWidth={2.5 * px} />}
           {marquee && <rect {...rect(marquee)} className="marquee" strokeWidth={px} />}
         </g>
-        {single && canEdit.has(single.id) && <Handles item={single} items={items} px={px} />}
+        {single && canEdit.has(single.id) && <Handles item={single} items={items} px={hpx} />}
       </g>
     </svg>
+    {drawing && (
+      <div className="path-bar" role="group" aria-label={tool === 'rope' ? 'Rope being drawn' : 'Outline being drawn'}>
+        <button className="primary" onClick={finishPath} disabled={path.length < (tool === 'rope' ? 2 : 3)}>Finish</button>
+        <button onClick={() => updatePath(pathRef.current.slice(0, -1))}>Undo point</button>
+        <button onClick={() => updatePath([])}>Cancel</button>
+      </div>
+    )}
+    </>
   )
 }
 

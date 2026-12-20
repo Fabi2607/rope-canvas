@@ -26,9 +26,12 @@ npm run cases                     # draws the reference cases into cases-out/ind
 npm run build && npm run preview  # production build, with offline support
 npm run build:public              # the same without third-party content, in dist-public/
 npm run deploy                    # runs the check, then publishes dist-public/
+npm run icons                     # redraws the PNG app icons in public/
 ```
 
 Offline support comes from a service worker, so it needs the production build served over HTTPS or localhost. After the first visit the app opens without a network.
+
+On a phone the canvas takes the screen; Symbols, Steps and Details open from the bar at the bottom. Tap to place and to add rope points, drag with one finger to move the view and pinch to zoom. Installed from the browser menu, the app gets its own icon.
 
 ## Choosing what a build contains
 

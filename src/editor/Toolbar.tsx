@@ -1,3 +1,4 @@
+import { useCoarse } from './device'
 import { set, setTool, useStore, type Tool } from './store'
 import { fitView, zoomBy } from './view'
 
@@ -19,24 +20,32 @@ const HINTS: Partial<Record<Tool, string>> = {
   inset: 'Press on the detail to magnify, drag to where the circle goes.',
   place: 'Click to place. Hold Shift to place several.',
 }
+const TOUCH_HINTS: Partial<Record<Tool, string>> = {
+  ...HINTS,
+  rope: 'Tap to add points, on a sheave to run the rope around it. Double-tap or Finish to end.',
+  terrain: 'Tap to add corners. Double-tap or Finish to close the outline.',
+  text: 'Tap where the text goes.',
+  place: 'Tap where it goes.',
+}
 
 export function Toolbar() {
   const { tool, grid, view } = useStore()
+  const hints = useCoarse() ? TOUCH_HINTS : HINTS
   return (
     <>
       <div className="toolbar" role="toolbar" aria-label="Tools">
         {TOOLS.map(([id, name, key, d]) => (
-          <button key={id} aria-pressed={tool === id} onClick={() => setTool(id)} title={`${name} (${key})`}>
+          <button key={id} aria-pressed={tool === id} onClick={() => { setTool(id); set({ panel: null }) }} title={`${name} (${key})`}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg><span>{name}</span>
           </button>
         ))}
       </div>
-      {HINTS[tool] && <p className="tool-hint" role="status">{HINTS[tool]}</p>}
+      {hints[tool] && <p className="tool-hint" role="status">{hints[tool]}</p>}
       <div className="zoom" role="group" aria-label="View">
         <button aria-pressed={grid} onClick={() => set({ grid: !grid })}>Grid</button>
-        <button onClick={() => zoomBy(0.8)} aria-label="Zoom out">−</button>
+        <button className="zoom-step" onClick={() => zoomBy(0.8)} aria-label="Zoom out">−</button>
         <output>{Math.round(view.z * 100)}%</output>
-        <button onClick={() => zoomBy(1.25)} aria-label="Zoom in">+</button>
+        <button className="zoom-step" onClick={() => zoomBy(1.25)} aria-label="Zoom in">+</button>
         <button onClick={fitView} title="Fit the figure (0)">Fit</button>
       </div>
     </>

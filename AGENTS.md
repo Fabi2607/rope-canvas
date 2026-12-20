@@ -35,6 +35,8 @@
 - A rope that returns to its first port without end knots is a closed sling. Connector ports lie on the centre of the bar (`bar` in the catalog), so they sit in an eye and rope bends around them. Plain waypoints are rounded by `ropeShape`.
 - Reference cases check rigging facts (strand counts, sag to scale, values), so fix the drawing or the tool, not the expected number. `npm run cases` writes a gallery; look at it after changing symbols or rope geometry. They use our own layouts: never trace the PDFs.
 - Drags preview with `previewItems` and commit once, so one drag is one undo step.
+- Phones and small windows get their own layout (`useCompact` in `editor/device.ts`, `.compact` and the same media query in `styles.css`): the canvas takes the screen, `Dock` opens one panel at a time over it, and the top bar shows icons. A finger taps to act and drags to pan, two fingers pinch; handles and port snapping grow for coarse pointers. Every mouse or keyboard action needs a way by touch. `e2e/mobile.spec.ts` checks this.
+- The PNG app icons in `public/` are drawn by `npm run icons` (`tools/icons/make.ts`); change the mark there and in `icon.svg` together.
 - Changing the saved shape: raise `FILE_VERSION` and convert old files in `parseFile`.
 
 ## Done means
