@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest'
 import { EXAMPLES, copyOfExample, findExamples } from './examples'
+import { OWN } from '../examples/own'
 import { CASES } from './index'
 import { GROUPS } from './kit'
 
 it('offers every case, each with a group and its source', () => {
-  expect(EXAMPLES).toHaveLength(CASES.length + 1)
+  expect(EXAMPLES).toHaveLength(CASES.length + OWN.length + 1)
   for (const c of CASES) expect(EXAMPLES.some((e) => e.id === c.id), c.id).toBe(true)
   for (const g of GROUPS) expect(EXAMPLES.some((e) => e.group === g), g).toBe(true)
   for (const e of EXAMPLES) expect(e.design.notes).toContain('Not operational guidance.')

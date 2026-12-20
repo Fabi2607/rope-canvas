@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { CASES } from '../src/cases'
+import { OWN } from '../src/examples/own'
 import { toFile } from '../src/model/file-format'
 
 test('opens every reference case from its project file and shows its sheet', async ({ page }) => {
@@ -65,7 +66,7 @@ test('opens examples as own copies, offline', async ({ page, context }) => {
     await dialog.getByRole('button', { name: 'Examples' }).click()
   }
   await examples()
-  await expect(dialog.locator('.design')).toHaveCount(CASES.length + 1)
+  await expect(dialog.locator('.design')).toHaveCount(CASES.length + OWN.length + 1)
   await dialog.getByLabel('Find an example').fill('counterweight')
   await expect(dialog.locator('.design')).toHaveCount(1)
   await dialog.locator('.design').click()

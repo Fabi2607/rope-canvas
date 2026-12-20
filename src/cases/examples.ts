@@ -1,15 +1,17 @@
+import { OWN } from '../examples/own'
 import { zRigExample } from '../examples/z-rig'
 import { newId } from '../model/ops'
 import type { Design } from '../model/types'
 import { CASES } from './index'
 import type { Group } from './kit'
 
-/** The examples shown in the app: the starter drawing and every reference case. */
+/** The examples shown in the app: our own drawings and every reference case. */
 export interface Example { id: string; group: Group; source: string; design: Design }
 
 const starter = zRigExample()
 export const EXAMPLES: Example[] = [
   { id: 'z-rig', group: 'Hauling and lowering', source: 'RopeCanvas', design: starter },
+  ...OWN.map((e): Example => ({ ...e, source: 'RopeCanvas', design: { ...e.design, author: 'RopeCanvas example', notes: 'Example drawing. Not operational guidance.' } })),
   ...CASES.map((c): Example => {
     const source = c.credit
     const notes = [`Redrawn after: ${source}.`, c.simplified ? `Simplified: ${c.simplified}` : '', 'Example drawing. Not operational guidance.'].filter(Boolean).join('\n')
