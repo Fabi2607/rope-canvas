@@ -25,6 +25,7 @@ npm run check                     # types, lint, unit tests, build, end-to-end t
 npm run cases                     # draws the reference cases into cases-out/index.html
 npm run build && npm run preview  # production build, with offline support
 npm run build:public              # the same without third-party content, in dist-public/
+npm run deploy                    # runs the check, then publishes dist-public/
 ```
 
 Offline support comes from a service worker, so it needs the production build served over HTTPS or localhost. After the first visit the app opens without a network.
@@ -46,7 +47,9 @@ CONTENT=petzl-products,handbook npm run build  # several
 CONTENT=none npm run dev                       # also works for the development server
 ```
 
-**To publish, use `npm run build:public` and upload `dist-public/`, never `dist/`.** It contains none of these parts. A design that uses a left-out product shows the generic symbol and keeps the product in its file.
+**To publish, use `npm run deploy`. It uploads `dist-public/`, never `dist/`.** It contains none of these parts. A design that uses a left-out product shows the generic symbol and keeps the product in its file.
+
+The site is the Cloudflare Pages project `rope-canvas` (https://rope-canvas.pages.dev). Log in once with `npx wrangler login`. Do not run `wrangler deploy`: it may set the project up as a Worker and publish `dist/`.
 
 ## Keys
 
