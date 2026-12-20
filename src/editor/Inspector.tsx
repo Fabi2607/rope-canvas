@@ -89,9 +89,19 @@ function TextPanel({ t }: { t: Text }) {
   )
 }
 
+const Colour = ({ value, onChange }: { value: string; onChange: (color: string, typing?: boolean) => void }) => (
+  <div className="field"><span>Colour</span>
+    <div className="swatches">
+      {ROPE_COLORS.map((c) => <button key={c.value} title={c.name} aria-label={c.name} aria-pressed={value === c.value} style={{ background: c.value }} onClick={() => onChange(c.value)} />)}
+      <input type="color" aria-label="Other colour" title="Other colour" value={value} onChange={(e) => onChange(e.target.value, true)} />
+    </div>
+  </div>
+)
+
 function GearPanel({ g }: { g: Gear }) {
   const t = gearType(g.kind)
   const mark = t?.category === 'Marks'
+  const listed = !mark && !t?.rope
   const product = productOf(g)
   const versions = productsFor(g.kind)
   return (
@@ -99,7 +109,8 @@ function GearPanel({ g }: { g: Gear }) {
       <h2>{gearName(g)}</h2>
       {versions.length > 0 && <Choice label="Version" value={product?.id ?? ''} options={[['', `Generic ${t!.name.toLowerCase()}`], ...versions.map((p): [string, string] => [p.id, `${p.brand} ${p.name}`])]} onChange={(id) => editItem<Gear>(g.id, { model: id || undefined })} />}
       <Field label={g.kind === 'number' ? 'Number' : 'Label'}><input value={g.label} onChange={(e) => editItem<Gear>(g.id, { label: e.target.value }, `label ${g.id}`)} /></Field>
-      {!mark && <Field label="Specification, for the equipment list"><input value={g.spec} placeholder={product?.spec || 'e.g. EN 362, steel'} onChange={(e) => editItem<Gear>(g.id, { spec: e.target.value }, `spec ${g.id}`)} /></Field>}
+      {t?.rope && <Colour value={g.color ?? ROPE_COLORS[0].value} onChange={(color, typing) => editItem<Gear>(g.id, { color }, typing ? `color ${g.id}` : undefined)} />}
+      {listed && <Field label="Specification, for the equipment list"><input value={g.spec} placeholder={product?.spec || 'e.g. EN 362, steel'} onChange={(e) => editItem<Gear>(g.id, { spec: e.target.value }, `spec ${g.id}`)} /></Field>}
       {g.label && g.kind !== 'number' && g.kind !== 'load' && <Choice label="Label position" value={g.labelSide} options={[['right', 'Right'], ['left', 'Left'], ['above', 'Above'], ['below', 'Below']]} onChange={(labelSide) => editItem<Gear>(g.id, { labelSide })} />}
       <Range label="Rotation" value={((g.rot % 360) + 360) % 360} min={0} max={359} step={1} unit="°" onChange={(rot) => editItem<Gear>(g.id, { rot }, `rot ${g.id}`)} />
       <Range label="Size" value={g.scale} min={0.2} max={4} step={0.05} unit="×" onChange={(scale) => editItem<Gear>(g.id, { scale }, `scale ${g.id}`)} />
@@ -116,12 +127,7 @@ function RopePanel({ r }: { r: Rope }) {
     <>
       <h2>Rope</h2>
       <Field label="Label"><input value={r.label} placeholder="e.g. Main line, 11 mm" onChange={(e) => editItem<Rope>(r.id, { label: e.target.value }, `label ${r.id}`)} /></Field>
-      <div className="field"><span>Colour</span>
-        <div className="swatches">
-          {ROPE_COLORS.map((c) => <button key={c.value} title={c.name} aria-label={c.name} aria-pressed={r.color === c.value} style={{ background: c.value }} onClick={() => editItem<Rope>(r.id, { color: c.value })} />)}
-          <input type="color" aria-label="Other colour" title="Other colour" value={r.color} onChange={(e) => editItem<Rope>(r.id, { color: e.target.value }, `color ${r.id}`)} />
-        </div>
-      </div>
+      <Colour value={r.color} onChange={(color, typing) => editItem<Rope>(r.id, { color }, typing ? `color ${r.id}` : undefined)} />
       <Choice label="Thickness" value={r.weight} options={[['rope', 'Rope'], ['cord', 'Cord or sling']]} onChange={(weight) => editItem<Rope>(r.id, { weight })} />
       <Choice label="Start knot" value={r.start} options={ends} onChange={(start) => editItem<Rope>(r.id, { start })} />
       <Choice label="End knot" value={r.end} options={ends} onChange={(end) => editItem<Rope>(r.id, { end })} />
@@ -129,6 +135,11 @@ function RopePanel({ r }: { r: Rope }) {
         const g = items.find((x): x is Gear => x.id === n.attach!.gear)
         return <Check key={i} label={`Other side of ${gearType(g?.kind ?? '')?.name.toLowerCase() ?? 'sheave'}`} on={!!n.flip} onChange={(flip) => editItem<Rope>(r.id, { nodes: r.nodes.map((q, k) => (k === i ? { ...q, flip } : q)) })} />
       })}
+      <div className="field"><span>In front of gear, section by section</span>
+        <div className="buttons">
+          {r.nodes.slice(0, -1).map((n, i) => <button key={i} aria-pressed={!!n.over} aria-label={`Section ${i + 1} in front of gear`} onClick={() => editItem<Rope>(r.id, { nodes: r.nodes.map((q, k) => (k === i ? { ...q, over: !q.over } : q)) })}>{i + 1}</button>)}
+        </div>
+      </div>
       <p className="hint">Drag a diamond to add slack. Double-click the rope to add a point, double-click a point to remove it.</p>
     </>
   )

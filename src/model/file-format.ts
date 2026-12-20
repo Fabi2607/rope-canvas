@@ -43,7 +43,7 @@ function parseItem(v: unknown): Item {
   }
   switch (v.type) {
     case 'gear': return {
-      ...base, type: 'gear', kind: str(v.kind), ...(typeof v.model === 'string' ? { model: v.model } : {}), ...vec(v), rot: num(v.rot, 0), scale: Math.min(10, Math.max(0.1, num(v.scale, 1))), flip: v.flip === true,
+      ...base, type: 'gear', kind: str(v.kind), ...(typeof v.model === 'string' ? { model: v.model } : {}), ...(typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color) ? { color: v.color } : {}), ...vec(v), rot: num(v.rot, 0), scale: Math.min(10, Math.max(0.1, num(v.scale, 1))), flip: v.flip === true,
       label: str(v.label), labelSide: oneOf(v.labelSide, ['right', 'left', 'above', 'below'] as const, 'right'), spec: str(v.spec),
     }
     case 'rope': {
@@ -54,8 +54,9 @@ function parseItem(v: unknown): Item {
         ...(isObj(n.attach) && typeof n.attach.gear === 'string' && typeof n.attach.port === 'string' ? { attach: { gear: n.attach.gear, port: n.attach.port } } : {}),
         ...(isVec(n.bend) ? { bend: vec(n.bend) } : {}),
         ...(n.flip === true ? { flip: true } : {}),
+        ...(n.over === true ? { over: true } : {}),
       }))
-      const ends = ['none', 'eight-loop', 'bowline', 'overhand-loop', 'eight-stopper', 'barrel-stopper', 'arrow'] as const
+      const ends = ['none', 'eight-loop', 'bowline', 'overhand-loop', 'slip-loop', 'eight-stopper', 'barrel-stopper', 'arrow'] as const
       return {
         ...base, type: 'rope', nodes, color: /^#[0-9a-f]{6}$/i.test(str(v.color)) ? str(v.color) : '#a9afb5',
         weight: oneOf(v.weight, ['rope', 'cord'] as const, 'rope'), start: oneOf(currentEnd(v.start), ends, 'none'), end: oneOf(currentEnd(v.end), ends, 'none'), label: str(v.label),

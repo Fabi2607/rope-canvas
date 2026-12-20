@@ -21,7 +21,7 @@ function strandsOn(s: Step, ids: string[]): number {
 }
 
 it('covers every figure once', () => {
-  expect(CASES).toHaveLength(35)
+  expect(CASES).toHaveLength(49)
   expect(new Set(CASES.map((c) => c.id)).size).toBe(CASES.length)
 })
 

@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react'
+import { KNOT_EYE } from '../model/catalog'
+import { LOAD_SHARING, TIED, type KnotRun, type TiedStrand } from '../model/knots'
 
 /*
  * Original RopeCanvas artwork. Coordinates match the boxes and ports in model/catalog.ts.
@@ -82,6 +84,28 @@ const Litter = () => (
 )
 
 const disc = (fill: string, inner: ReactNode): Art => ({ front: <><circle r={12} fill={fill} />{inner}</> })
+
+const Runs = ({ runs, pale }: { runs: KnotRun[]; pale?: boolean }) => (
+  <g fill="none" strokeLinejoin="round">
+    {runs.map((r) => (
+      <g key={r.d}>
+        <path d={r.d} stroke={INK} strokeWidth={6} /><path d={r.d} stroke="currentColor" strokeWidth={4} />
+        {/* The second of two ropes is lighter. */}
+        {pale && <path d={r.d} stroke="#fff" strokeWidth={4} opacity={0.55} />}
+        <path d={r.d} stroke={pale ? INK : '#fff'} strokeWidth={1.3} strokeDasharray="2.5 5" strokeDashoffset={r.from} opacity={pale ? 0.4 : 0.75} />
+      </g>
+    ))}
+  </g>
+)
+/** Over the ropes, which end below it. */
+const tied = (strands: TiedStrand[], two = false): Art => ({
+  front: <>{(['under', 'over'] as const).flatMap((pass) => strands.map((s, i) => <Runs key={`${pass}${i}`} runs={s[pass]} pale={two && i === 1} />))}</>,
+})
+/** A hitch goes round the bar of a connector: place it before the connector. */
+const hitch = ([s]: TiedStrand[]): Art => ({ back: <Runs runs={s.under} />, front: <Runs runs={s.over} /> })
+const Sleeve = ({ x, y, turn = 0 }: { x: number; y: number; turn?: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(${turn})`}><rect x={-4.5} y={-8.5} width={9} height={17} rx={2} fill={STEEL_DARK} {...line} /><path d="M-1.7 -5.5V5.5M1.7 -5.5V5.5" stroke={INK} strokeWidth={1} /></g>
+)
 
 export const ART: Record<string, Art> = {
   hanger: {
@@ -175,6 +199,43 @@ export const ART: Record<string, Art> = {
   },
   swivel: {
     back: <><Tube d="M-5 -6a8 8 0 1 1 10 0Z" w={4} /><Tube d="M-5 6a8 8 0 1 0 10 0Z" w={4} /><rect x={-8} y={-6} width={16} height={12} rx={3} fill={RED} {...line} /></>,
+  },
+
+  'carabiner-pear': {
+    back: <><Tube d="M-6.5 -15.5a7 7.5 0 0 1 13 0L15.5 8.5Q17.5 23.5 4 23.5H-4Q-17.5 23.5 -15.5 8.5Z" w={5.4} /><Sleeve x={11.2} y={-2} turn={-20} /></>,
+  },
+  'carabiner-d': {
+    back: <><Tube d="M-11 -15Q-11 -23.5 -2.5 -23.5Q4 -23.5 7.5 -18L11.5 -9V11Q10.5 18 4 21.5Q-1 23.5 -5 23.5Q-11 23 -11 15Z" w={5.4} /><Sleeve x={11.5} y={0} /></>,
+  },
+  'carabiner-braking': {
+    back: <><Tube d="M-9 -19Q-22 -23 -23.5 -10L-25 8" w={4.4} color={AMBER} /><Tube d="M-25 10L-12 18" w={2} color={STEEL} /><Tube d={CARABINER} w={5.4} color={AMBER} /><Sleeve x={9.5} y={0} /></>,
+  },
+  'double-eight': tied(TIED['double-eight']),
+  'bowline-bight': tied(TIED['bowline-bight']),
+  butterfly: tied(TIED.butterfly),
+  'flat-overhand': tied(TIED['flat-overhand'], true),
+  'clove-hitch': hitch(TIED['clove-hitch']),
+  'munter-hitch': hitch(TIED['munter-hitch']),
+  autoblock: {
+    front: (
+      <>
+        <Tube d="M7 -19Q12 4 1.5 30" w={3.4} color="currentColor" />
+        {[0, 1, 2, 3, 4].map((i) => <Tube key={i} d={`M-7 ${-13 + i * 5.6}L7 ${-18 + i * 5.6}`} w={3.4} color="currentColor" />)}
+        <Tube d="M-7 10Q-8 22 -1.5 30" w={3.4} color="currentColor" />
+      </>
+    ),
+  },
+
+  'load-sharing-knot': {
+    // Over the ropes: the loops to the anchor points end below the last turn.
+    front: (
+      <g transform={`translate(0 ${KNOT_EYE}) rotate(-90)`} fill="none" strokeLinejoin="round">
+        <path d={LOAD_SHARING.outline} stroke={INK} strokeWidth={6} />
+        {[...LOAD_SHARING.under, ...LOAD_SHARING.over].map((r) => (
+          <g key={r.d}><path d={r.d} stroke={INK} strokeWidth={6} /><path d={r.d} stroke="currentColor" strokeWidth={4} /><path d={r.d} stroke="#fff" strokeWidth={1.3} strokeDasharray="2.5 5" strokeDashoffset={r.from} opacity={0.75} /></g>
+        ))}
+      </g>
+    ),
   },
 
   pulley: pulley(STEEL, false),

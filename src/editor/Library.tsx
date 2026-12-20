@@ -2,7 +2,7 @@ import { memo, useState } from 'react'
 import { ART } from '../draw/symbols'
 import { PRODUCT_ART } from '../draw/products'
 import { CATEGORIES, type Discipline } from '../model/catalog'
-import { newGear } from '../model/ops'
+import { ROPE_COLORS, newGear } from '../model/ops'
 import { BRANDS, choiceOf, library, type Choice } from '../model/products'
 import { DRAG_TYPE } from './Canvas'
 import { addItem, setTool, useStore } from './store'
@@ -14,7 +14,7 @@ const Picture = memo(function Picture({ c }: { c: Choice }) {
   // Small hardware keeps a common scale; only large symbols are shrunk to fit.
   const size = Math.max(62, r - l, b - top) + 4
   return (
-    <svg viewBox={`${(l + r - size) / 2} ${(top + b - size) / 2} ${size} ${size}`} aria-hidden="true">
+    <svg color={ROPE_COLORS[0].value} viewBox={`${(l + r - size) / 2} ${(top + b - size) / 2} ${size} ${size}`} aria-hidden="true">
       {art?.back}{art?.front}
       {c.key === 'number' && <text y={5.5} fontSize={15} fontWeight={700} textAnchor="middle" fill="#fff">1</text>}
     </svg>

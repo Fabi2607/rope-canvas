@@ -9,8 +9,8 @@ import type { Arrow, Design, Gear, Inset, Item, Rope, RopeNode, Step, Terrain, T
  */
 export interface Case {
   id: string
-  source: 'Cave rescue handbook' | 'Tyrolean tech tip'
-  /** Figure number, or section where the source has no numbers. */
+  source: 'Cave rescue handbook' | 'Tyrolean tech tip' | 'Caving tech tip'
+  /** Figure number, section, or title where the source has no numbers. */
   figure: string
   design: Design
   /** Words and values from the figure that have to appear in the drawing. */
@@ -46,6 +46,8 @@ export const arrow = (id: string, a: Vec, b: Vec, label = '', over: Partial<Arro
 export const dimension = (id: string, a: Vec, b: Vec, label: string) => arrow(id, a, b, label, { style: 'dimension' })
 export const inset = (id: string, target: Vec, to: Vec, r: number, zoom: number): Inset => ({ id, type: 'inset', target, x: to.x, y: to.y, r, zoom })
 export const terrain = (id: string, fill: Terrain['fill'], points: [number, number][]): Terrain => ({ id, type: 'terrain', fill, points: points.map(([x, y]) => v(x, y)) })
+/** A rope section that passes in front of gear. */
+export const over = (n: RopeNode): RopeNode => ({ ...n, over: true })
 export const step = (title: string, items: Item[], words = ''): Step => ({ id: title, title, text: words, items })
 export const design = (title: string, steps: Step[]): Design => ({ ...newDesign(title), id: title, notes: 'Test case for drawing. Not operational guidance.', steps })
 
