@@ -1,0 +1,271 @@
+import type { ReactNode } from 'react'
+
+/*
+ * Original RopeCanvas artwork. Coordinates match the boxes and ports in model/catalog.ts.
+ * `back` is drawn under the ropes, `front` over them, so rope visibly runs around a sheave
+ * but disappears inside a clamp.
+ */
+export interface Art { back?: ReactNode; front?: ReactNode }
+
+const INK = '#22262b'
+const STEEL = '#b9bfc5'
+const STEEL_DARK = '#858d95'
+const RED = '#d4252a'
+const ORANGE = '#f0932b'
+const AMBER = '#f7bd3f'
+const HARNESS = '#2b4ea2'
+const line = { stroke: INK, strokeWidth: 1.5, strokeLinejoin: 'round', strokeLinecap: 'round' } as const
+
+/** A tube: dark outline with a lighter core. */
+const Tube = ({ d, w = 6, color = STEEL }: { d: string; w?: number; color?: string }) => (
+  <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+    <path d={d} stroke={INK} strokeWidth={w + 2.6} />
+    <path d={d} stroke={color} strokeWidth={w} />
+  </g>
+)
+const Hole = ({ x = 0, y = 0, r = 4 }) => <circle cx={x} cy={y} r={r} fill="#fff" {...line} />
+const Axle = ({ x = 0, y = 0, r = 4 }) => (
+  <g><circle cx={x} cy={y} r={r} fill={STEEL_DARK} {...line} /><circle cx={x} cy={y} r={r * 0.35} fill={INK} /></g>
+)
+const Sheave = ({ x = 0, y = 0, r = 14 }) => (
+  <g><circle cx={x} cy={y} r={r} fill="#e4e7ea" {...line} /><circle cx={x} cy={y} r={r - 3.5} fill="none" stroke={STEEL_DARK} strokeWidth={1} /></g>
+)
+
+const pulley = (plate: string, cam: boolean): Art => ({
+  back: (
+    <>
+      <path d="M-7 -27a7 7 0 0 1 14 0L18 4a18.5 18.5 0 1 1 -36 0Z" fill={plate} {...line} />
+      <Hole y={-24} r={4} />
+      <Sheave y={6} r={13} />
+    </>
+  ),
+  front: (
+    <>
+      <path d="M-5 -17h10l3 22a8 8 0 0 1 -16 0Z" fill={plate} {...line} />
+      <Axle y={6} r={4} />
+      {cam && <path d="M8 -9l11 2 2 9 -8 -1Z" fill={INK} {...line} />}
+    </>
+  ),
+})
+
+const CARABINER = 'M-9 -14a9.5 9.5 0 0 1 18 -3V14a9.5 9.5 0 0 1 -18 3Z'
+
+// ---- people: rounded limbs, red helmet, blue harness
+
+const Limb = ({ d, w = 10 }: { d: string; w?: number }) => (
+  <path d={d} fill="none" stroke={INK} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />
+)
+const Head = ({ x, y, tilt = 0 }: { x: number; y: number; tilt?: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(${tilt})`}>
+    <ellipse cy={1} rx={8} ry={9} fill={INK} />
+    <path d="M-10 -1.5a10 10.5 0 0 1 20 0l3 1.8H-10Z" fill={RED} stroke={INK} strokeWidth={1} strokeLinejoin="round" />
+    <rect x={6} y={-7} width={5} height={4} rx={1} fill={AMBER} stroke={INK} strokeWidth={0.8} />
+  </g>
+)
+const Belt = ({ d }: { d: string }) => <path d={d} fill="none" stroke={HARNESS} strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" />
+
+const Litter = () => (
+  <>
+    <path d="M-76 2C-78 -8 -70 -12 -60 -12H62C72 -12 79 -6 78 2C77 11 70 14 60 14H-62C-71 14 -75 10 -76 2Z" fill={RED} {...line} />
+    <path d="M-72 8H74" stroke="#9c171b" strokeWidth={2} fill="none" />
+    <path d="M-52 -12C-48 -5 -48 6 -52 14H-64C-72 13 -75 9 -75 2C-76 -7 -70 -12 -60 -12Z" fill="#8f979f" {...line} />
+    <circle cx={-61} cy={0} r={7} fill="#f1d3bb" {...line} />
+    <path d="M-61 -8.5a8.5 8.5 0 0 0 0 17a12 12 0 0 1 0 -17Z" fill="#fff" {...line} />
+    {[-32, -6, 20, 46].map((x) => <path key={x} d={`M${x} -12q5 13 0 26`} fill="none" stroke={AMBER} strokeWidth={4} />)}
+    <path d="M-44 14v3H60v-3" fill="none" {...line} />
+  </>
+)
+
+const disc = (fill: string, inner: ReactNode): Art => ({ front: <><circle r={12} fill={fill} />{inner}</> })
+
+export const ART: Record<string, Art> = {
+  hanger: {
+    back: (
+      <>
+        <path d="M-12.5 -9a12.5 12.5 0 0 1 25 0C12.5 -1 10 4 9.5 12a9.5 9.5 0 0 1 -19 0C-10 4 -12.5 -1 -12.5 -9Z" fill={STEEL} {...line} />
+        <path d="M-9 1q9 5 18 0" fill="none" stroke={STEEL_DARK} strokeWidth={1.2} />
+        <path d="M0 -17l6.5 3.75v7.5L0 -2l-6.5 -3.75v-7.5Z" fill={STEEL_DARK} {...line} />
+        <circle cy={-9.5} r={2.6} fill={INK} />
+        <Hole y={12} r={4.6} />
+      </>
+    ),
+  },
+  'glue-in': {
+    back: (
+      <>
+        <circle cy={-14} r={8} fill="#d9d2c5" {...line} />
+        <Tube d="M-3 -14V3a7.5 7.5 0 1 0 6 0V-14" w={4} />
+      </>
+    ),
+  },
+  'rigging-plate': {
+    back: (
+      <>
+        <path d="M-9 -19H9q4 0 7 4L30 7q3 14 -9 14H-21q-12 0 -9 -14L-16 -15q3 -4 7 -4Z" fill={ORANGE} {...line} />
+        <Hole y={-12} r={4.6} /><Hole x={-21} y={11} r={4.6} /><Hole y={11} r={4.6} /><Hole x={21} y={11} r={4.6} />
+      </>
+    ),
+  },
+  boulder: {
+    back: (
+      <>
+        <path d="M-40 26L-41 4L-29 -18L-8 -28L16 -25L33 -10L40 12L37 26Z" fill="#c9c9c6" {...line} />
+        <path d="M-29 -18L-15 -7L-18 12M-15 -7L12 -10L33 -10M12 -10L19 8" fill="none" stroke="#8c8c88" strokeWidth={1.3} strokeLinejoin="round" />
+        <Tube d="M-37 -1Q-4 13 34 2" w={4} color={ORANGE} />
+      </>
+    ),
+  },
+  tree: {
+    back: (
+      <>
+        <path d="M-7 -20L-9 46L-18 58H18L9 46L7 -20Z" fill="#9a7a5a" {...line} />
+        <path d="M0 -82L22 -50H12L31 -22H17L37 8H-37L-17 -22H-31L-12 -50H-22Z" fill="#6f9a63" {...line} />
+        <Tube d="M-9 34Q0 40 9 34" w={4} color={ORANGE} />
+      </>
+    ),
+  },
+  'ice-screw': {
+    back: (
+      <>
+        <path d="M-4 -8H4V26L0 33L-4 26Z" fill={STEEL} {...line} />
+        {[0, 7, 14, 21].map((y) => <path key={y} d={`M-5.5 ${y + 3}L5.5 ${y}`} {...line} />)}
+        <path d="M-10 -15a10 8.5 0 0 1 20 0q0 8 -10 8t-10 -8Z" fill={ORANGE} {...line} /><Hole y={-14} r={4} />
+      </>
+    ),
+  },
+  tripod: {
+    back: (
+      <>
+        <Tube d="M0 -82L10 72" w={5} color={STEEL_DARK} />
+        <Tube d="M0 -82L-62 78" w={6} /><Tube d="M0 -82L62 78" w={6} />
+        <path d="M-46 38Q8 52 46 38" fill="none" stroke={INK} strokeWidth={1.2} strokeDasharray="4 3" />
+        {[-63, 63].map((x) => <ellipse key={x} cx={x} cy={80} rx={8} ry={3.4} fill={INK} />)}
+        <path d="M-13 -90H13L10 -74H-10Z" fill={RED} {...line} /><Hole y={-76} r={4} />
+      </>
+    ),
+  },
+
+  carabiner: {
+    back: <><Tube d="M9 13V14a9.5 9.5 0 0 1 -18 4L-11 -13a10 10 0 0 1 20 -5V-13" w={5.4} color={ORANGE} /><Tube d="M9 -12V11" w={3} color={AMBER} /></>,
+  },
+  'carabiner-lock': {
+    back: <><Tube d={CARABINER} w={5.4} /><rect x={4.6} y={-9} width={9} height={17} rx={2} fill={STEEL_DARK} {...line} /><path d="M7.4 -6V5M10.8 -6V5" stroke={INK} strokeWidth={1} /></>,
+  },
+  maillon: {
+    back: <><Tube d="M-8 -12a8 8 0 0 1 16 0V12a8 8 0 0 1 -16 0Z" w={4} /><path d="M4 -6h8v12H4Z" fill={AMBER} {...line} /></>,
+  },
+  swivel: {
+    back: <><Tube d="M-5 -6a8 8 0 1 1 10 0Z" w={4} /><Tube d="M-5 6a8 8 0 1 0 10 0Z" w={4} /><rect x={-8} y={-6} width={16} height={12} rx={3} fill={RED} {...line} /></>,
+  },
+
+  pulley: pulley(STEEL, false),
+  'pulley-capture': pulley(RED, true),
+  'pulley-double': {
+    back: (
+      <>
+        <path d="M-7 -30a7 7 0 0 1 14 0L20 0q1 12 -13 22V33a7 7 0 0 1 -14 0V22Q-21 12 -20 0Z" fill={STEEL} {...line} />
+        <Hole y={-28} /><Hole y={32} /><Sheave y={2} r={16} /><Sheave y={2} r={9} />
+      </>
+    ),
+    front: <><path d="M-4 -20H4L5 2a5 5 0 0 1 -10 0Z" fill={STEEL} {...line} /><Axle y={2} r={3.4} /></>,
+  },
+  trolley: {
+    back: <><Sheave x={-19} y={-6} r={9} /><Sheave x={19} y={-6} r={9} /></>,
+    front: (
+      <>
+        <path d="M-24 -13Q0 -20 24 -13Q29 -8 25 -2L8 20a9 9 0 0 1 -16 0L-25 -2Q-29 -8 -24 -13Z" fill={ORANGE} {...line} />
+        <path d="M-9 -5H9L4 7H-4Z" fill="#fff" {...line} />
+        <Axle x={-19} y={-6} r={3} /><Axle x={19} y={-6} r={3} /><Hole y={18} r={4} />
+      </>
+    ),
+  },
+  'edge-roller': {
+    back: <><path d="M-24 18V4L-8 -2H8L24 4V18Z" fill={STEEL_DARK} {...line} /><Sheave y={-2} r={11} /></>,
+    front: <><path d="M-4 -2H4V18H-4Z" fill={STEEL} {...line} /><Axle y={-2} r={3} /></>,
+  },
+
+  descender: {
+    front: (
+      <>
+        <path d="M9 -5L17 -9L22 24Q22 31 16 30L11 10Z" fill={INK} {...line} />
+        <path d="M-7 -27a7 7 0 0 1 14 0Q18 -14 17 2Q16 20 0 22Q-17 20 -18 4Q-17 -14 -7 -27Z" fill={RED} {...line} />
+        <Hole y={-24} /><path d="M-9 -3a9.5 9.5 0 1 1 1 11Z" fill="#f2c6c7" {...line} /><Axle x={1} y={2} r={3.4} />
+      </>
+    ),
+  },
+  bobbin: {
+    back: <><path d="M-12 -16a12 12 0 0 1 24 0L10 26a10 8 0 0 1 -20 0Z" fill={STEEL} {...line} /><circle cy={-14} r={7} fill={RED} {...line} /><circle cy={8} r={7} fill={RED} {...line} /></>,
+    front: <><Axle y={-14} r={3} /><Axle y={8} r={3} /><path d="M7 14L16 -1" {...line} strokeWidth={4} /><Hole y={26} /></>,
+  },
+  'figure-eight': {
+    back: <><Tube d="M0 -30a16 16 0 1 1 -0.1 0Z" w={5} color={ORANGE} /><Tube d="M0 8a10 10 0 1 1 -0.1 0Z" w={5} color={ORANGE} /></>,
+  },
+  'belay-plate': {
+    back: <Tube d="M-7 8Q-7 22 0 22T7 8" w={2.4} />,
+    front: <><path d="M-14 -12H14L11 11H-11Z" fill={STEEL_DARK} {...line} /><rect x={-8} y={-7} width={6} height={11} rx={2.5} fill="#fff" {...line} /><rect x={2} y={-7} width={6} height={11} rx={2.5} fill="#fff" {...line} /></>,
+  },
+
+  'hand-ascender': {
+    front: (
+      <>
+        <path fillRule="evenodd" d="M-12 -30H2Q8 -29 9 -18L15 -10Q18 12 11 30Q4 36 -5 30Q-9 24 -5 16V-4H-12ZM0 -2V17Q4 20 7 16Q10 4 7 -4Z" fill={AMBER} {...line} />
+        <path d="M-2 -25L7 -19L3 -9L-3 -12Z" fill={INK} {...line} /><Hole x={2} y={26} r={3.4} />
+      </>
+    ),
+  },
+  'chest-ascender': {
+    front: <><path d="M-12 -20H2Q12 -13 12 2L11 17a8 6 0 0 1 -15 1L-6 9H-12Z" fill={AMBER} {...line} /><path d="M-3 -12L8 -4L3 6L-4 2Z" fill={INK} {...line} /><Hole x={3} y={16} r={3.6} /></>,
+  },
+  'rope-clamp': {
+    front: <><path d="M-14 -12H14V2Q10 5 8 18a8 7 0 0 1 -16 0Q-10 5 -14 2Z" fill={ORANGE} {...line} /><path d="M-8 -4L7 -6L4 5L-4 4Z" fill={INK} {...line} /><Hole y={18} r={3.8} /></>,
+  },
+  'friction-hitch': {
+    front: <><Tube d="M-7 4Q-8 18 0 25Q8 18 7 4" w={3} color="#4caf50" /><Tube d="M-9 -11L-6 4M-3 -11L0 4M3 -11L6 4" w={3.4} color="#4caf50" /><Tube d="M-9 -2H9" w={3} color="#4caf50" /></>,
+  },
+
+  'rescuer-standing': {
+    back: (
+      <>
+        <Limb d="M-4 -4L-9 32L-12 66L-4 67" w={11} /><Limb d="M3 -4L10 31L10 66L19 67" w={11} />
+        <Limb d="M-2 -48L-1 -8" w={20} /><Head x={2} y={-66} />
+        <Limb d="M-6 -49L-9 -28L11 -17" w={8} /><Limb d="M4 -49L13 -30L30 -22" w={8} />
+        <Belt d="M-11 -7H9M-10 4Q-4 9 -1 -2Q5 8 12 5" />
+      </>
+    ),
+  },
+  'rescuer-hauling': {
+    back: (
+      <>
+        <Limb d="M-18 -6L-2 22L-8 62L1 67" w={11} /><Limb d="M-14 -4L10 14L24 58L34 62" w={11} />
+        <Limb d="M-27 -44L-16 -8" w={20} /><Head x={-28} y={-64} tilt={-10} />
+        <Limb d="M-28 -46L-12 -32L22 -28" w={8} /><Limb d="M-20 -47L4 -38L38 -30" w={8} />
+        <Belt d="M-26 -4L-6 -9M-23 7Q-14 10 -12 -2Q-4 5 1 1" />
+      </>
+    ),
+  },
+  'rescuer-hanging': {
+    back: (
+      <>
+        <Limb d="M-4 -2L26 -8L30 28L38 32" w={11} /><Limb d="M-4 2L22 6L16 42L24 48" w={11} />
+        <Limb d="M-8 -42L-3 -4" w={20} /><Head x={-5} y={-62} tilt={-8} />
+        <Limb d="M-10 -44L-2 -26L14 -34" w={8} /><Limb d="M-4 -45L12 -44L16 -62" w={8} />
+        <Belt d="M-13 -2L9 -6M6 3Q12 6 12 -7M-12 -20L4 -24" />
+      </>
+    ),
+  },
+  stretcher: {
+    back: <><path d="M-60 -10L0 -66L60 -10M-24 -11L0 -66L24 -11" fill="none" stroke={INK} strokeWidth={3} /><path d="M-60 -10L0 -66L60 -10M-24 -11L0 -66L24 -11" fill="none" stroke={AMBER} strokeWidth={1.4} /><Litter /><circle cy={-66} r={4.4} fill="#fff" {...line} /></>,
+  },
+  'stretcher-plain': { back: <Litter /> },
+  load: {
+    back: <><path d="M-12 -12H12L20 20H-20Z" fill="#59616a" {...line} /><circle cy={-18} r={6} fill="#fff" {...line} strokeWidth={3} /></>,
+  },
+  bag: {
+    back: <><path d="M-9 -20Q0 -46 9 -20" fill="none" {...line} strokeWidth={2.4} /><path d="M-13 -20H13V24Q0 31 -13 24Z" fill={RED} {...line} /><path d="M-13 -12H13M-13 16Q0 22 13 16" fill="none" stroke="#8d1216" strokeWidth={2.4} /></>,
+  },
+
+  number: disc('#6c747c', null),
+  correct: disc('#3c9a45', <path d="M-6 0L-1.5 5L6.5 -5" fill="none" stroke="#fff" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" />),
+  avoid: { front: <path d="M-9 -9L9 9M9 -9L-9 9" stroke={RED} strokeWidth={6.5} strokeLinecap="round" /> },
+  caution: { front: <><path d="M0 -12L13 11H-13Z" fill={AMBER} stroke={INK} strokeWidth={2.4} strokeLinejoin="round" /><path d="M0 -4V3" stroke={INK} strokeWidth={2.8} strokeLinecap="round" /><circle cy={7.2} r={1.6} fill={INK} /></> },
+}

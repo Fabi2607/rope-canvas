@@ -1,0 +1,44 @@
+# RopeCanvas
+
+Draw rope systems and step-by-step methods for professional mountain and cave rescue. Runs in the browser, works without a network, and keeps everything on your device.
+
+RopeCanvas is a drawing tool. It does not calculate forces or judge whether a system is safe.
+
+## How it works
+
+- A **design** is a list of **steps**. Each step has a title, instructions and its own complete figure. A new step starts as a copy of the one before.
+- **Ropes run around sheaves.** Click a pulley while drawing a rope and it wraps the wheel. Ropes follow the gear they are attached to.
+- The **Sheet** view turns the steps into an A4 instruction sheet with an equipment list, ready to print or save as PDF.
+- Figures export as SVG and PNG. Project files (`.ropecanvas.json`) move designs between devices.
+
+## Run it
+
+```bash
+npm install
+npx playwright install chromium   # once, for the end-to-end tests
+npm run dev                       # development server
+npm run check                     # types, lint, unit tests, build, end-to-end tests
+npm run build && npm run preview  # production build, with offline support
+```
+
+Offline support comes from a service worker, so it needs the production build served over HTTPS or localhost. After the first visit the app opens without a network.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| V R G A D T I | Select, rope, terrain, arrow, dimension, text, magnifier |
+| Enter / Backspace / Esc | Finish / remove last point / cancel while drawing |
+| Ctrl+Z, Ctrl+Shift+Z | Undo, redo |
+| Ctrl+C, X, V, D | Copy, cut, paste, duplicate |
+| Ctrl+G, Ctrl+Shift+G | Group, ungroup |
+| Arrows, with Shift | Move by 1 or 10 |
+| [ and ] | Rotate by 15° |
+| C | Select gear connected at its ports |
+| 0, + and − | Fit, zoom |
+| Alt while dragging | No snapping |
+| Space or middle button, drag | Pan |
+
+## License
+
+[MIT](LICENSE)

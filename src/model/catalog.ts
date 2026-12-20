@@ -1,0 +1,82 @@
+import type { Vec } from './types'
+
+export type Category = 'Anchors' | 'Connectors' | 'Pulleys' | 'Descenders' | 'Rope grabs' | 'People & loads' | 'Marks'
+export type Discipline = 'mountain' | 'cave'
+
+export interface Port extends Vec {
+  id: string
+  /** Ports with a radius are sheaves: rope wraps around them instead of ending at the centre. */
+  r?: number
+}
+
+export interface GearType {
+  kind: string
+  name: string
+  category: Category
+  /** Omitted when the symbol belongs to both libraries. */
+  only?: Discipline
+  /** Bounding box in symbol coordinates: left, top, right, bottom. */
+  box: [number, number, number, number]
+  ports: Port[]
+  /** Searched in addition to the name. */
+  also?: string
+}
+
+const p = (id: string, x: number, y: number, r?: number): Port => (r ? { id, x, y, r } : { id, x, y })
+
+export const CATALOG: GearType[] = [
+  { kind: 'hanger', name: 'Bolt hanger', category: 'Anchors', box: [-14, -22, 14, 22], ports: [p('eye', 0, 12)], also: 'plate anchor' },
+  { kind: 'glue-in', name: 'Glue-in ring', category: 'Anchors', box: [-12, -24, 12, 22], ports: [p('eye', 0, 12)], also: 'bolt resin' },
+  { kind: 'rigging-plate', name: 'Rigging plate', category: 'Anchors', box: [-32, -22, 32, 22], ports: [p('top', 0, -12), p('left', -21, 11), p('mid', 0, 11), p('right', 21, 11)] },
+  { kind: 'boulder', name: 'Boulder', category: 'Anchors', box: [-42, -30, 42, 28], ports: [p('sling', 34, 2)], also: 'natural anchor rock' },
+  { kind: 'tree', name: 'Tree', category: 'Anchors', only: 'mountain', box: [-38, -84, 38, 60], ports: [p('trunk', 0, 36)], also: 'natural anchor' },
+  { kind: 'ice-screw', name: 'Ice screw', category: 'Anchors', only: 'mountain', box: [-12, -24, 12, 34], ports: [p('eye', 0, -14)] },
+  { kind: 'tripod', name: 'Tripod', category: 'Anchors', box: [-72, -92, 72, 84], ports: [p('head', 0, -76)] },
+
+  { kind: 'carabiner', name: 'Carabiner', category: 'Connectors', box: [-17, -27, 17, 27], ports: [p('top', 0, -20), p('bottom', 0, 20)], also: 'non-locking snap' },
+  { kind: 'carabiner-lock', name: 'Locking carabiner', category: 'Connectors', box: [-17, -27, 17, 27], ports: [p('top', 0, -20), p('bottom', 0, 20)], also: 'screwgate oval' },
+  { kind: 'maillon', name: 'Maillon', category: 'Connectors', box: [-13, -23, 13, 23], ports: [p('top', 0, -17), p('bottom', 0, 17)], also: 'quick link' },
+  { kind: 'swivel', name: 'Swivel', category: 'Connectors', box: [-11, -25, 11, 25], ports: [p('top', 0, -16), p('bottom', 0, 16)] },
+
+  { kind: 'pulley', name: 'Pulley', category: 'Pulleys', box: [-19, -32, 19, 26], ports: [p('eye', 0, -24), p('wheel', 0, 6, 14)] },
+  { kind: 'pulley-double', name: 'Double pulley', category: 'Pulleys', box: [-21, -36, 21, 40], ports: [p('eye', 0, -28), p('outer', 0, 2, 17), p('inner', 0, 2, 10), p('becket', 0, 32)] },
+  { kind: 'pulley-capture', name: 'Progress-capture pulley', category: 'Pulleys', box: [-21, -32, 21, 28], ports: [p('eye', 0, -24), p('wheel', 0, 6, 14)], also: 'ratchet self-jamming' },
+  { kind: 'trolley', name: 'Tyrolean trolley', category: 'Pulleys', box: [-34, -20, 34, 26], ports: [p('left', -19, -6, 10), p('right', 19, -6, 10), p('eye', 0, 18)], also: 'tandem carriage' },
+  { kind: 'edge-roller', name: 'Edge roller', category: 'Pulleys', box: [-26, -16, 26, 20], ports: [p('roller', 0, -2, 12)], also: 'protection' },
+
+  { kind: 'descender', name: 'Self-braking descender', category: 'Descenders', box: [-20, -32, 24, 32], ports: [p('eye', 0, -24), p('cam', 0, 2, 9)], also: 'lowering device' },
+  { kind: 'bobbin', name: 'Bobbin descender', category: 'Descenders', only: 'cave', box: [-15, -30, 18, 34], ports: [p('upper', 0, -14, 8), p('lower', 0, 8, 8), p('eye', 0, 26)], also: 'simple stop' },
+  { kind: 'figure-eight', name: 'Figure-eight descender', category: 'Descenders', box: [-19, -33, 19, 31], ports: [p('ring', 0, -14, 16), p('eye', 0, 20)] },
+  { kind: 'belay-plate', name: 'Belay plate', category: 'Descenders', only: 'mountain', box: [-17, -14, 17, 26], ports: [p('slot', 0, 0), p('eye', 0, 18)], also: 'tube' },
+
+  { kind: 'hand-ascender', name: 'Hand ascender', category: 'Rope grabs', box: [-16, -32, 18, 34], ports: [p('rope', -6, -18), p('eye', 2, 27)], also: 'jammer' },
+  { kind: 'chest-ascender', name: 'Chest ascender', category: 'Rope grabs', only: 'cave', box: [-15, -23, 15, 23], ports: [p('rope', -5, 0), p('eye', 3, 17)], also: 'croll' },
+  { kind: 'rope-clamp', name: 'Rope clamp', category: 'Rope grabs', box: [-16, -14, 16, 25], ports: [p('rope', 0, -5), p('eye', 0, 18)], also: 'rope grab cam' },
+  { kind: 'friction-hitch', name: 'Friction hitch', category: 'Rope grabs', box: [-14, -14, 14, 30], ports: [p('rope', 0, -4), p('eye', 0, 26)], also: 'prusik knot cord' },
+
+  { kind: 'rescuer-standing', name: 'Rescuer, standing', category: 'People & loads', box: [-24, -82, 36, 74], ports: [p('harness', 7, -6), p('hand', 30, -22)], also: 'belayer controller' },
+  { kind: 'rescuer-hauling', name: 'Rescuer, hauling', category: 'People & loads', box: [-50, -80, 44, 74], ports: [p('harness', -8, -4), p('hand', 38, -30)], also: 'pulling' },
+  { kind: 'rescuer-hanging', name: 'Rescuer, on rope', category: 'People & loads', box: [-20, -78, 46, 62], ports: [p('harness', 10, -4), p('chest', 10, -26), p('hand', 16, -62)], also: 'attendant counterweight' },
+  { kind: 'stretcher', name: 'Stretcher with bridle', category: 'People & loads', box: [-84, -72, 84, 20], ports: [p('master', 0, -66), p('head', -76, 2), p('foot', 76, 2)], also: 'litter patient' },
+  { kind: 'stretcher-plain', name: 'Stretcher', category: 'People & loads', box: [-84, -18, 84, 20], ports: [p('head', -76, 2), p('foot', 76, 2)], also: 'litter patient' },
+  { kind: 'load', name: 'Load', category: 'People & loads', box: [-22, -26, 22, 22], ports: [p('eye', 0, -21)], also: 'mass weight' },
+  { kind: 'bag', name: 'Rope bag', category: 'People & loads', box: [-15, -36, 15, 30], ports: [p('eye', 0, -32)], also: 'tackle sack' },
+
+  { kind: 'number', name: 'Step number', category: 'Marks', box: [-13, -13, 13, 13], ports: [], also: 'callout' },
+  { kind: 'correct', name: 'Correct', category: 'Marks', box: [-13, -13, 13, 13], ports: [], also: 'check' },
+  { kind: 'avoid', name: 'Avoid', category: 'Marks', box: [-13, -13, 13, 13], ports: [], also: 'cross wrong' },
+  { kind: 'caution', name: 'Caution', category: 'Marks', box: [-15, -14, 15, 13], ports: [], also: 'warning triangle' },
+]
+
+const byKind = new Map(CATALOG.map((t) => [t.kind, t]))
+export const gearType = (kind: string): GearType | undefined => byKind.get(kind)
+export const CATEGORIES = [...new Set(CATALOG.map((t) => t.category))]
+
+export function searchCatalog(query: string, discipline: Discipline | 'all'): GearType[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  return CATALOG.filter((t) => {
+    if (discipline !== 'all' && t.only && t.only !== discipline) return false
+    const hay = `${t.name} ${t.category} ${t.also ?? ''}`.toLowerCase()
+    return words.every((w) => hay.includes(w))
+  })
+}

@@ -1,0 +1,32 @@
+# Working on RopeCanvas
+
+## Rules that do not bend
+
+1. **Offline first.** No account, backend, analytics or runtime network request.
+2. **No judgement in the drawing tool.** No force calculation, compatibility check or safe/unsafe rating. The correct/avoid/caution marks are symbols the author places.
+3. **Original artwork only.** `references/` is git-ignored third-party material: use it for style, never copy figures, symbols or layouts. See [docs/drawing-style.md](docs/drawing-style.md).
+4. **The model stands alone.** `src/model` imports nothing from other folders and no UI library (lint enforces this). A future simulation may read the model; the model never depends on it.
+
+## Where things are
+
+| Folder | Contents |
+|---|---|
+| `src/model` | Types, geometry, symbol catalog (size and ports), item and step operations, undo history, file format. Pure functions. |
+| `src/draw` | Symbol artwork and `Scene`, the only figure renderer. Canvas, thumbnails, sheet and exports all use it. |
+| `src/editor` | Store, canvas interaction, panels. |
+| `src/sheet` | Printable instruction sheet. |
+| `src/export`, `src/storage` | SVG/PNG/project files; IndexedDB designs and versions. |
+
+## Things to know
+
+- Every step owns all its items. Items keep their `id` when a step is copied; the equipment list and "Copy to later steps" rely on that.
+- Attached rope nodes store a gear id and port. Their x/y is only a fallback; always go through `resolveNodes`.
+- A port with a radius is a sheave. `ropeShape` computes the tangents and the arc. Rope ends always go to the port centre.
+- Symbols have a `back` part (under ropes) and a `front` part (over ropes).
+- Adding a symbol: an entry in `model/catalog.ts` plus artwork in `draw/symbols.tsx` in the same coordinates. A test checks that both exist.
+- Drags preview with `previewItems` and commit once, so one drag is one undo step.
+- Changing the saved shape: raise `FILE_VERSION` and convert old files in `parseFile`.
+
+## Done means
+
+`npm run check` passes, and changes to drawing or layout were looked at in the browser. Work on branches, with short imperative commit messages.

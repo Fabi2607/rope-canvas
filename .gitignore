@@ -1,0 +1,11 @@
+node_modules
+dist
+*.local
+
+# Third-party copyrighted PDFs: style reference only, never commit
+references/
+
+test-results
+playwright-report
+.DS_Store
+*.swp

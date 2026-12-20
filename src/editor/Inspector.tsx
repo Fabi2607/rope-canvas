@@ -1,0 +1,156 @@
+import { useEffect, useRef, type ReactNode } from 'react'
+import { gearType } from '../model/catalog'
+import { findPort } from '../model/geometry'
+import { ROPE_COLORS, applyToLaterSteps, updateStep } from '../model/ops'
+import type { Arrow, Gear, Inset, Item, LayerId, Rope, RopeEnd, Terrain, Text } from '../model/types'
+import { groupSelected, selectConnected, sendTo, ungroupSelected } from './shortcuts'
+import { deleteSelected, designOf, duplicateSelected, edit, editItem, editItems, say, stepOf, useStore } from './store'
+
+const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}</label>
+
+function Choice<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return <Field label={label}><select value={value} onChange={(e) => onChange(e.target.value as T)}>{options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></Field>
+}
+const Check = ({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) => (
+  <label className="check"><input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />{label}</label>
+)
+const Range = ({ label, value, min, max, step, unit, onChange }: { label: string; value: number; min: number; max: number; step: number; unit: string; onChange: (v: number) => void }) => (
+  <Field label={label}><div className="range"><input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} /><output>{Math.round(value * 100) / 100}{unit}</output></div></Field>
+)
+
+export function Inspector() {
+  const s = useStore()
+  const items = stepOf(s).items.filter((i) => s.selected.has(i.id))
+  return (
+    <aside className="inspector" aria-label="Properties">
+      {items.length === 0 ? <StepPanel /> : items.length === 1 ? <ItemPanel key={items[0].id} item={items[0]} /> : <h2>{items.length} items selected</h2>}
+      {items.length > 0 && <Actions items={items} />}
+    </aside>
+  )
+}
+
+function StepPanel() {
+  const s = useStore()
+  const d = designOf(s)
+  const step = stepOf(s)
+  const layers: [LayerId, string][] = [['notes', 'Notes & marks'], ['gear', 'Gear & people'], ['rope', 'Ropes'], ['terrain', 'Terrain']]
+  return (
+    <>
+      <h2>Step {d.steps.indexOf(step) + 1}</h2>
+      <Field label="Title"><input value={step.title} placeholder="e.g. Build the anchor" onChange={(e) => edit((x) => updateStep(x, step.id, (q) => ({ ...q, title: e.target.value })), `title ${step.id}`)} /></Field>
+      <Field label="Instructions"><textarea rows={8} value={step.text} placeholder="What the team does in this step" onChange={(e) => edit((x) => updateStep(x, step.id, (q) => ({ ...q, text: e.target.value })), `text ${step.id}`)} /></Field>
+      <h2>Layers</h2>
+      <ul className="layers">
+        {layers.map(([id, name]) => {
+          const l = d.layers[id]
+          const put = (patch: Partial<typeof l>) => edit((x) => ({ ...x, layers: { ...x.layers, [id]: { ...x.layers[id], ...patch } } }))
+          return (
+            <li key={id}>
+              <span>{name}</span>
+              <button aria-pressed={!l.visible} onClick={() => put({ visible: !l.visible })}>{l.visible ? 'Hide' : 'Hidden'}</button>
+              <button aria-pressed={l.locked} onClick={() => put({ locked: !l.locked })}>{l.locked ? 'Locked' : 'Lock'}</button>
+            </li>
+          )
+        })}
+      </ul>
+    </>
+  )
+}
+
+function ItemPanel({ item }: { item: Item }) {
+  switch (item.type) {
+    case 'gear': return <GearPanel g={item} />
+    case 'rope': return <RopePanel r={item} />
+    case 'terrain': return <><h2>Terrain</h2><Choice label="Surface" value={item.fill} options={[['rock', 'Rock face'], ['cave', 'Cave wall'], ['water', 'Water']]} onChange={(fill) => editItem<Terrain>(item.id, { fill })} /><p className="hint">Double-click the outline to add a point, double-click a point to remove it.</p></>
+    case 'text': return <TextPanel t={item} />
+    case 'arrow': return (
+      <>
+        <h2>{item.style === 'dimension' ? 'Dimension' : 'Arrow'}</h2>
+        <Field label="Label"><input id="first-field" value={item.label} placeholder={item.style === 'dimension' ? 'e.g. 100 m' : 'e.g. PULL'} onChange={(e) => editItem<Arrow>(item.id, { label: e.target.value }, `label ${item.id}`)} /></Field>
+        <Choice label="Style" value={item.style} options={[['arrow', 'Arrow'], ['dimension', 'Dimension'], ['line', 'Plain line']]} onChange={(style) => editItem<Arrow>(item.id, { style })} />
+      </>
+    )
+    case 'inset': return <><h2>Magnifier</h2><Range label="Magnification" value={item.zoom} min={1} max={6} step={0.1} unit="×" onChange={(zoom) => editItem<Inset>(item.id, { zoom }, `zoom ${item.id}`)} /><p className="hint">Drag the small circle’s centre to choose what is shown.</p></>
+  }
+}
+
+function TextPanel({ t }: { t: Text }) {
+  const box = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => { if (box.current?.value === 'Text') { box.current.focus(); box.current.select() } }, [])
+  return (
+    <>
+      <h2>Text</h2>
+      <Field label="Text"><textarea id="first-field" ref={box} rows={3} value={t.text} onChange={(e) => editItem<Text>(t.id, { text: e.target.value }, `text ${t.id}`)} /></Field>
+      <Range label="Size" value={t.size} min={8} max={60} step={1} unit="" onChange={(size) => editItem<Text>(t.id, { size }, `size ${t.id}`)} />
+      <Check label="Bold" on={t.bold} onChange={(bold) => editItem<Text>(t.id, { bold })} />
+    </>
+  )
+}
+
+function GearPanel({ g }: { g: Gear }) {
+  const t = gearType(g.kind)
+  const mark = t?.category === 'Marks'
+  return (
+    <>
+      <h2>{t?.name ?? g.kind}</h2>
+      <Field label={g.kind === 'number' ? 'Number' : 'Label'}><input value={g.label} onChange={(e) => editItem<Gear>(g.id, { label: e.target.value }, `label ${g.id}`)} /></Field>
+      {!mark && <Field label="Specification, for the equipment list"><input value={g.spec} placeholder="e.g. EN 362, steel" onChange={(e) => editItem<Gear>(g.id, { spec: e.target.value }, `spec ${g.id}`)} /></Field>}
+      {g.label && g.kind !== 'number' && g.kind !== 'load' && <Choice label="Label position" value={g.labelSide} options={[['right', 'Right'], ['left', 'Left'], ['above', 'Above'], ['below', 'Below']]} onChange={(labelSide) => editItem<Gear>(g.id, { labelSide })} />}
+      <Range label="Rotation" value={g.rot} min={0} max={359} step={1} unit="°" onChange={(rot) => editItem<Gear>(g.id, { rot }, `rot ${g.id}`)} />
+      <Range label="Size" value={g.scale} min={0.2} max={4} step={0.05} unit="×" onChange={(scale) => editItem<Gear>(g.id, { scale }, `scale ${g.id}`)} />
+      <Check label="Mirrored" on={g.flip} onChange={(flip) => editItem<Gear>(g.id, { flip })} />
+    </>
+  )
+}
+
+function RopePanel({ r }: { r: Rope }) {
+  const { items } = stepOf(useStore())
+  const ends: [RopeEnd, string][] = [['none', 'Plain'], ['loop', 'Loop knot'], ['stopper', 'Stopper knot'], ['arrow', 'Arrow']]
+  const wheels = r.nodes.map((n, i) => ({ n, i })).filter(({ n, i }) => i > 0 && i < r.nodes.length - 1 && n.attach && findPort(items, n.attach)?.r)
+  return (
+    <>
+      <h2>Rope</h2>
+      <Field label="Label"><input value={r.label} placeholder="e.g. Main line, 11 mm" onChange={(e) => editItem<Rope>(r.id, { label: e.target.value }, `label ${r.id}`)} /></Field>
+      <div className="field"><span>Colour</span>
+        <div className="swatches">
+          {ROPE_COLORS.map((c) => <button key={c.value} title={c.name} aria-label={c.name} aria-pressed={r.color === c.value} style={{ background: c.value }} onClick={() => editItem<Rope>(r.id, { color: c.value })} />)}
+          <input type="color" aria-label="Other colour" title="Other colour" value={r.color} onChange={(e) => editItem<Rope>(r.id, { color: e.target.value }, `color ${r.id}`)} />
+        </div>
+      </div>
+      <Choice label="Thickness" value={r.weight} options={[['rope', 'Rope'], ['cord', 'Cord or sling']]} onChange={(weight) => editItem<Rope>(r.id, { weight })} />
+      <Choice label="Start" value={r.start} options={ends} onChange={(start) => editItem<Rope>(r.id, { start })} />
+      <Choice label="End" value={r.end} options={ends} onChange={(end) => editItem<Rope>(r.id, { end })} />
+      {wheels.map(({ n, i }) => {
+        const g = items.find((x): x is Gear => x.id === n.attach!.gear)
+        return <Check key={i} label={`Other side of ${gearType(g?.kind ?? '')?.name.toLowerCase() ?? 'sheave'}`} on={!!n.flip} onChange={(flip) => editItem<Rope>(r.id, { nodes: r.nodes.map((q, k) => (k === i ? { ...q, flip } : q)) })} />
+      })}
+      <p className="hint">Drag a diamond to add slack. Double-click the rope to add a point, double-click a point to remove it.</p>
+    </>
+  )
+}
+
+function Actions({ items }: { items: Item[] }) {
+  const s = useStore()
+  const d = designOf(s)
+  const ids = s.selected
+  const later = d.steps.length - 1 - d.steps.indexOf(stepOf(s))
+  const all = (patch: Partial<Item>) => editItems((list) => list.map((i) => (ids.has(i.id) ? ({ ...i, ...patch } as Item) : i)))
+  const grouped = items.some((i) => i.group)
+  return (
+    <>
+      <h2>In this step</h2>
+      <Check label="Highlight" on={items.every((i) => i.highlight)} onChange={(highlight) => all({ highlight })} />
+      <Check label="Faded, as a previous position" on={items.every((i) => i.ghost)} onChange={(ghost) => all({ ghost })} />
+      {later > 0 && <button className="wide" onClick={() => { edit((x) => applyToLaterSteps(x, s.stepId, ids)); say(`Copied to ${later} later ${later === 1 ? 'step' : 'steps'}.`) }}>Copy to later steps</button>}
+      <h2>Arrange</h2>
+      <div className="buttons">
+        <button onClick={() => sendTo('front')}>To front</button>
+        <button onClick={() => sendTo('back')}>To back</button>
+        <button onClick={duplicateSelected}>Duplicate</button>
+        {items.some((i) => i.type === 'gear') && <button onClick={selectConnected}>Select connected</button>}
+        {grouped ? <button onClick={ungroupSelected}>Ungroup</button> : items.length > 1 && <button onClick={groupSelected}>Group</button>}
+        <button className="danger" onClick={deleteSelected}>Delete</button>
+      </div>
+    </>
+  )
+}

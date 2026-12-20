@@ -1,0 +1,207 @@
+import { memo, useId, type ReactNode } from 'react'
+import { gearType } from '../model/catalog'
+import {
+  GEAR_LABEL_SIZE, add, arrowCtrl, dist, gearBox, gearLabelAnchor, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit,
+} from '../model/geometry'
+import { layerOf } from '../model/ops'
+import type { Arrow, Design, Gear, Inset, Item, Rope, RopeEnd, Terrain, Vec } from '../model/types'
+import { ART } from './symbols'
+
+const INK = '#22262b'
+export const FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif"
+const HALO = '#ffd84d'
+
+/** White outline keeps text readable on top of ropes and rock. */
+const outlined = { paintOrder: 'stroke', stroke: '#fff', strokeWidth: 3.5, strokeLinejoin: 'round' } as const
+
+export const gearTransform = (g: Gear) =>
+  `translate(${g.x} ${g.y}) rotate(${g.rot}) scale(${g.scale * (g.flip ? -1 : 1)} ${g.scale})`
+
+function GearLabel({ g }: { g: Gear }) {
+  if (!g.label) return null
+  if (labelInside(g.kind)) {
+    const size = (g.kind === 'number' ? (g.label.length > 2 ? 10 : 15) : g.label.length > 4 ? 8.5 : 11) * g.scale
+    return <text x={g.x} y={g.y + size * 0.36 + (g.kind === 'load' ? 6 * g.scale : 0)} fontSize={size} fontWeight={700} textAnchor="middle" fill="#fff">{g.label}</text>
+  }
+  const at = gearLabelAnchor(g)
+  return <text x={at.x} y={at.y} textAnchor={at.anchor} fontSize={GEAR_LABEL_SIZE} fill={INK} {...outlined}>{g.label}</text>
+}
+
+function GearHalo({ g }: { g: Gear }) {
+  const b = gearBox(g)
+  return <rect x={b.x - 5} y={b.y - 5} width={b.w + 10} height={b.h + 10} rx={Math.min(18, (Math.min(b.w, b.h) + 10) / 2)} fill={HALO} opacity={0.55} />
+}
+
+function EndMark({ kind, at, dir, color, w }: { kind: RopeEnd; at: Vec; dir: Vec; color: string; w: number }) {
+  if (kind === 'none') return null
+  const turn = (Math.atan2(dir.y, dir.x) * 180) / Math.PI
+  const both = (d: string) => (
+    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <path d={d} stroke={INK} strokeWidth={w + 2} /><path d={d} stroke={color} strokeWidth={w} />
+    </g>
+  )
+  // Drawn pointing along +x, from the rope's end into the rope.
+  return (
+    <g transform={`translate(${at.x} ${at.y}) rotate(${turn})`}>
+      {kind === 'arrow' && <path d="M-4 0L12 -7V7Z" fill={color} stroke={INK} strokeWidth={1} strokeLinejoin="round" />}
+      {kind === 'loop' && <>{both('M24 -2C16 -8 -2 -8 -2 0S16 8 24 2')}{both('M23 -5L31 5')}{both('M29 -5L37 5')}{both('M36 -4L25 4')}{both('M37 4L45 8')}</>}
+      {kind === 'stopper' && <>{both('M6 -4L12 4')}{both('M12 -4L18 4')}{both('M17 -3L7 3')}</>}
+    </g>
+  )
+}
+
+export const ropeWidth = (r: Rope) => (r.weight === 'cord' ? 2.4 : 4)
+
+function RopeView({ rope, items }: { rope: Rope; items: Item[] }) {
+  const nodes = resolveNodes(rope, items)
+  const s = ropeShape(nodes)
+  const w = ropeWidth(rope)
+  const at = s.mids[Math.floor(s.mids.length / 2)]
+  const first = nodes[0], last = nodes[nodes.length - 1]
+  return (
+    <g>
+      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+        {rope.highlight && <path d={s.d} stroke={HALO} strokeWidth={w + 12} opacity={0.55} />}
+        <path d={s.d} stroke={INK} strokeWidth={w + 2} />
+        <path d={s.d} stroke={rope.color} strokeWidth={w} />
+        {rope.weight === 'rope' && <path d={s.d} stroke="#fff" strokeWidth={1.3} strokeDasharray="2.5 5" strokeLinecap="butt" opacity={0.75} />}
+      </g>
+      <EndMark kind={rope.start} at={first} dir={s.startDir} color={rope.color} w={w} />
+      <EndMark kind={rope.end} at={last} dir={s.endDir} color={rope.color} w={w} />
+      {rope.label && at && <text x={at.x + 9} y={at.y - 7} fontSize={GEAR_LABEL_SIZE} fill={INK} {...outlined}>{rope.label}</text>}
+    </g>
+  )
+}
+
+export const terrainPath = (t: Terrain) => `M${t.points.map((p) => `${p.x} ${p.y}`).join('L')}Z`
+
+function TerrainView({ t, uid }: { t: Terrain; uid: string }) {
+  const fill = t.fill === 'rock' ? '#d6d6d3' : t.fill === 'water' ? '#cfe6f5' : `url(#${uid}cave)`
+  return (
+    <g>
+      {t.fill === 'cave' && <path d={terrainPath(t)} fill="#f3f3f1" />}
+      {t.fill === 'rock' && <path d={terrainPath(t)} fill={fill} />}
+      <path d={terrainPath(t)} fill={t.fill === 'rock' ? `url(#${uid}rock)` : fill} stroke={t.fill === 'water' ? '#6ba9cf' : '#55585b'} strokeWidth={t.highlight ? 4 : 1.8} strokeLinejoin="round" />
+    </g>
+  )
+}
+
+function ArrowView({ a }: { a: Arrow }) {
+  const c = arrowCtrl(a)
+  const bent = dist(c, mid(a.a, a.b)) > 1
+  const out = unit(sub(a.b, bent ? c : a.a))
+  const back = unit(sub(a.a, bent ? c : a.b))
+  const m = add(mid(a.a, a.b), a.bend)
+  const head = (tip: Vec, dir: Vec, size: number) => {
+    const n = { x: -dir.y, y: dir.x }
+    const base = sub(tip, mul(dir, size))
+    const [l, r] = [add(base, mul(n, size * 0.42)), sub(base, mul(n, size * 0.42))]
+    return <path d={`M${tip.x} ${tip.y}L${l.x} ${l.y}L${r.x} ${r.y}Z`} fill={INK} />
+  }
+  const tick = (p: Vec, dir: Vec) => <path d={`M${p.x - dir.y * 7} ${p.y + dir.x * 7}L${p.x + dir.y * 7} ${p.y - dir.x * 7}`} stroke={INK} strokeWidth={1.4} />
+  const size = a.style === 'arrow' ? 13 : 8
+  const from = a.style === 'dimension' ? sub(a.a, mul(back, size - 1)) : a.a
+  const to = a.style === 'line' ? a.b : sub(a.b, mul(out, size - 1))
+  const d = bent ? `M${from.x} ${from.y}Q${c.x} ${c.y} ${to.x} ${to.y}` : `M${from.x} ${from.y}L${to.x} ${to.y}`
+  const w = textWidth(a.label, 14)
+  return (
+    <g>
+      {a.highlight && <path d={d} fill="none" stroke={HALO} strokeWidth={14} strokeLinecap="round" opacity={0.55} />}
+      <path d={d} fill="none" stroke={INK} strokeWidth={a.style === 'arrow' ? 3 : 1.4} />
+      {a.style !== 'line' && head(a.b, out, size)}
+      {a.style === 'dimension' && <>{head(a.a, back, size)}{tick(a.a, back)}{tick(a.b, out)}</>}
+      {a.label && <><rect x={m.x - w / 2 - 4} y={m.y - 10} width={w + 8} height={20} rx={3} fill="#fff" /><text x={m.x} y={m.y + 5} fontSize={14} fontWeight={600} textAnchor="middle" fill={INK}>{a.label}</text></>}
+    </g>
+  )
+}
+
+function InsetView({ i, uid, children }: { i: Inset; uid: string; children: ReactNode }) {
+  const r2 = i.r / i.zoom
+  const d = dist(i, i.target)
+  const u = unit(sub(i, i.target))
+  const n = { x: -u.y, y: u.x }
+  // Outer tangents from the small circle to the large one.
+  const k = d > i.r ? (r2 - i.r) / d : 0
+  const s = Math.sqrt(1 - k * k)
+  const side = (q: number) => {
+    const t = add(mul(u, k), mul(n, q * s))
+    const a = add(i.target, mul(t, r2)), b = add(i, mul(t, i.r))
+    return `M${a.x} ${a.y}L${b.x} ${b.y}`
+  }
+  const id = `${uid}clip${i.id}`
+  return (
+    <g>
+      <clipPath id={id}><circle cx={i.x} cy={i.y} r={i.r} /></clipPath>
+      {d > i.r + r2 && <path d={side(1) + side(-1)} stroke={INK} strokeWidth={1.1} />}
+      <circle cx={i.target.x} cy={i.target.y} r={r2} fill="none" stroke={INK} strokeWidth={1.2} />
+      <circle cx={i.x} cy={i.y} r={i.r} fill="#fff" />
+      <g clipPath={`url(#${id})`}>
+        <g transform={`translate(${i.x} ${i.y}) scale(${i.zoom}) translate(${-i.target.x} ${-i.target.y})`}>{children}</g>
+      </g>
+      <circle cx={i.x} cy={i.y} r={i.r} fill="none" stroke={i.highlight ? '#e0a800' : INK} strokeWidth={2.6} />
+    </g>
+  )
+}
+
+const Faded = ({ item, children }: { item: Item; children: ReactNode }) => (item.ghost ? <g opacity={0.32}>{children}</g> : <g>{children}</g>)
+
+/** Shared definitions are prefixed per drawing, so several drawings can live on one page. */
+function Defs({ uid }: { uid: string }) {
+  const blobs = ['M6 8l7 -3 5 5 -4 6 -8 -1Z', 'M26 5l6 2 -1 6 -7 1Z', 'M40 14l8 -2 2 8 -7 3 -5 -4Z', 'M22 22l7 -2 4 6 -6 5 -7 -3Z', 'M5 30l6 -3 5 5 -5 6Z', 'M38 34l6 -3 5 5 -6 6 -6 -3Z', 'M22 41l6 -2 3 6 -7 4 -5 -4Z', 'M9 46l3 -1 1 4 -4 1Z', 'M34 25l3 1 -1 3 -3 -1Z', 'M16 19l2 1 -1 3 -3 -1Z', 'M35 47l3 0 0 3 -3 0Z']
+  return (
+    <defs>
+      <pattern id={`${uid}cave`} width={54} height={54} patternUnits="userSpaceOnUse">{blobs.map((d) => <path key={d} d={d} fill="#9b9ea1" />)}</pattern>
+      <pattern id={`${uid}rock`} width={260} height={190} patternUnits="userSpaceOnUse">
+        <path d="M14 30l46 -6 22 7M150 22l34 4M196 70l30 -9 20 5M60 92l52 5 10 -6M20 140l30 -4M120 150l44 -7 26 6M216 130l-8 20 12 14M92 50l-5 16 9 12" fill="none" stroke="#a3a5a5" strokeWidth={1.2} strokeLinecap="round" strokeLinejoin="round" />
+        {[[130, 60], [137, 66], [128, 70], [66, 160], [73, 164], [230, 96]].map(([x, y]) => <circle key={`${x}`} cx={x} cy={y} r={1.2} fill="#8f9191" />)}
+      </pattern>
+    </defs>
+  )
+}
+
+/**
+ * Draws a figure. The canvas, thumbnails, instruction sheet and exports all use
+ * this component, so what is drawn is what gets printed.
+ */
+export const Scene = memo(function Scene({ items, layers }: { items: Item[]; layers?: Design['layers'] }) {
+  const uid = `s${useId().replace(/[^a-zA-Z0-9]/g, '')}`
+  const shown = layers ? items.filter((i) => layers[layerOf(i)].visible) : items
+  const of = <T extends Item['type']>(type: T) => shown.filter((i): i is Extract<Item, { type: T }> => i.type === type)
+  const gear = of('gear')
+  const solid = gear.filter((g) => gearType(g.kind)?.category !== 'Marks')
+  const marks = gear.filter((g) => gearType(g.kind)?.category === 'Marks')
+  const front = (g: Gear) => <Faded key={g.id} item={g}><g transform={gearTransform(g)}>{ART[g.kind]?.front}</g><GearLabel g={g} /></Faded>
+
+  const picture = (
+    <>
+      {of('terrain').map((t) => <Faded key={t.id} item={t}><TerrainView t={t} uid={uid} /></Faded>)}
+      {gear.filter((g) => g.highlight).map((g) => <GearHalo key={g.id} g={g} />)}
+      {solid.map((g) => (
+        <Faded key={g.id} item={g}>
+          <g transform={gearTransform(g)}>
+            {ART[g.kind]?.back ?? (!ART[g.kind] && <rect x={-15} y={-15} width={30} height={30} fill="#fff" stroke={INK} strokeDasharray="3 3" />)}
+          </g>
+        </Faded>
+      ))}
+      {/* Attachments are looked up in all items: hiding the gear layer must not move ropes. */}
+      {of('rope').map((r) => <Faded key={r.id} item={r}><RopeView rope={r} items={items} /></Faded>)}
+      {solid.map(front)}
+    </>
+  )
+  return (
+    <g fontFamily={FONT}>
+      <Defs uid={uid} />
+      {picture}
+      {of('inset').map((i) => <Faded key={i.id} item={i}><InsetView i={i} uid={uid}>{picture}</InsetView></Faded>)}
+      {of('arrow').map((a) => <Faded key={a.id} item={a}><ArrowView a={a} /></Faded>)}
+      {of('text').map((t) => (
+        <Faded key={t.id} item={t}>
+          <text fontSize={t.size} fontWeight={t.bold ? 700 : 400} fill={INK} {...outlined}>
+            {t.text.split('\n').map((l, n) => <tspan key={n} x={t.x} y={t.y + n * t.size * 1.25}>{l || ' '}</tspan>)}
+          </text>
+        </Faded>
+      ))}
+      {marks.map(front)}
+    </g>
+  )
+})

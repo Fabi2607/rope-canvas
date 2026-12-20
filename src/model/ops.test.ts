@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest'
+import { commit, redo, startHistory, undo } from './history'
+import { gearPorts, resolveNodes } from './geometry'
+import { addStepAfter, applyToLaterSteps, cloneItems, connectedGear, equipment, moveItems, moveStep, newDesign, newGear, newRope, removeItems, removeStep, snapMove, withGroups } from './ops'
+import type { Design, Gear, Rope } from './types'
+
+const hanger = newGear('hanger', { x: 0, y: 0 }, { id: 'hanger' })
+const clip = newGear('carabiner', { x: 0, y: 32 }, { id: 'clip' }) // top port sits on the hanger's eye
+const rope: Rope = newRope([{ x: 0, y: 0, attach: { gear: 'clip', port: 'bottom' } }, { x: 0, y: 200 }], { id: 'rope' })
+const items = [hanger, clip, rope]
+
+describe('items', () => {
+  it('moves attached rope ends with their gear and leaves free ends', () => {
+    const moved = moveItems(items, new Set(['clip']), { x: 10, y: 0 })
+    const nodes = resolveNodes(moved[2] as Rope, moved)
+    expect(nodes.map((n) => n.x)).toEqual([10, 0])
+    expect((items[1] as Gear).x).toBe(0)
+  })
+  it('keeps a rope in place when its gear is deleted', () => {
+    const before = resolveNodes(rope, items)
+    const left = removeItems(items, new Set(['clip']))
+    expect((left[1] as Rope).nodes[0].attach).toBeUndefined()
+    expect(resolveNodes(left[1] as Rope, left)).toEqual(before)
+  })
+  it('copies attachments inside the selection and cuts those outside', () => {
+    const both = cloneItems([clip, rope], items, { x: 5, y: 5 })
+    expect((both[1] as Rope).nodes[0].attach?.gear).toBe(both[0].id)
+    const alone = cloneItems([rope], items, { x: 5, y: 5 })[0] as Rope
+    expect(alone.nodes[0]).toMatchObject({ x: 5, y: 57 })
+    expect(alone.nodes[0].attach).toBeUndefined()
+  })
+  it('extends a selection to groups and to gear joined at ports', () => {
+    expect(withGroups([{ ...hanger, group: 'g' }, { ...clip, group: 'g' }], ['clip']).size).toBe(2)
+    expect([...connectedGear(items, 'hanger')]).toEqual(['hanger', 'clip'])
+  })
+  it('snaps ports onto ports', () => {
+    const loose = { ...clip, x: 40 }
+    const s = snapMove([hanger, loose], new Set(['clip']), { x: -36, y: 3 }, 12, 10)
+    const [placed] = moveItems([loose], new Set(['clip']), s.delta) as Gear[]
+    expect(s.port).toBeDefined()
+    expect(gearPorts(placed)[0]).toMatchObject({ x: 0, y: 12 })
+  })
+})
+
+describe('steps', () => {
+  const d: Design = { ...newDesign(), steps: [{ id: 'a', title: '', text: '', items }] }
+  it('starts a step from the previous figure', () => {
+    const { design, stepId } = addStepAfter(d, 'a')
+    expect(design.steps[1]).toMatchObject({ id: stepId, items })
+  })
+  it('copies changes to later steps only, replacing the same item', () => {
+    const { design, stepId } = addStepAfter(d, 'a')
+    const changed = { ...design, steps: design.steps.map((s) => (s.id === 'a' ? { ...s, items: moveItems(s.items, new Set(['hanger']), { x: 99, y: 0 }) } : s)) }
+    const out = applyToLaterSteps(changed, 'a', new Set(['hanger']))
+    expect(out.steps[1].items).toHaveLength(3)
+    expect(out.steps[1].items[0]).toMatchObject({ x: 99 })
+    expect(applyToLaterSteps(changed, stepId, new Set(['hanger'])).steps).toEqual(changed.steps)
+  })
+  it('reorders within bounds and never removes the last step', () => {
+    expect(moveStep(d, 'a', -1)).toBe(d)
+    expect(removeStep(d, 'a')).toBe(d)
+  })
+  it('counts an item used in several steps once, and skips faded ones', () => {
+    const { design, stepId } = addStepAfter(d, 'a')
+    const extra = { ...design, steps: design.steps.map((s) => (s.id === stepId ? { ...s, items: [...s.items, newGear('hanger', { x: 9, y: 9 }), newGear('pulley', { x: 0, y: 0 }, { ghost: true }), newGear('load', { x: 0, y: 0 })] } : s)) }
+    const list = equipment(extra)
+    expect(list.gear.map((r) => [r.name, r.count])).toEqual([['Bolt hanger', 2], ['Carabiner', 1], ['Rope', 1]])
+    expect(list.people.map((r) => r.name)).toEqual(['Load'])
+  })
+})
+
+describe('history', () => {
+  it('undoes, redoes and drops the redo branch after an edit', () => {
+    let h = commit(commit(startHistory(1), 2), 3)
+    h = undo(h)
+    expect(h.now).toBe(2)
+    expect(redo(h).now).toBe(3)
+    expect(redo(commit(h, 9)).now).toBe(9)
+  })
+  it('merges typing in one field into one step', () => {
+    const h = commit(commit(commit(startHistory('a'), 'ab', 'title'), 'abc', 'title'), 'x', 'other')
+    expect(undo(h).now).toBe('abc')
+    expect(undo(undo(h)).now).toBe('a')
+  })
+})

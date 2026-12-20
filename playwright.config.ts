@@ -1,0 +1,8 @@
+import { defineConfig } from '@playwright/test'
+
+// Runs against the production build: that is the version with the service worker.
+export default defineConfig({
+  testDir: 'e2e',
+  use: { baseURL: 'http://localhost:4317', viewport: { width: 1440, height: 900 } },
+  webServer: { command: 'npx vite preview --port 4317 --strictPort', url: 'http://localhost:4317', reuseExistingServer: false },
+})

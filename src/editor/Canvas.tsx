@@ -1,0 +1,387 @@
+import { useCallback, useEffect, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from 'react'
+import { Scene, terrainPath } from '../draw/Scene'
+import {
+  add, arrowCtrl, boxOf, dist, gearBox, gearPoint, gearPorts, itemBox, itemsBox, mid, overlaps, resolveNodes, ropeShape, sub, type Box,
+} from '../model/geometry'
+import { moveItems, nearestPort, newGear, newId, newRope, snapMove, connectedGear, type MoveSnap } from '../model/ops'
+import type { Arrow, Gear, Item, Rope, RopeNode, Vec } from '../model/types'
+import { onKey } from './shortcuts'
+import {
+  addItem, commitDraft, designOf, dropDraft, editItems, editable, getState, previewItems, select, set, setTool, stepOf, useStore,
+} from './store'
+import { CANVAS_ID, fitView, zoomBy } from './view'
+
+const GRID = 10
+export const DRAG_TYPE = 'application/x-ropecanvas-gear'
+
+type Drag =
+  | { kind: 'pan'; px: Vec; view: Vec }
+  | { kind: 'marquee'; from: Vec; keep: string[]; click: string[] }
+  | { kind: 'move'; from: Vec; ids: ReadonlySet<string>; moved: boolean }
+  | { kind: 'handle'; name: string; index: number; id: string; from: Vec }
+  | { kind: 'create'; from: Vec }
+
+const patch = <T extends Item>(id: string, fn: (i: T) => T) => (items: Item[]) => items.map((i) => (i.id === id ? fn(i as T) : i))
+const distToSegment = (p: Vec, a: Vec, b: Vec) => {
+  const d = sub(b, a)
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * d.x + (p.y - a.y) * d.y) / (d.x * d.x + d.y * d.y || 1)))
+  return dist(p, { x: a.x + d.x * t, y: a.y + d.y * t })
+}
+
+export function Canvas() {
+  const s = useStore()
+  const { view, tool, selected } = s
+  const { items } = stepOf(s)
+  const { layers } = designOf(s)
+  const svg = useRef<SVGSVGElement>(null)
+  const drag = useRef<Drag | null>(null)
+  const space = useRef(false)
+  const [path, setPath] = useState<RopeNode[]>([])
+  const pathRef = useRef<RopeNode[]>([])
+  const [cursor, setCursor] = useState<Vec | null>(null)
+  const [marquee, setMarquee] = useState<Box | null>(null)
+  const [snap, setSnap] = useState<MoveSnap | null>(null)
+  const [created, setCreated] = useState<Item | null>(null)
+  const [panning, setPanning] = useState(false)
+
+  const updatePath = useCallback((p: RopeNode[]) => { pathRef.current = p; setPath(p) }, [])
+  const local = (e: { clientX: number; clientY: number }): Vec => {
+    const r = svg.current!.getBoundingClientRect()
+    return { x: e.clientX - r.left, y: e.clientY - r.top }
+  }
+  const world = (e: { clientX: number; clientY: number }): Vec => {
+    const p = local(e)
+    const v = getState().view
+    return { x: (p.x - v.x) / v.z, y: (p.y - v.y) / v.z }
+  }
+  const toGrid = (p: Vec, free: boolean): Vec =>
+    getState().grid && !free ? { x: Math.round(p.x / GRID) * GRID, y: Math.round(p.y / GRID) * GRID } : { x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 }
+  const reach = 12 / view.z
+
+  /** A rope point: on a port if one is near, else on the grid. Alt turns snapping off. */
+  const ropePoint = (p: Vec, free: boolean): RopeNode => {
+    const hit = free ? null : nearestPort(getState().history.now.steps.find((x) => x.id === stepOf(getState()).id)!.items.filter((i) => layers.gear.visible || i.type !== 'gear'), p, reach)
+    return hit ? { ...hit.at, attach: hit.attach } : toGrid(p, free)
+  }
+
+  const finishPath = useCallback(() => {
+    const p = pathRef.current
+    updatePath([])
+    const t = getState().tool
+    if (t === 'rope' && p.length > 1) addItem(newRope(p))
+    if (t === 'terrain' && p.length > 2) addItem({ id: newId(), type: 'terrain', fill: 'rock', points: p.map(({ x, y }) => ({ x, y })) })
+    setTool('select')
+    const added = stepOf(getState()).items.at(-1)
+    if (added && ((t === 'rope' && p.length > 1) || (t === 'terrain' && p.length > 2))) select([added.id])
+  }, [updatePath])
+
+  useEffect(() => { updatePath([]); setCreated(null) }, [tool, s.stepId, updatePath])
+
+  useEffect(() => {
+    const typing = (e: KeyboardEvent) => e.target instanceof HTMLElement && !!e.target.closest('input, textarea, select, dialog')
+    const down = (e: KeyboardEvent) => {
+      if (typing(e)) return
+      if (e.key === ' ') {
+        if (!(e.target instanceof HTMLButtonElement)) { space.current = true; e.preventDefault() }
+        return
+      }
+      if (pathRef.current.length) {
+        if (e.key === 'Enter') { e.preventDefault(); finishPath(); return }
+        if (e.key === 'Escape') { updatePath([]); return }
+        if (e.key === 'Backspace') { e.preventDefault(); updatePath(pathRef.current.slice(0, -1)); return }
+      }
+      if (e.key === 'Escape' && drag.current) { drag.current = null; dropDraft(); setSnap(null); setMarquee(null); setCreated(null); return }
+      if (drag.current) return
+      if (!e.ctrlKey && !e.metaKey && e.key === '0') { fitView(); return }
+      if (!e.ctrlKey && !e.metaKey && (e.key === '+' || e.key === '-')) { zoomBy(e.key === '+' ? 1.25 : 0.8); return }
+      if (onKey(e)) e.preventDefault()
+    }
+    const up = (e: KeyboardEvent) => { if (e.key === ' ') space.current = false }
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up) }
+  }, [finishPath, updatePath])
+
+  // React attaches wheel listeners as passive, which would let the page zoom.
+  useEffect(() => {
+    const el = svg.current!
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const r = el.getBoundingClientRect()
+      if (e.ctrlKey || e.metaKey) zoomBy(Math.exp(-e.deltaY * (Math.abs(e.deltaY) < 50 ? 0.01 : 0.002)), { x: e.clientX - r.left, y: e.clientY - r.top })
+      else {
+        const v = getState().view
+        set({ view: { ...v, x: v.x - (e.shiftKey ? e.deltaY : e.deltaX), y: v.y - (e.shiftKey ? 0 : e.deltaY) } })
+      }
+    }
+    el.addEventListener('wheel', wheel, { passive: false })
+    return () => el.removeEventListener('wheel', wheel)
+  }, [])
+
+  const place = (kind: string, p: Vec, stay = false) => {
+    const numbers = items.filter((i): i is Gear => i.type === 'gear' && i.kind === 'number').map((g) => parseInt(g.label) || 0)
+    const g = newGear(kind, toGrid(p, false), kind === 'number' ? { label: String(Math.max(0, ...numbers) + 1) } : {})
+    // Let a port of the new item click onto a nearby port.
+    const shift = snapMove([...items, g], new Set([g.id]), { x: 0, y: 0 }, reach, 0)
+    addItem(shift.port ? { ...g, x: g.x + shift.delta.x, y: g.y + shift.delta.y } : g)
+    if (!stay) { const ids = getState().selected; setTool('select'); set({ selected: ids }) }
+  }
+
+  const onPointerDown = (e: RPointerEvent) => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    const p = world(e)
+    if (e.button === 1 || (e.button === 0 && space.current)) {
+      e.preventDefault()
+      drag.current = { kind: 'pan', px: local(e), view }
+      setPanning(true)
+      svg.current!.setPointerCapture(e.pointerId)
+      return
+    }
+    if (e.button !== 0) return
+    if (tool === 'rope' || tool === 'terrain') {
+      if (e.detail > 1) return // second press of a double click finishes instead
+      const node = tool === 'rope' ? ropePoint(p, e.altKey) : toGrid(p, e.altKey)
+      updatePath([...pathRef.current, node])
+      return
+    }
+    if (tool === 'place') { place(s.placing!, p, e.shiftKey); return }
+    if (tool === 'text') {
+      addItem({ id: newId(), type: 'text', ...toGrid(p, e.altKey), text: 'Text', size: 16, bold: false })
+      const ids = getState().selected
+      setTool('select'); set({ selected: ids })
+      return
+    }
+    svg.current!.setPointerCapture(e.pointerId)
+    if (tool !== 'select') { drag.current = { kind: 'create', from: toGrid(p, e.altKey) }; return }
+
+    const el = (e.target as Element).closest<SVGElement>('[data-handle], [data-item]')
+    if (el?.dataset.handle) {
+      drag.current = { kind: 'handle', name: el.dataset.handle, index: Number(el.dataset.index ?? 0), id: [...selected][0], from: p }
+      return
+    }
+    const id = el?.dataset.item
+    const item = items.find((i) => i.id === id)
+    // Rock often fills the background: dragging over it draws a selection box unless it is selected.
+    if (!item || (item.type === 'terrain' && !selected.has(item.id))) {
+      drag.current = { kind: 'marquee', from: p, keep: e.shiftKey ? [...selected] : [], click: item ? [item.id] : [] }
+      return
+    }
+    if (e.shiftKey) {
+      if (selected.has(item.id)) { const rest = new Set(selected); rest.delete(item.id); set({ selected: rest }); return }
+      select([...selected, item.id])
+    } else if (!selected.has(item.id)) select([item.id])
+    drag.current = { kind: 'move', from: p, ids: getState().selected, moved: false }
+  }
+
+  const dragHandle = (d: Extract<Drag, { kind: 'handle' }>, p: Vec, free: boolean) => {
+    const base = getState().history.now.steps.find((x) => x.id === getState().stepId)!.items
+    switch (d.name) {
+      case 'node': return previewItems(patch<Rope>(d.id, (r) => ({
+        ...r, nodes: r.nodes.map((n, i) => {
+          if (i !== d.index) return n
+          const { bend, flip } = n
+          return { ...ropePoint(p, free), ...(bend ? { bend } : {}), ...(flip ? { flip } : {}) }
+        }),
+      })))
+      case 'bend': return previewItems(patch<Rope>(d.id, (r) => {
+        const nodes = resolveNodes(r, base)
+        const off = sub(p, mid(nodes[d.index], nodes[d.index + 1]))
+        // Near the straight line the rope clicks back to taut.
+        const taut = distToSegment(p, nodes[d.index], nodes[d.index + 1]) < 5 / getState().view.z
+        return { ...r, nodes: r.nodes.map((n, i) => (i === d.index ? { ...n, bend: taut ? undefined : off } : n)) }
+      }))
+      case 'corner': return previewItems(patch(d.id, (t) => (t.type === 'terrain' ? { ...t, points: t.points.map((q, i) => (i === d.index ? toGrid(p, free) : q)) } : t)))
+      case 'a': case 'b': return previewItems(patch<Arrow>(d.id, (a) => ({ ...a, [d.name]: toGrid(p, free) })))
+      case 'arrow-bend': return previewItems(patch<Arrow>(d.id, (a) => ({ ...a, bend: distToSegment(p, a.a, a.b) < 6 / getState().view.z ? { x: 0, y: 0 } : sub(p, mid(a.a, a.b)) })))
+      case 'target': return previewItems(patch(d.id, (i) => (i.type === 'inset' ? { ...i, target: toGrid(p, free) } : i)))
+      case 'radius': return previewItems(patch(d.id, (i) => (i.type === 'inset' ? { ...i, r: Math.max(20, Math.round(dist(i, p))) } : i)))
+      case 'rotate': return previewItems(patch<Gear>(d.id, (g) => {
+        const raw = (Math.atan2(p.y - g.y, p.x - g.x) * 180) / Math.PI + 90
+        const rot = free ? Math.round(raw) : Math.round(raw / 5) * 5
+        return { ...g, rot: ((rot % 360) + 360) % 360 }
+      }))
+      case 'scale': return previewItems(patch<Gear>(d.id, (g) => ({ ...g, scale: Math.min(6, Math.max(0.2, Math.round(g.scale * (dist(g, p) / Math.max(1, dist(g, d.from))) * 20) / 20)) })))
+    }
+  }
+
+  const make = (from: Vec, to: Vec): Item => {
+    const small = dist(from, to) < 12
+    if (tool === 'inset') {
+      const out = small ? add(from, { x: 130, y: -110 }) : to
+      return { id: 'new', type: 'inset', target: from, x: out.x, y: out.y, r: 70, zoom: 2 }
+    }
+    return { id: 'new', type: 'arrow', style: tool === 'dimension' ? 'dimension' : 'arrow', a: from, b: small ? add(from, { x: 80, y: 0 }) : to, bend: { x: 0, y: 0 }, label: '' }
+  }
+
+  const onPointerMove = (e: RPointerEvent) => {
+    const p = world(e)
+    const d = drag.current
+    if (tool === 'rope') setCursor(ropePoint(p, e.altKey))
+    else if (tool !== 'select') setCursor(toGrid(p, e.altKey))
+    if (!d) return
+    if (d.kind === 'pan') { const q = local(e); set({ view: { ...view, x: d.view.x + q.x - d.px.x, y: d.view.y + q.y - d.px.y } }) }
+    else if (d.kind === 'marquee') {
+      if (dist(p, d.from) * view.z > 4) setMarquee(boxOf([d.from, p]))
+    } else if (d.kind === 'move') {
+      if (!d.moved && dist(p, d.from) * view.z < 3) return
+      d.moved = true
+      const base = getState().history.now.steps.find((x) => x.id === getState().stepId)!.items
+      const raw = sub(p, d.from)
+      const fixed = e.altKey ? { delta: raw, guides: [] } : snapMove(base, d.ids, raw, reach, getState().grid ? GRID : 0)
+      setSnap(fixed)
+      previewItems((all) => moveItems(all, d.ids, fixed.delta))
+    } else if (d.kind === 'handle') dragHandle(d, p, e.altKey)
+    else setCreated(make(d.from, toGrid(p, e.altKey)))
+  }
+
+  const onPointerUp = (e: RPointerEvent) => {
+    const d = drag.current
+    drag.current = null
+    setPanning(false); setSnap(null)
+    if (!d) return
+    if (d.kind === 'marquee') {
+      const inside = marquee ? editable(getState()).filter((i) => {
+        const b = itemBox(i, items)
+        return b && (i.type === 'terrain' ? b.x >= marquee.x && b.y >= marquee.y && b.x + b.w <= marquee.x + marquee.w && b.y + b.h <= marquee.y + marquee.h : overlaps(b, marquee))
+      }).map((i) => i.id) : d.click
+      select([...d.keep, ...inside])
+      setMarquee(null)
+    } else if (d.kind === 'move' || d.kind === 'handle') commitDraft()
+    else if (d.kind === 'create') {
+      addItem({ ...make(d.from, toGrid(world(e), e.altKey)), id: newId() })
+      const ids = getState().selected
+      setTool('select'); set({ selected: ids }); setCreated(null)
+    }
+  }
+
+  const onDoubleClick = (e: React.MouseEvent) => {
+    if (tool === 'rope' || tool === 'terrain') { finishPath(); return }
+    const p = world(e)
+    const el = (e.target as Element).closest<SVGElement>('[data-handle], [data-item]')
+    const one = items.find((i) => i.id === (el?.dataset.item ?? (el ? [...selected][0] : '')))
+    if (!one) return
+    if (el?.dataset.handle === 'node' && one.type === 'rope' && one.nodes.length > 2) {
+      editItems(patch<Rope>(one.id, (r) => ({ ...r, nodes: r.nodes.filter((_, i) => i !== Number(el.dataset.index)) })))
+    } else if (el?.dataset.handle === 'corner' && one.type === 'terrain' && one.points.length > 3) {
+      editItems(patch(one.id, (t) => (t.type === 'terrain' ? { ...t, points: t.points.filter((_, i) => i !== Number(el.dataset.index)) } : t)))
+    } else if (el?.dataset.handle) return
+    else if (one.type === 'rope') {
+      const shape = ropeShape(resolveNodes(one, items))
+      let best = 0
+      shape.samples.forEach((q, i) => { if (dist(q, p) < dist(shape.samples[best], p)) best = i })
+      const at = shape.segmentOf[best]
+      editItems(patch<Rope>(one.id, (r) => {
+        const nodes = r.nodes.map((n, i) => (i === at ? { ...n, bend: undefined } : n))
+        return { ...r, nodes: [...nodes.slice(0, at + 1), ropePoint(p, e.altKey), ...nodes.slice(at + 1)] }
+      }))
+    } else if (one.type === 'terrain') {
+      const n = one.points.length
+      let best = 0
+      for (let i = 1; i < n; i++) if (distToSegment(p, one.points[i], one.points[(i + 1) % n]) < distToSegment(p, one.points[best], one.points[(best + 1) % n])) best = i
+      if (distToSegment(p, one.points[best], one.points[(best + 1) % n]) * view.z < 12) editItems(patch(one.id, (t) => (t.type === 'terrain' ? { ...t, points: [...t.points.slice(0, best + 1), toGrid(p, true), ...t.points.slice(best + 1)] } : t)))
+    } else if (one.type === 'gear') select(connectedGear(items, one.id))
+    else document.getElementById('first-field')?.focus()
+  }
+
+  const onDrop = (e: DragEvent) => {
+    const kind = e.dataTransfer.getData(DRAG_TYPE)
+    if (!kind) return
+    e.preventDefault()
+    place(kind, world(e))
+  }
+
+  const px = 1 / view.z
+  const picked = items.filter((i) => selected.has(i.id))
+  const single = picked.length === 1 && tool === 'select' ? picked[0] : null
+  const showPorts = tool === 'rope' || (drag.current?.kind === 'handle' && drag.current.name === 'node')
+  const canEdit = new Set(editable(s).map((i) => i.id))
+  const pending = tool === 'rope' && path.length && cursor ? ropeShape(resolveNodes(newRope([...path, cursor as RopeNode]), items)).d : null
+
+  return (
+    <svg
+      id={CANVAS_ID} ref={svg} className="canvas" role="application" aria-label="Drawing canvas"
+      style={{ cursor: panning ? 'grabbing' : tool === 'select' ? 'default' : 'crosshair' }}
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { drag.current = null; dropDraft(); setSnap(null); setMarquee(null); setCreated(null); setPanning(false) }}
+      // Keeps focus in the field that opens for a newly placed text.
+      onMouseDown={(e) => e.preventDefault()}
+      onPointerLeave={() => setCursor(null)} onDoubleClick={onDoubleClick} onContextMenu={(e) => e.preventDefault()}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes(DRAG_TYPE)) e.preventDefault() }} onDrop={onDrop}
+    >
+      {s.grid && view.z > 0.45 && (
+        <>
+          <pattern id="grid" width={GRID * 2 * view.z} height={GRID * 2 * view.z} x={view.x} y={view.y} patternUnits="userSpaceOnUse"><circle cx={1} cy={1} r={0.8} fill="#cdd3d8" /></pattern>
+          <rect width="100%" height="100%" fill="url(#grid)" />
+        </>
+      )}
+      <g transform={`translate(${view.x} ${view.y}) scale(${view.z})`}>
+        <g pointerEvents="none"><Scene items={items} layers={layers} />{created && <Scene items={[created]} />}</g>
+
+        {tool === 'select' && <g className="hits">{[...items].sort((a, b) => depth(a) - depth(b)).filter((i) => canEdit.has(i.id)).map((i) => <Hit key={i.id} item={i} items={items} px={px} />)}</g>}
+
+        <g pointerEvents="none">
+          {picked.length > 0 && !single && picked.map((i) => { const b = itemBox(i, items); return b && <rect key={i.id} {...rect(b)} className="outline" strokeWidth={px} /> })}
+          {picked.length > 1 && (() => { const b = itemsBox(picked, items); return b && <rect {...rect(b, 6 * px)} className="outline strong" strokeWidth={1.5 * px} /> })()}
+          {showPorts && items.map((i) => i.type === 'gear' && layers.gear.visible && gearPorts(i).map((p) => <circle key={i.id + p.id} cx={p.x} cy={p.y} r={p.r || 5 * px} className="port" strokeWidth={1.5 * px} />))}
+          {tool === 'rope' && cursor && <circle cx={cursor.x} cy={cursor.y} r={4 * px} className={(cursor as RopeNode).attach ? 'cursor on' : 'cursor'} />}
+          {pending && <path d={pending} className="pending" strokeWidth={2.5 * px} />}
+          {tool === 'terrain' && path.length > 0 && <path d={`M${[...path, ...(cursor ? [cursor] : [])].map((p) => `${p.x} ${p.y}`).join('L')}`} className="pending" strokeWidth={2 * px} />}
+          {path.map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={3.5 * px} className="cursor on" />)}
+          {snap?.guides.map((g) => g.axis === 'x'
+            ? <path key="x" d={`M${g.at} ${-view.y * px}v${4000 * px}`} className="guide" strokeWidth={px} />
+            : <path key="y" d={`M${-view.x * px} ${g.at}h${6000 * px}`} className="guide" strokeWidth={px} />)}
+          {snap?.port && <circle cx={snap.port.x} cy={snap.port.y} r={8 * px} className="joined" strokeWidth={2.5 * px} />}
+          {marquee && <rect {...rect(marquee)} className="marquee" strokeWidth={px} />}
+        </g>
+        {single && canEdit.has(single.id) && <Handles item={single} items={items} px={px} />}
+      </g>
+    </svg>
+  )
+}
+
+const rect = (b: Box, pad = 0) => ({ x: b.x - pad, y: b.y - pad, width: b.w + 2 * pad, height: b.h + 2 * pad })
+// Same stacking as Scene, with ropes on top of gear so a thin rope stays easy to grab.
+const depth = (i: Item) => ({ terrain: 0, gear: 1, rope: 2, inset: 3, arrow: 4, text: 5 })[i.type]
+
+function Hit({ item, items, px }: { item: Item; items: Item[]; px: number }) {
+  const grab = Math.max(12 * px, 9)
+  const data = { 'data-item': item.id }
+  switch (item.type) {
+    case 'gear': { const b = gearBox(item); const least = Math.max(0, (16 * px - Math.min(b.w, b.h)) / 2); return <rect {...rect(b, least)} {...data} data-kind={item.kind} /> }
+    case 'rope': return <path d={ropeShape(resolveNodes(item, items)).d} className="line" strokeWidth={grab} {...data} data-kind="rope" />
+    case 'terrain': return <path d={terrainPath(item)} {...data} data-kind="terrain" />
+    case 'arrow': { const c = arrowCtrl(item); return <path d={`M${item.a.x} ${item.a.y}Q${c.x} ${c.y} ${item.b.x} ${item.b.y}`} className="line" strokeWidth={grab * 1.3} {...data} data-kind="arrow" /> }
+    case 'inset': return <circle cx={item.x} cy={item.y} r={item.r} {...data} data-kind="inset" />
+    case 'text': return <rect {...rect(itemBox(item, items)!)} {...data} data-kind="text" />
+  }
+}
+
+function Handles({ item, items, px }: { item: Item; items: Item[]; px: number }) {
+  const dot = (name: string, p: Vec, index = 0, extra = '') => <circle key={name + index} cx={p.x} cy={p.y} r={5.5 * px} strokeWidth={2 * px} className={`handle ${extra}`} data-handle={name} data-index={index} />
+  const diamond = (name: string, p: Vec, index = 0) => <rect key={name + index} x={p.x - 4.5 * px} y={p.y - 4.5 * px} width={9 * px} height={9 * px} strokeWidth={1.8 * px} transform={`rotate(45 ${p.x} ${p.y})`} className="handle bend" data-handle={name} data-index={index}><title>Drag to bend</title></rect>
+  switch (item.type) {
+    case 'gear': {
+      const b = gearBox({ ...item, x: 0, y: 0, rot: 0 })
+            // The handle keeps pointing along the symbol's own axis through its origin.
+      const top = gearPoint(item, { x: 0, y: (b.y - 24 * px) / item.scale })
+      const edge = gearPoint(item, { x: 0, y: b.y / item.scale })
+      const corner = gearPoint({ ...item, flip: false }, { x: (b.x + b.w) / item.scale, y: (b.y + b.h) / item.scale })
+      return (
+        <g>
+          <g transform={`translate(${item.x} ${item.y}) rotate(${item.rot})`} pointerEvents="none"><rect {...rect(b)} className="outline strong" strokeWidth={1.5 * px} /></g>
+          <path d={`M${edge.x} ${edge.y}L${top.x} ${top.y}`} className="outline strong" strokeWidth={1.5 * px} />
+          {dot('rotate', top, 0, 'turn')}
+          <rect x={corner.x - 5 * px} y={corner.y - 5 * px} width={10 * px} height={10 * px} strokeWidth={2 * px} className="handle size" data-handle="scale" />
+        </g>
+      )
+    }
+    case 'rope': {
+      const nodes = resolveNodes(item, items)
+      const shape = ropeShape(nodes)
+      return <g><path d={shape.d} className="outline strong" strokeWidth={1.5 * px} pointerEvents="none" />{shape.mids.map((m, i) => diamond('bend', m, i))}{nodes.map((n, i) => dot('node', n, i, item.nodes[i].attach ? 'on' : ''))}</g>
+    }
+    case 'terrain': return <g><path d={terrainPath(item)} className="outline strong" strokeWidth={1.5 * px} pointerEvents="none" />{item.points.map((p, i) => dot('corner', p, i))}</g>
+    case 'arrow': return <g>{diamond('arrow-bend', add(mid(item.a, item.b), item.bend))}{dot('a', item.a)}{dot('b', item.b)}</g>
+    case 'inset': return <g>{dot('target', item.target)}{dot('radius', { x: item.x + item.r, y: item.y })}</g>
+    case 'text': return <rect {...rect(itemBox(item, items)!, 4 * px)} className="outline strong" strokeWidth={1.5 * px} pointerEvents="none" />
+  }
+}

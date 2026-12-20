@@ -1,0 +1,30 @@
+import { itemsBox } from '../model/geometry'
+import { getState, set, stepOf } from './store'
+
+export const CANVAS_ID = 'figure'
+const size = () => document.getElementById(CANVAS_ID)?.getBoundingClientRect() ?? { width: 800, height: 600 }
+export const clampZoom = (z: number) => Math.min(8, Math.max(0.1, z))
+
+export function fitView(): void {
+  const { items } = stepOf(getState())
+  const { width, height } = size()
+  const b = itemsBox(items)
+  if (!b) { set({ view: { x: width / 2, y: height / 2, z: 1 } }); return }
+  const z = Math.min(1.6, clampZoom(Math.min((width - 80) / Math.max(b.w, 1), (height - 120) / Math.max(b.h, 1))))
+  set({ view: { z, x: width / 2 - (b.x + b.w / 2) * z, y: height / 2 + 20 - (b.y + b.h / 2) * z } })
+}
+
+/** Zooms around a point given in canvas pixels; defaults to the centre. */
+export function zoomBy(factor: number, at?: { x: number; y: number }): void {
+  const { view } = getState()
+  const { width, height } = size()
+  const c = at ?? { x: width / 2, y: height / 2 }
+  const z = clampZoom(view.z * factor)
+  set({ view: { z, x: c.x - ((c.x - view.x) / view.z) * z, y: c.y - ((c.y - view.y) / view.z) * z } })
+}
+
+export function viewCenter() {
+  const { view } = getState()
+  const { width, height } = size()
+  return { x: (width / 2 - view.x) / view.z, y: (height / 2 - view.y) / view.z }
+}

@@ -1,0 +1,1 @@
+{ "name": "RopeCanvas", "short_name": "RopeCanvas", "start_url": "./", "display": "standalone", "background_color": "#e9ebec", "theme_color": "#1d2329", "icons": [{ "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml" }] }
