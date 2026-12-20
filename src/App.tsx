@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Canvas } from './editor/Canvas'
 import { DesignsDialog } from './editor/DesignsDialog'
+import { Dock, Drawer } from './editor/Dock'
+import { useCompact } from './editor/device'
 import { Inspector } from './editor/Inspector'
 import { Library } from './editor/Library'
 import { Steps } from './editor/Steps'
@@ -35,7 +37,8 @@ async function start(): Promise<Design> {
 }
 
 export function App() {
-  const { history, mode, message } = useStore()
+  const { history, mode, message, stepId } = useStore()
+  const compact = useCompact()
   const [ready, setReady] = useState(false)
   const [designs, setDesigns] = useState(false)
   const now = history.now
@@ -46,7 +49,10 @@ export function App() {
     return () => { live = false }
   }, [])
 
-  useEffect(() => { if (ready && mode === 'draw') fitView() }, [ready, mode, now.id])
+  // The canvas changes size when the layout does.
+  useEffect(() => { if (ready && mode === 'draw') fitView() }, [ready, mode, now.id, compact])
+  // Picking a step in the steps panel shows it.
+  useEffect(() => { if (getState().panel === 'steps') set({ panel: null }) }, [stepId])
 
   useEffect(() => {
     if (!ready) return
@@ -77,12 +83,19 @@ export function App() {
     <div className="app">
       <TopBar onDesigns={async () => { await saveNow(); setDesigns(true) }} />
       {mode === 'sheet' ? <Sheet /> : (
-        <main className="studio">
-          <Library />
-          <div className="stage"><Canvas /><Toolbar /></div>
-          <Inspector />
-          <Steps />
-        </main>
+        compact ? (
+          <main className="studio compact">
+            <div className="stage"><Canvas /><Toolbar /><Drawer /></div>
+            <Dock />
+          </main>
+        ) : (
+          <main className="studio">
+            <Library />
+            <div className="stage"><Canvas /><Toolbar /></div>
+            <Inspector />
+            <Steps />
+          </main>
+        )
       )}
       {designs && <DesignsDialog onClose={close} onOpen={open} />}
       {message && <p className="toast" role="status">{message}</p>}

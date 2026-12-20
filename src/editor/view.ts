@@ -10,7 +10,8 @@ export function fitView(): void {
   const { width, height } = size()
   const b = itemsBox(items)
   if (!b) { set({ view: { x: width / 2, y: height / 2, z: 1 } }); return }
-  const z = Math.min(1.6, clampZoom(Math.min((width - 80) / Math.max(b.w, 1), (height - 120) / Math.max(b.h, 1))))
+  // Room for the toolbar and the zoom buttons, less of it on a small screen.
+  const z = Math.min(1.6, clampZoom(Math.min((width - Math.min(80, width * 0.08)) / Math.max(b.w, 1), (height - Math.min(120, height * 0.3)) / Math.max(b.h, 1))))
   set({ view: { z, x: width / 2 - (b.x + b.w / 2) * z, y: height / 2 + 20 - (b.y + b.h / 2) * z } })
 }
 

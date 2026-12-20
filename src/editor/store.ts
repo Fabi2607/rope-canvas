@@ -4,6 +4,8 @@ import { cloneItems, layerOf, newDesign, removeItems, updateStep, withGroups } f
 import type { Design, Item, Step } from '../model/types'
 
 export type Tool = 'select' | 'rope' | 'terrain' | 'arrow' | 'dimension' | 'text' | 'inset' | 'place'
+/** On a small screen one panel at a time opens over the canvas. */
+export type Panel = 'library' | 'steps' | 'inspector' | null
 
 export interface State {
   history: History<Design>
@@ -15,6 +17,7 @@ export interface State {
   /** Library choice to place while tool is 'place': a symbol kind or a product id. */
   placing: string | null
   mode: 'draw' | 'sheet'
+  panel: Panel
   grid: boolean
   view: { x: number; y: number; z: number }
   saving: 'saved' | 'saving' | 'failed'
@@ -25,7 +28,7 @@ const NONE: ReadonlySet<string> = new Set()
 const first = newDesign()
 let state: State = {
   history: startHistory(first), draft: null, stepId: first.steps[0].id, selected: NONE, tool: 'select', placing: null,
-  mode: 'draw', grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null,
+  mode: 'draw', panel: null, grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null,
 }
 const listeners = new Set<() => void>()
 
@@ -47,7 +50,7 @@ function settle(history: History<Design>): Partial<State> {
   return { history, draft: null, stepId: step.id, selected: new Set([...state.selected].filter((id) => ids.has(id))) }
 }
 
-export const openDesign = (d: Design) => set({ history: startHistory(d), draft: null, stepId: d.steps[0].id, selected: NONE, tool: 'select', placing: null })
+export const openDesign = (d: Design) => set({ history: startHistory(d), draft: null, stepId: d.steps[0].id, selected: NONE, tool: 'select', placing: null, panel: null })
 
 export function edit(fn: (d: Design) => Design, key: string | null = null): void {
   const now = fn(state.history.now)

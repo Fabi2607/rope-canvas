@@ -5,7 +5,7 @@ import { CATEGORIES, type Discipline } from '../model/catalog'
 import { ROPE_COLORS, newGear } from '../model/ops'
 import { BRANDS, choiceOf, library, type Choice } from '../model/products'
 import { DRAG_TYPE } from './Canvas'
-import { addItem, setTool, useStore } from './store'
+import { addItem, set, setTool, useStore } from './store'
 import { viewCenter } from './view'
 
 const Picture = memo(function Picture({ c }: { c: Choice }) {
@@ -54,8 +54,9 @@ export function Library() {
                   <button
                     key={t.key} className="symbol" title={name} draggable aria-pressed={armed}
                     onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, t.key); e.dataTransfer.effectAllowed = 'copy' }}
-                    // Keyboard users get the symbol in the middle of the view; with a mouse you click where it goes.
-                    onClick={(e) => (e.detail === 0 ? addItem(newGear(t.type.kind, viewCenter(), { ...choiceOf(t.key), ...(t.key === 'number' ? { label: '1' } : {}) })) : setTool(armed ? 'select' : 'place', armed ? null : t.key))}
+                    // Keyboard users get the symbol in the middle of the view; with a mouse or finger you then pick where it goes,
+                    // so a panel over the canvas closes.
+                    onClick={(e) => (e.detail === 0 ? addItem(newGear(t.type.kind, viewCenter(), { ...choiceOf(t.key), ...(t.key === 'number' ? { label: '1' } : {}) })) : (setTool(armed ? 'select' : 'place', armed ? null : t.key), set({ panel: null })))}
                   >
                     <Picture c={t} /><span>{name}</span>
                   </button>

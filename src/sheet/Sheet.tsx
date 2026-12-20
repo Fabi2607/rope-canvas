@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { Scene } from '../draw/Scene'
 import { edit, useStore } from '../editor/store'
 import { stepBox, viewBox } from '../export/render'
@@ -12,6 +13,8 @@ const Parts = ({ title, rows }: { title: string; rows: PartRow[] }) => rows.leng
 /** The printable instruction sheet. Printing shows only the paper. */
 export function Sheet() {
   const d = useStore().history.now
+  const desk = useRef<HTMLDivElement>(null)
+  const fit = useFit(desk)
   const put = (patch: Partial<SheetOptions>) => edit((x) => ({ ...x, sheet: { ...x.sheet, ...patch } }))
   // One frame for all figures keeps the scene in place from step to step.
   const frame = union(d.steps.filter((s) => s.items.length).map((s) => stepBox(d, s)))
@@ -30,8 +33,8 @@ export function Sheet() {
         <label className="check"><input type="checkbox" checked={d.sheet.branding} onChange={(e) => put({ branding: e.target.checked })} />RopeCanvas mark</label>
         <button className="primary wide" onClick={() => window.print()}>Print or save as PDF</button>
       </aside>
-      <div className="desk">
-        <article className="paper">
+      <div className="desk" ref={desk}>
+        <article className="paper" style={fit < 1 ? { zoom: fit } : undefined}>
           <header>
             <h1>{d.title || 'Untitled method'}</h1>
             <p>{[d.author, new Date(d.updated).toLocaleDateString(undefined, { dateStyle: 'long' })].filter(Boolean).join(', ')}</p>
@@ -51,4 +54,20 @@ export function Sheet() {
       </div>
     </main>
   )
+}
+
+const A4 = (210 / 25.4) * 96
+
+/** Shrinks the page to a narrow screen. Printing ignores it (see styles.css). */
+function useFit(desk: RefObject<HTMLDivElement | null>): number {
+  const [fit, setFit] = useState(1)
+  useEffect(() => {
+    const el = desk.current!
+    const pad = () => parseFloat(getComputedStyle(el).paddingLeft) * 2
+    const measure = () => setFit(Math.min(1, (el.clientWidth - pad()) / A4))
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [desk])
+  return fit
 }

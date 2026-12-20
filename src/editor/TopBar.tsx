@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from 'react'
 import { exportJson, exportPng, exportSvg } from '../export/files'
 import { edit, redoEdit, say, set, stepOf, undoEdit, useStore } from './store'
 
-function Menu({ label, children }: { label: string; children: ReactNode }) {
+function Menu({ label, children }: { label: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null)
   return (
     <details
@@ -16,6 +16,10 @@ function Menu({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+// Shown instead of the words on a small screen.
+const Icon = ({ d }: { d: string }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
+const Label = ({ icon, text }: { icon: string; text: string }) => <><Icon d={icon} /><span className="label">{text}</span></>
+
 export function TopBar({ onDesigns }: { onDesigns: () => void }) {
   const s = useStore()
   const d = s.history.now
@@ -23,16 +27,16 @@ export function TopBar({ onDesigns }: { onDesigns: () => void }) {
   return (
     <header className="topbar">
       <svg className="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M19 58V28a13 13 0 0 1 26 0v30" fill="none" stroke="#fff" strokeWidth="6" /><circle cx="32" cy="28" r="8" fill="#e5383d" /></svg>
-      <button onClick={onDesigns}>Designs</button>
+      <button onClick={onDesigns} aria-label="Designs"><Label icon="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" text="Designs" /></button>
       <input className="title" aria-label="Design title" value={d.title} onChange={(e) => edit((x) => ({ ...x, title: e.target.value }), 'design title')} />
       <span className={`saved ${s.saving}`} role="status">{s.saving === 'failed' ? 'Not saved. Export the project file to keep your work.' : s.saving === 'saving' ? 'Saving…' : 'Saved on this device'}</span>
       <div className="segments dark" role="group" aria-label="Mode">
         <button aria-pressed={s.mode === 'draw'} onClick={() => set({ mode: 'draw' })}>Draw</button>
         <button aria-pressed={s.mode === 'sheet'} onClick={() => set({ mode: 'sheet' })}>Sheet</button>
       </div>
-      <button onClick={undoEdit} disabled={!s.history.past.length} title="Undo (Ctrl+Z)">Undo</button>
-      <button onClick={redoEdit} disabled={!s.history.future.length} title="Redo (Ctrl+Shift+Z)">Redo</button>
-      <Menu label="Export">
+      <button onClick={undoEdit} disabled={!s.history.past.length} title="Undo (Ctrl+Z)" aria-label="Undo"><Label icon="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" text="Undo" /></button>
+      <button onClick={redoEdit} disabled={!s.history.future.length} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Label icon="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" text="Redo" /></button>
+      <Menu label={<Label icon="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7" text="Export" />}>
         <button onClick={print}>Print or save sheet as PDF</button>
         <button onClick={() => exportSvg(d, stepOf(s))}>This figure as SVG</button>
         <button onClick={() => exportPng(d, stepOf(s)).catch(() => say('The PNG could not be created. Try the SVG export.'))}>This figure as PNG</button>

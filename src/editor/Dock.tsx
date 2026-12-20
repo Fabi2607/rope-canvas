@@ -1,0 +1,39 @@
+import { Inspector } from './Inspector'
+import { Library } from './Library'
+import { Steps } from './Steps'
+import { designOf, goToStep, set, useStore, type Panel } from './store'
+
+const NAMES: Record<Exclude<Panel, null>, string> = { library: 'Symbols', steps: 'Steps', inspector: 'Details' }
+
+/** On a small screen: the one open panel, over the canvas. */
+export function Drawer() {
+  const { panel } = useStore()
+  if (!panel) return null
+  return (
+    <section className={`drawer ${panel}`} aria-label={NAMES[panel]}>
+      <header><h2>{NAMES[panel]}</h2><button onClick={() => set({ panel: null })}>Close</button></header>
+      {panel === 'library' ? <Library /> : panel === 'steps' ? <Steps /> : <Inspector />}
+    </section>
+  )
+}
+
+/** On a small screen: opens the panels and moves between steps. */
+export function Dock() {
+  const s = useStore()
+  const d = designOf(s)
+  const at = d.steps.findIndex((x) => x.id === s.stepId)
+  const step = d.steps[at]
+  const toggle = (p: Panel) => set({ panel: s.panel === p ? null : p })
+  const go = (i: number) => goToStep(d.steps[i].id)
+  return (
+    <nav className="dock" aria-label="Panels">
+      <button aria-pressed={s.panel === 'library'} onClick={() => toggle('library')}>Symbols</button>
+      <button onClick={() => go(at - 1)} disabled={at <= 0} aria-label="Previous step">‹</button>
+      <button className="dock-step" aria-pressed={s.panel === 'steps'} onClick={() => toggle('steps')} aria-label={`Steps, ${at + 1} of ${d.steps.length}`}>
+        <b>{at + 1}</b><span>{step?.title || 'Untitled step'}</span>
+      </button>
+      <button onClick={() => go(at + 1)} disabled={at >= d.steps.length - 1} aria-label="Next step">›</button>
+      <button aria-pressed={s.panel === 'inspector'} onClick={() => toggle('inspector')}>{s.selected.size ? `Edit${s.selected.size > 1 ? ` ${s.selected.size}` : ''}` : 'Details'}</button>
+    </nav>
+  )
+}
