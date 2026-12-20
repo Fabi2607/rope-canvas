@@ -6,7 +6,7 @@
 
 ## Built
 
-Symbol library with mountain and cave sets, ropes around sheaves with slack and knots, terrain, arrows, dimensions, text, magnifier insets, snapping, groups, layers, undo, copy between steps, generic and vendor-specific symbols, per-step highlights and faded previous positions, instruction sheet with equipment list, SVG/PNG/PDF/project files, autosave with earlier versions.
+Symbol library with mountain and cave sets, ropes around sheaves with slack and knots, terrain, arrows, dimensions, text, magnifier insets, snapping, groups, layers, undo, copy between steps, generic and vendor-specific symbols, per-step highlights and faded previous positions, examples library, instruction sheet with equipment list, SVG/PNG/PDF/project files, autosave with earlier versions.
 
 ## Next
 

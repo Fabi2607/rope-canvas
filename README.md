@@ -9,6 +9,7 @@ RopeCanvas is a drawing tool. It does not calculate forces or judge whether a sy
 - A **design** is a list of **steps**. Each step has a title, instructions and its own complete figure. A new step starts as a copy of the one before.
 - **Ropes run around sheaves.** Click a pulley while drawing a rope and it wraps the wheel. Ropes follow the gear they are attached to.
 - The **Sheet** view turns the steps into an A4 instruction sheet with an equipment list, ready to print or save as PDF.
+- **Examples:** Designs → Examples holds 36 ready-made drawings, from a counterweight haul to tyrolean tests. Opening one makes your own copy.
 - Figures export as SVG and PNG. Project files (`.ropecanvas.json`) move designs between devices.
 
 - Symbols come as **generic** or as a **specific product** (so far Petzl STOP, SIMPLE, I'D S, MAESTRO S, CROLL S, MICRO TRAXION, TANDEM and NEST). Choose the set at the top of the library, search by product name, or switch a placed item under "Version"; its ropes stay attached.
