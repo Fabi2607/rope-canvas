@@ -21,8 +21,8 @@ function system(clampX: number, loadY: number, tail: RopeNode[]): Item[] {
   return [
     rock,
     gear('boulder', 'boulder', 250, 412),
-    gear('clip', 'carabiner-lock', 304, 414, { rot: -90 }),
-    gear('capture', 'pulley-capture', 348, 414, { rot: -90, label: 'Progress capture', labelSide: 'above' }),
+    gear('clip', 'carabiner-lock', 307.5, 414, { rot: -90 }),
+    gear('capture', 'pulley-capture', 355, 414, { rot: -90, label: 'Progress capture', labelSide: 'above' }),
     gear('roller', 'edge-roller', 734, 430, { rot: 12 }),
     gear('stretcher', 'stretcher', 757, loadY, { scale: 0.8 }),
     gear('attendant', 'rescuer-hanging', 864, loadY - 4, { flip: true }),
@@ -37,7 +37,7 @@ const held: RopeNode[] = [{ ...on('haul1', 'hand'), bend: { x: -18, y: 26 } }, {
 
 const arrow = (id: string, a: Vec, b: Vec, label = ''): Arrow => ({ id, type: 'arrow', style: 'arrow', a, b, bend: { x: 0, y: 0 }, label })
 const state = (text: string): Text => ({ id: 'state', type: 'text', x: 690, y: 780, text, size: 15, bold: true })
-const inset: Inset = { id: 'inset', type: 'inset', x: 400, y: 236, r: 92, target: { x: 350, y: 414 }, zoom: 2.2 }
+const inset: Inset = { id: 'inset', type: 'inset', x: 400, y: 236, r: 92, target: { x: 357, y: 414 }, zoom: 2.2 }
 const ghostClamp: Rope | Gear = gear('clamp-before', 'rope-clamp', 520, 423, { rot: 90, ghost: true })
 
 export function zRigExample(): Design {

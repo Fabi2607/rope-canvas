@@ -1,6 +1,6 @@
 import { gearType } from './catalog'
 import { gearName, productOf } from './products'
-import { add, dist, findPort, gearPorts, rotate, sub } from './geometry'
+import { add, dist, findPort, gearPorts, rotate, sub, type WorldPort } from './geometry'
 import type { Attach, Design, Gear, Item, LayerId, Rope, Step, Vec } from './types'
 
 let counter = 0
@@ -115,7 +115,7 @@ export function connectedGear(items: Item[], start: string): Set<string> {
     if (!here) continue
     for (const other of gear) {
       if (seen.has(other.id)) continue
-      if (here.ports.some((a) => other.ports.some((b) => dist(a, b) < 1.5))) { seen.add(other.id); queue.push(other.id) }
+      if (here.ports.some((a) => other.ports.some((b) => dist(a, b) < joinReach(a, b)))) { seen.add(other.id); queue.push(other.id) }
     }
   }
   return seen
@@ -124,6 +124,12 @@ export function connectedGear(items: Item[], start: string): Set<string> {
 export function rotateItems(items: Item[], ids: ReadonlySet<string>, center: Vec, deg: number): Item[] {
   const turn = (p: Vec) => add(center, rotate(sub(p, center), deg))
   return items.map((i) => (ids.has(i.id) && i.type === 'gear' ? { ...i, ...turn(i), rot: (((i.rot + deg) % 360) + 360) % 360 } : i))
+}
+
+/** Ports this close count as joined. Bars allow more: older drawings have them at the inner edge of the bar. */
+function joinReach(a: WorldPort, b: WorldPort): number {
+  const slack = (p: WorldPort) => (p.bar ? p.r * 0.6 : 0)
+  return 1.5 + slack(a) + slack(b)
 }
 
 // ---------------------------------------------------------------- snapping
@@ -152,10 +158,10 @@ export interface MoveSnap { delta: Vec; guides: { axis: 'x' | 'y'; at: number }[
 export function snapMove(items: Item[], ids: ReadonlySet<string>, delta: Vec, reach: number, grid: number): MoveSnap {
   const moving = items.filter((i): i is Gear => i.type === 'gear' && ids.has(i.id))
   const still = items.filter((i): i is Gear => i.type === 'gear' && !ids.has(i.id))
-  const targets = still.flatMap(gearPorts).filter((p) => !p.r)
+  const targets = still.flatMap(gearPorts).filter((p) => !p.r || p.bar)
   let best: { d: number; shift: Vec; port: Vec } | null = null
   for (const a of moving.flatMap(gearPorts)) {
-    if (a.r) continue
+    if (a.r && !a.bar) continue
     const at = add(a, delta)
     for (const b of targets) {
       const d = dist(at, b)

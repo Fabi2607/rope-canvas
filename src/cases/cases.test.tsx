@@ -53,6 +53,19 @@ describe.each(CASES)('$source $figure: $id', (c) => {
     }
   })
 
+  it('explains every step and runs the line under a carriage', () => {
+    for (const s of c.design.steps) {
+      if (c.id !== 'legend') expect(s.text, s.title).not.toBe('')
+      const line = ropes(s).find((r) => r.id === 'line')
+      const at = line?.nodes.findIndex((n) => n.attach?.gear === 'carriage') ?? -1
+      if (!line || at < 0) continue
+      const nodes = resolveNodes(line, s.items)
+      const shape = ropeShape(nodes)
+      const near = shape.samples.filter((p) => Math.hypot(p.x - nodes[at].x, p.y - nodes[at].y) < nodes[at].r + 1)
+      expect(Math.min(...near.map((p) => p.y)), s.title).toBeGreaterThan(nodes[at].y)
+    }
+  })
+
   it('shows the words and values of the figure', () => {
     const all = svgs.join('').replaceAll('&#x27;', "'")
     // Multi-line text is split into spans.

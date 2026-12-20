@@ -48,7 +48,12 @@ const pulley = (plate: string, cam: boolean): Art => ({
   ),
 })
 
-const CARABINER = 'M-9 -14a9.5 9.5 0 0 1 18 -3V14a9.5 9.5 0 0 1 -18 3Z'
+const CARABINER = 'M-9.5 -14a9.5 9.5 0 0 1 19 0V14a9.5 9.5 0 0 1 -19 0Z'
+/** An offset D, open on the gate side: wide where the gate opens, narrow at the hinge. */
+const SNAP = 'M9 13.5A9 9.5 0 0 1 -8.9 15.5L-11.4 -12.2A10.4 10.8 0 0 1 9 -15V-12.5'
+
+/** The fist at the hand port, over the rope it holds. */
+const Grip = ({ x, y }: { x: number; y: number }) => <circle cx={x} cy={y} r={5.4} fill={INK} />
 
 // ---- people: rounded limbs, red helmet, blue harness
 
@@ -87,6 +92,17 @@ export const ART: Record<string, Art> = {
         <path d="M0 -17l6.5 3.75v7.5L0 -2l-6.5 -3.75v-7.5Z" fill={STEEL_DARK} {...line} />
         <circle cy={-9.5} r={2.6} fill={INK} />
         <Hole y={12} r={4.6} />
+      </>
+    ),
+    // One side of the rim lies over what is clipped in, so a carabiner goes through the eye.
+    front: <><path d="M3.25 8.75L9.7 8L9.5 12A9.5 9.5 0 0 1 0.8 21.46L0.4 16.58A4.6 4.6 0 0 0 3.25 8.75Z" fill={STEEL} /><path d="M9.7 8L9.5 12A9.5 9.5 0 0 1 0.8 21.46M0.4 16.58A4.6 4.6 0 0 0 3.25 8.75" fill="none" {...line} /></>,
+  },
+  'glue-in-side': {
+    back: (
+      <>
+        <Tube d="M0 -57V0" w={5.6} />
+        {[-54, -48, -42, -36, -30, -24].map((y) => <path key={y} d={`M-3.5 ${y + 2}L3.5 ${y}`} stroke={STEEL_DARK} strokeWidth={1.6} />)}
+        <Tube d="M0 3.5a8.5 8.5 0 1 1 -0.1 0Z" w={5} />
       </>
     ),
   },
@@ -146,10 +162,10 @@ export const ART: Record<string, Art> = {
   },
 
   carabiner: {
-    back: <><Tube d="M9 13V14a9.5 9.5 0 0 1 -18 4L-11 -13a10 10 0 0 1 20 -5V-13" w={5.4} color={ORANGE} /><Tube d="M9 -12V11" w={3} color={AMBER} /></>,
+    back: <><Tube d={SNAP} w={5.4} color={ORANGE} /><Tube d="M9 -12V11" w={3} color={AMBER} /></>,
   },
   'carabiner-open': {
-    back: <><Tube d="M9 13V14a9.5 9.5 0 0 1 -18 4L-11 -13a10 10 0 0 1 20 -5V-13" w={5.4} color={ORANGE} /><Tube d="M9 11L-3 -8" w={3} color={AMBER} /></>,
+    back: <><Tube d={SNAP} w={5.4} color={ORANGE} /><Tube d="M9 11L-3 -8" w={3} color={AMBER} /></>,
   },
   'carabiner-lock': {
     back: <><Tube d={CARABINER} w={5.4} /><rect x={4.6} y={-9} width={9} height={17} rx={2} fill={STEEL_DARK} {...line} /><path d="M7.4 -6V5M10.8 -6V5" stroke={INK} strokeWidth={1} /></>,
@@ -235,6 +251,7 @@ export const ART: Record<string, Art> = {
         <Belt d="M-11 -7H9M-10 4Q-4 9 -1 -2Q5 8 12 5" />
       </>
     ),
+    front: <Grip x={30} y={-22} />,
   },
   'rescuer-hauling': {
     back: (
@@ -245,6 +262,7 @@ export const ART: Record<string, Art> = {
         <Belt d="M-26 -4L-6 -9M-23 7Q-14 10 -12 -2Q-4 5 1 1" />
       </>
     ),
+    front: <Grip x={38} y={-30} />,
   },
   'rescuer-hanging': {
     back: (
@@ -255,6 +273,7 @@ export const ART: Record<string, Art> = {
         <Belt d="M-13 -2L9 -6M6 3Q12 6 12 -7M-12 -20L4 -24" />
       </>
     ),
+    front: <Grip x={16} y={-62} />,
   },
   stretcher: {
     back: <><path d="M-60 -10L0 -66L60 -10M-24 -11L0 -66L24 -11" fill="none" stroke={INK} strokeWidth={3} /><path d="M-60 -10L0 -66L60 -10M-24 -11L0 -66L24 -11" fill="none" stroke={AMBER} strokeWidth={1.4} /><Litter /><circle cy={-66} r={4.4} fill="#fff" {...line} /></>,
@@ -296,7 +315,7 @@ export const ART: Record<string, Art> = {
   'badge-anchor': disc('#6c747c', <g fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round"><path d="M-7 -7L0 0L7 -7M0 -8V0" /><circle cy={4} r={3.4} /></g>),
   'badge-load': disc('#6c747c', <><path d="M-4 -2H4L7 7H-7Z" fill="#fff" /><circle cy={-4.5} r={2.6} fill="none" stroke="#fff" strokeWidth={1.8} /></>),
   'badge-rescuer': disc('#6c747c', <><path d="M2 -11V11" stroke="#fff" strokeWidth={2} /><rect x={-6} y={-5} width={12} height={10} rx={3} fill="#fff" /><path d="M-6 -1.5H2M-6 2H2" stroke="#6c747c" strokeWidth={1} /></>),
-  'radio-reach': { front: <circle r={49} fill="#2196d3" fillOpacity={0.12} stroke={HARNESS} strokeWidth={1.2} strokeDasharray="4 3" /> },
+  'radio-reach': { back: <circle r={49} fill="#2196d3" fillOpacity={0.12} stroke={HARNESS} strokeWidth={1.2} strokeDasharray="4 3" /> },
 
   number: disc('#6c747c', null),
   correct: disc('#3c9a45', <path d="M-6 0L-1.5 5L6.5 -5" fill="none" stroke="#fff" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" />),

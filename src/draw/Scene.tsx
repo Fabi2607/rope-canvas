@@ -1,7 +1,7 @@
 import { memo, useId, type ReactNode } from 'react'
 import { gearType } from '../model/catalog'
 import {
-  GEAR_LABEL_SIZE, add, arrowCtrl, dist, gearBox, gearLabelAnchor, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit,
+  ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, dist, gearBox, gearLabelAnchor, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit,
 } from '../model/geometry'
 import { KNOTS } from '../model/knots'
 import { layerOf } from '../model/ops'
@@ -77,7 +77,7 @@ function KnotView({ end, at, cut, rope }: { end: RopeEnd; at: Vec; cut: Vec; rop
   )
 }
 
-function RopeView({ rope, items }: { rope: Rope; items: Item[] }) {
+function RopeView({ rope, items, labels }: { rope: Rope; items: Item[]; labels: boolean }) {
   const nodes = resolveNodes(rope, items)
   const s = ropeShape(nodes, { start: knotRoom(rope, rope.start), end: knotRoom(rope, rope.end) })
   const w = ropeWidth(rope)
@@ -93,7 +93,7 @@ function RopeView({ rope, items }: { rope: Rope; items: Item[] }) {
       <KnotView end={rope.end} at={last} cut={s.endCut} rope={rope} />
       {rope.start === 'arrow' && <ArrowEnd at={first} dir={s.startDir} color={rope.color} />}
       {rope.end === 'arrow' && <ArrowEnd at={last} dir={s.endDir} color={rope.color} />}
-      {rope.label && at && <text x={at.x + 9} y={at.y - 7} fontSize={GEAR_LABEL_SIZE} fill={INK} {...outlined}>{rope.label}</text>}
+      {labels && rope.label && at && <text x={at.x + 9} y={at.y - 7} fontSize={GEAR_LABEL_SIZE} fill={INK} {...outlined}>{rope.label}</text>}
     </g>
   )
 }
@@ -116,7 +116,7 @@ function ArrowView({ a }: { a: Arrow }) {
   const bent = dist(c, mid(a.a, a.b)) > 1
   const out = unit(sub(a.b, bent ? c : a.a))
   const back = unit(sub(a.a, bent ? c : a.b))
-  const m = add(mid(a.a, a.b), a.bend)
+  const m = arrowLabelAt(a)
   const head = (tip: Vec, dir: Vec, size: number) => {
     const n = { x: -dir.y, y: dir.x }
     const base = sub(tip, mul(dir, size))
@@ -128,14 +128,14 @@ function ArrowView({ a }: { a: Arrow }) {
   const from = a.style === 'dimension' ? sub(a.a, mul(back, size - 1)) : a.a
   const to = a.style === 'line' ? a.b : sub(a.b, mul(out, size - 1))
   const d = bent ? `M${from.x} ${from.y}Q${c.x} ${c.y} ${to.x} ${to.y}` : `M${from.x} ${from.y}L${to.x} ${to.y}`
-  const w = textWidth(a.label, 14)
+  const w = textWidth(a.label, ARROW_LABEL_SIZE)
   return (
     <g>
       {a.highlight && <path d={d} fill="none" stroke={HALO} strokeWidth={14} strokeLinecap="round" opacity={0.55} />}
       <path d={d} fill="none" stroke={INK} strokeWidth={a.style === 'arrow' ? 3 : 1.4} />
       {a.style !== 'line' && head(a.b, out, size)}
       {a.style === 'dimension' && <>{head(a.a, back, size)}{tick(a.a, back)}{tick(a.b, out)}</>}
-      {a.label && <><rect x={m.x - w / 2 - 4} y={m.y - 10} width={w + 8} height={20} rx={3} fill="#fff" /><text x={m.x} y={m.y + 5} fontSize={14} fontWeight={600} textAnchor="middle" fill={INK}>{a.label}</text></>}
+      {a.label && <>{!m.beside && <rect x={m.x - w / 2 - 4} y={m.y - 10} width={w + 8} height={20} rx={3} fill="#fff" />}<text x={m.x} y={m.y + 5} fontSize={ARROW_LABEL_SIZE} fontWeight={600} textAnchor="middle" fill={INK} {...outlined}>{a.label}</text></>}
     </g>
   )
 }
@@ -195,11 +195,14 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
   const gear = of('gear')
   const solid = gear.filter((g) => gearType(g.kind)?.category !== 'Marks')
   const marks = gear.filter((g) => gearType(g.kind)?.category === 'Marks')
-  const front = (g: Gear) => <Faded key={g.id} item={g}><g transform={gearTransform(g)}>{artOf(g)?.front}</g><GearLabel g={g} /></Faded>
+  const front = (g: Gear, labels = true) => <Faded key={g.id} item={g}><g transform={gearTransform(g)}>{artOf(g)?.front}</g>{(labels || labelInside(g.kind)) && <GearLabel g={g} />}</Faded>
 
-  const picture = (
+  // Magnifiers leave names out: they would be cut off and repeat what stands next to them.
+  const picture = (labels: boolean) => (
     <>
       {of('terrain').map((t) => <Faded key={t.id} item={t}><TerrainView t={t} uid={uid} /></Faded>)}
+      {/* Areas, such as a radio range, lie under everything but the rock. */}
+      {marks.map((g) => { const area = artOf(g)?.back; return area && <Faded key={g.id} item={g}><g transform={gearTransform(g)}>{area}</g></Faded> })}
       {gear.filter((g) => g.highlight).map((g) => <GearHalo key={g.id} g={g} />)}
       {solid.map((g) => (
         <Faded key={g.id} item={g}>
@@ -209,15 +212,15 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
         </Faded>
       ))}
       {/* Attachments are looked up in all items: hiding the gear layer must not move ropes. */}
-      {of('rope').map((r) => <Faded key={r.id} item={r}><RopeView rope={r} items={items} /></Faded>)}
-      {solid.map(front)}
+      {of('rope').map((r) => <Faded key={r.id} item={r}><RopeView rope={r} items={items} labels={labels} /></Faded>)}
+      {solid.map((g) => front(g, labels))}
     </>
   )
   return (
     <g fontFamily={FONT}>
       <Defs uid={uid} />
-      {picture}
-      {of('inset').map((i) => <Faded key={i.id} item={i}><InsetView i={i} uid={uid}>{picture}</InsetView></Faded>)}
+      {picture(true)}
+      {of('inset').map((i) => <Faded key={i.id} item={i}><InsetView i={i} uid={uid}>{picture(false)}</InsetView></Faded>)}
       {of('arrow').map((a) => <Faded key={a.id} item={a}><ArrowView a={a} /></Faded>)}
       {of('text').map((t) => (
         <Faded key={t.id} item={t}>
@@ -226,7 +229,7 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
           </text>
         </Faded>
       ))}
-      {marks.map(front)}
+      {marks.map((g) => front(g))}
     </g>
   )
 })

@@ -27,6 +27,7 @@
 - Symbols have a `back` part (under ropes) and a `front` part (over ropes).
 - Adding a symbol: an entry in `model/catalog.ts` plus artwork in `draw/symbols.tsx` in the same coordinates. A test checks that both exist.
 - Vendor products are versions of a generic symbol: an entry in `model/products.ts` plus a drawing in `draw/products.tsx`. They must have the generic symbol's port ids. Use `shapeOf`, `gearName` and `productOf` for placed items, not `gearType(g.kind)`. Draw from photos of the real product, without logos, and leave a product out rather than guess.
+- A rope that returns to its first port without end knots is a closed sling. Connector ports lie on the centre of the bar (`bar` in the catalog), so they sit in an eye and rope bends around them. Plain waypoints are rounded by `ropeShape`.
 - Reference cases check rigging facts (strand counts, sag to scale, values), so fix the drawing or the tool, not the expected number. `npm run cases` writes a gallery; look at it after changing symbols or rope geometry. They use our own layouts: never trace the PDFs.
 - Drags preview with `previewItems` and commit once, so one drag is one undo step.
 - Changing the saved shape: raise `FILE_VERSION` and convert old files in `parseFile`.
