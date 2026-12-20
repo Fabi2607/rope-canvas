@@ -54,6 +54,9 @@ export interface RopeShape {
   /** Unit vectors pointing from each end into the rope. */
   startDir: Vec
   endDir: Vec
+  /** Where the plain rope begins and ends when room for knots was asked for. */
+  startCut: Vec
+  endCut: Vec
 }
 
 /**
@@ -73,8 +76,9 @@ function tangent(a: Vec, ra: number, b: Vec, rb: number): [Vec, Vec] {
 const f = (n: number) => String(Math.round(n * 100) / 100)
 const xy = (p: Vec) => `${f(p.x)} ${f(p.y)}`
 
-export function ropeShape(nodes: PathNode[]): RopeShape {
-  const empty: RopeShape = { d: '', mids: [], samples: nodes.map(({ x, y }) => ({ x, y })), segmentOf: nodes.map(() => 0), startDir: { x: 1, y: 0 }, endDir: { x: -1, y: 0 } }
+/** `room` is the length to leave out of `d` at each end, for knots. Short ropes leave out less. */
+export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeShape {
+  const empty: RopeShape = { d: '', mids: [], samples: nodes.map(({ x, y }) => ({ x, y })), segmentOf: nodes.map(() => 0), startDir: { x: 1, y: 0 }, endDir: { x: -1, y: 0 }, startCut: nodes[0] ?? { x: 0, y: 0 }, endCut: nodes[nodes.length - 1] ?? { x: 0, y: 0 } }
   if (nodes.length < 2) return empty
 
   const segs = nodes.length - 1
@@ -99,6 +103,7 @@ export function ropeShape(nodes: PathNode[]): RopeShape {
   let last: Vec | null = null
   let startDir = empty.startDir
   let endDir = empty.endDir
+  let { startCut, endCut } = empty
 
   for (let i = 0; i < segs; i++) {
     const a = nodes[i], b = nodes[i + 1], c = ctrl(i)
@@ -106,7 +111,18 @@ export function ropeShape(nodes: PathNode[]): RopeShape {
       ? [tangent(a, signed[i], c, 0)[0], tangent(c, 0, b, signed[i + 1])[1]]
       : tangent(a, signed[i], b, signed[i + 1])
 
-    if (!last) d += `M${xy(p)}`
+    const at = (t: number): Vec => c
+      ? add(add(mul(p, (1 - t) ** 2), mul(c, 2 * t * (1 - t))), mul(q, t * t))
+      : add(mul(p, 1 - t), mul(q, t))
+    const most = dist(p, q) * (segs === 1 && room.start && room.end ? 0.45 : 0.85)
+    let t0 = 0, t1 = 1
+    if (i === 0) while (t0 < 0.9 && dist(at(t0), p) < Math.min(room.start, most)) t0 += 0.002
+    if (i === segs - 1) while (t1 > t0 + 0.05 && dist(at(t1), q) < Math.min(room.end, most)) t1 -= 0.002
+    const [from0, to1] = [at(t0), at(t1)]
+    if (i === 0) startCut = from0
+    if (i === segs - 1) endCut = to1
+
+    if (!last) d += `M${xy(from0)}`
     else {
       const s = signed[i]
       const r = Math.abs(s)
@@ -124,17 +140,17 @@ export function ropeShape(nodes: PathNode[]): RopeShape {
       } else d += `L${xy(p)}`
     }
 
-    d += c ? `Q${xy(c)} ${xy(q)}` : `L${xy(q)}`
-    const at = (t: number): Vec => c
-      ? add(add(mul(p, (1 - t) ** 2), mul(c, 2 * t * (1 - t))), mul(q, t * t))
-      : add(mul(p, 1 - t), mul(q, t))
+    if (c) {
+      const part = add(add(mul(p, (1 - t0) * (1 - t1)), mul(c, t0 * (1 - t1) + t1 * (1 - t0))), mul(q, t0 * t1))
+      d += `Q${xy(part)} ${xy(to1)}`
+    } else d += `L${xy(to1)}`
     for (let t = 0; t <= 16; t++) push(at(t / 16), i)
     mids.push(at(0.5))
     if (i === 0) startDir = unit(sub(c ?? q, p))
     if (i === segs - 1) endDir = unit(sub(c ?? p, q))
     last = q
   }
-  return { d, mids, samples, segmentOf, startDir, endDir }
+  return { d, mids, samples, segmentOf, startDir, endDir, startCut, endCut }
 }
 
 // ---------------------------------------------------------------- bounds
@@ -201,7 +217,7 @@ export function itemBox(item: Item, items: Item[]): Box | null {
     case 'rope': {
       const s = ropeShape(resolveNodes(item, items))
       const at = s.mids[Math.floor(s.mids.length / 2)]
-      return union([boxOf(s.samples, 6), item.label && at ? labelBox(add(at, { x: 9, y: -7 }), 'start', item.label, GEAR_LABEL_SIZE) : null])
+      return union([boxOf(s.samples, item.start === 'none' && item.end === 'none' ? 6 : 18), item.label && at ? labelBox(add(at, { x: 9, y: -7 }), 'start', item.label, GEAR_LABEL_SIZE) : null])
     }
     case 'terrain': return boxOf(item.points, 2)
     case 'text': return { x: item.x, y: item.y - item.size, w: textWidth(item.text, item.size), h: item.text.split('\n').length * item.size * 1.25 + item.size * 0.15 }

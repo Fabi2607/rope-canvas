@@ -110,6 +110,9 @@ test('edits with slack, copy, groups, layers and later steps', async ({ page }) 
   await drawHaul(page, at)
   await expect(page.getByRole('heading', { name: 'Rope', exact: true })).toBeVisible()
 
+  await expect(page.getByLabel('Start knot')).toHaveValue('eight-loop')
+  await expect(page.getByLabel('End knot')).toHaveValue('none')
+  await page.getByLabel('End knot').selectOption('Bowline')
   const diamond = page.locator('[data-handle="bend"]').first()
   const b = (await diamond.boundingBox())!
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)

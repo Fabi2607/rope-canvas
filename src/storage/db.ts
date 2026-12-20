@@ -1,3 +1,4 @@
+import { upgrade } from '../model/file-format'
 import type { Design } from '../model/types'
 
 /** Local storage for designs and their earlier versions. Nothing leaves the device. */
@@ -36,13 +37,14 @@ export async function saveDesign(design: Design): Promise<void> {
 }
 
 export async function loadDesign(id: string): Promise<Design | undefined> {
-  return result((await open()).transaction('designs').objectStore('designs').get(id))
+  const d: Design | undefined = await result((await open()).transaction('designs').objectStore('designs').get(id))
+  return d && upgrade(d)
 }
 
 /** Most recently changed first. */
 export async function listDesigns(): Promise<Design[]> {
   const all: Design[] = await result((await open()).transaction('designs').objectStore('designs').getAll())
-  return all.sort((a, b) => b.updated - a.updated)
+  return all.map(upgrade).sort((a, b) => b.updated - a.updated)
 }
 
 export async function deleteDesign(id: string): Promise<void> {
@@ -67,5 +69,5 @@ export async function saveVersion(design: Design): Promise<void> {
 
 export async function listVersions(designId: string): Promise<Version[]> {
   const all: Version[] = await result((await open()).transaction('versions').objectStore('versions').index('designId').getAll(designId))
-  return all.reverse()
+  return all.reverse().map((v) => ({ ...v, design: upgrade(v.design) }))
 }

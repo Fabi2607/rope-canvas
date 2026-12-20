@@ -9,11 +9,16 @@ it('reads back exactly what it wrote', () => {
 it('explains files it cannot open', () => {
   expect(() => parseFile('nope')).toThrow('not a RopeCanvas project')
   expect(() => parseFile('{"format":"other"}')).toThrow('not a RopeCanvas project')
-  expect(() => parseFile(toFile(zRigExample()).replace('"version": 1', '"version": 99'))).toThrow('newer version')
+  expect(() => parseFile(toFile(zRigExample()).replace('"version": 2', '"version": 99'))).toThrow('newer version')
   expect(() => parseFile(JSON.stringify({ format: 'ropecanvas', version: 1, design: { steps: [{ items: [{ type: 'gear', kind: 'pulley' }] }] } }))).toThrow('valid position')
 })
 it('repairs missing or unsafe optional values', () => {
   const d = parseFile(JSON.stringify({ format: 'ropecanvas', version: 1, design: { steps: [{ items: [{ type: 'rope', color: 'url(http://x)', nodes: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }] }] } }))
   expect(d.steps[0].items[0]).toMatchObject({ color: '#a9afb5', weight: 'rope', end: 'none' })
   expect(d.layers.gear).toEqual({ visible: true, locked: false })
+})
+it('turns the generic ends of version 1 files into figure-eight knots', () => {
+  const rope = { type: 'rope', start: 'loop', end: 'stopper', nodes: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }
+  const d = parseFile(JSON.stringify({ format: 'ropecanvas', version: 1, design: { steps: [{ items: [rope] }] } }))
+  expect(d.steps[0].items[0]).toMatchObject({ start: 'eight-loop', end: 'eight-stopper' })
 })

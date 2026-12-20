@@ -3,6 +3,7 @@ import { gearType } from '../model/catalog'
 import {
   GEAR_LABEL_SIZE, add, arrowCtrl, dist, gearBox, gearLabelAnchor, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit,
 } from '../model/geometry'
+import { KNOTS } from '../model/knots'
 import { layerOf } from '../model/ops'
 import type { Arrow, Design, Gear, Inset, Item, Rope, RopeEnd, Terrain, Vec } from '../model/types'
 import { ART } from './symbols'
@@ -32,42 +33,62 @@ function GearHalo({ g }: { g: Gear }) {
   return <rect x={b.x - 5} y={b.y - 5} width={b.w + 10} height={b.h + 10} rx={Math.min(18, (Math.min(b.w, b.h) + 10) / 2)} fill={HALO} opacity={0.55} />
 }
 
-function EndMark({ kind, at, dir, color, w }: { kind: RopeEnd; at: Vec; dir: Vec; color: string; w: number }) {
-  if (kind === 'none') return null
+function ArrowEnd({ at, dir, color }: { at: Vec; dir: Vec; color: string }) {
   const turn = (Math.atan2(dir.y, dir.x) * 180) / Math.PI
-  const both = (d: string) => (
-    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-      <path d={d} stroke={INK} strokeWidth={w + 2} /><path d={d} stroke={color} strokeWidth={w} />
-    </g>
-  )
-  // Drawn pointing along +x, from the rope's end into the rope.
+  return <path transform={`translate(${at.x} ${at.y}) rotate(${turn})`} d="M-4 0L12 -7V7Z" fill={color} stroke={INK} strokeWidth={1} strokeLinejoin="round" />
+}
+
+export const ropeWidth = (r: Rope) => (r.weight === 'cord' ? 2.4 : 4)
+/** Knots are drawn for a 6 wide strand. */
+const knotScale = (r: Rope) => (ropeWidth(r) + 2) / 6
+const knotRoom = (r: Rope, end: RopeEnd) => (KNOTS[end]?.length ?? 0) * knotScale(r)
+
+/** A strand with its outline and twist marks, the same for plain rope and knots. */
+function Strand({ d, rope, scale = 1, from = 0 }: { d: string; rope: Rope; scale?: number; from?: number }) {
+  const w = ropeWidth(rope)
   return (
-    <g transform={`translate(${at.x} ${at.y}) rotate(${turn})`}>
-      {kind === 'arrow' && <path d="M-4 0L12 -7V7Z" fill={color} stroke={INK} strokeWidth={1} strokeLinejoin="round" />}
-      {kind === 'loop' && <>{both('M24 -2C16 -8 -2 -8 -2 0S16 8 24 2')}{both('M23 -5L31 5')}{both('M29 -5L37 5')}{both('M36 -4L25 4')}{both('M37 4L45 8')}</>}
-      {kind === 'stopper' && <>{both('M6 -4L12 4')}{both('M12 -4L18 4')}{both('M17 -3L7 3')}</>}
+    <>
+      <path d={d} stroke={INK} strokeWidth={(w + 2) / scale} />
+      <path d={d} stroke={rope.color} strokeWidth={w / scale} />
+      {rope.weight === 'rope' && <path d={d} stroke="#fff" strokeWidth={1.3 / scale} strokeDasharray={`${2.5 / scale} ${5 / scale}`} strokeDashoffset={from} opacity={0.75} />}
+    </>
+  )
+}
+
+/** A knot tied at `at`, reaching to `cut` where the plain rope takes over. */
+function KnotView({ end, at, cut, rope }: { end: RopeEnd; at: Vec; cut: Vec; rope: Rope }) {
+  const k = KNOTS[end]
+  if (!k) return null
+  const scale = dist(at, cut) / k.length
+  if (scale < 0.05) return null
+  const turn = (Math.atan2(cut.y - at.y, cut.x - at.x) * 180) / Math.PI
+  // On short ropes the knot shrinks, and its strand with it.
+  const strand = knotScale(rope)
+  return (
+    <g transform={`translate(${at.x} ${at.y}) rotate(${turn}) scale(${scale})`} fill="none" strokeLinejoin="round">
+      {rope.highlight && <path d={k.outline} stroke={HALO} strokeWidth={14} strokeLinecap="round" />}
+      <path d={k.outline} stroke={INK} strokeWidth={6} />
+      {[...k.under, ...k.over].map((r) => <Strand key={r.from} d={r.d} from={r.from} rope={rope} scale={strand} />)}
     </g>
   )
 }
 
-export const ropeWidth = (r: Rope) => (r.weight === 'cord' ? 2.4 : 4)
-
 function RopeView({ rope, items }: { rope: Rope; items: Item[] }) {
   const nodes = resolveNodes(rope, items)
-  const s = ropeShape(nodes)
+  const s = ropeShape(nodes, { start: knotRoom(rope, rope.start), end: knotRoom(rope, rope.end) })
   const w = ropeWidth(rope)
   const at = s.mids[Math.floor(s.mids.length / 2)]
   const first = nodes[0], last = nodes[nodes.length - 1]
   return (
     <g>
-      <g fill="none" strokeLinecap="round" strokeLinejoin="round">
-        {rope.highlight && <path d={s.d} stroke={HALO} strokeWidth={w + 12} opacity={0.55} />}
-        <path d={s.d} stroke={INK} strokeWidth={w + 2} />
-        <path d={s.d} stroke={rope.color} strokeWidth={w} />
-        {rope.weight === 'rope' && <path d={s.d} stroke="#fff" strokeWidth={1.3} strokeDasharray="2.5 5" strokeLinecap="butt" opacity={0.75} />}
+      <g fill="none" strokeLinejoin="round">
+        {rope.highlight && <path d={s.d} stroke={HALO} strokeWidth={w + 12} strokeLinecap="round" opacity={0.55} />}
+        <Strand d={s.d} rope={rope} />
       </g>
-      <EndMark kind={rope.start} at={first} dir={s.startDir} color={rope.color} w={w} />
-      <EndMark kind={rope.end} at={last} dir={s.endDir} color={rope.color} w={w} />
+      <KnotView end={rope.start} at={first} cut={s.startCut} rope={rope} />
+      <KnotView end={rope.end} at={last} cut={s.endCut} rope={rope} />
+      {rope.start === 'arrow' && <ArrowEnd at={first} dir={s.startDir} color={rope.color} />}
+      {rope.end === 'arrow' && <ArrowEnd at={last} dir={s.endDir} color={rope.color} />}
       {rope.label && at && <text x={at.x + 9} y={at.y - 7} fontSize={GEAR_LABEL_SIZE} fill={INK} {...outlined}>{rope.label}</text>}
     </g>
   )

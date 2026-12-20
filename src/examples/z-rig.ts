@@ -30,7 +30,7 @@ function system(clampX: number, loadY: number, tail: RopeNode[]): Item[] {
     gear('travel', 'pulley', clampX - 100, 380, { rot: 112 }),
     newRope([on('clamp', 'eye'), on('travel', 'eye')], { id: 'link', weight: 'cord', color: '#f0932b' }),
     newRope([{ ...on('stretcher', 'master'), bend: { x: 6, y: 10 } }, on('attendant', 'harness')], { id: 'cowstail', weight: 'cord', color: '#4caf50' }),
-    newRope([on('stretcher', 'master'), on('roller', 'roller'), on('capture', 'wheel'), on('travel', 'wheel'), ...tail], { id: 'main', start: 'loop' }),
+    newRope([on('stretcher', 'master'), on('roller', 'roller'), on('capture', 'wheel'), on('travel', 'wheel'), ...tail], { id: 'main', start: 'eight-loop' }),
   ]
 }
 const held: RopeNode[] = [{ ...on('haul1', 'hand'), bend: { x: -18, y: 26 } }, { x: 46, y: 432 }]
