@@ -20,10 +20,10 @@ export const rotate = (a: Vec, deg: number): Vec => {
 export const gearPoint = (g: Gear, p: Vec): Vec =>
   add(g, rotate({ x: p.x * g.scale * (g.flip ? -1 : 1), y: p.y * g.scale }, g.rot))
 
-export interface WorldPort extends Vec { id: string; r: number; gear: string }
+export interface WorldPort extends Vec { id: string; r: number; gear: string; bar?: true }
 
 export const gearPorts = (g: Gear): WorldPort[] =>
-  (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id }))
+  (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar }))
 
 export function findPort(items: Item[], at: Attach): WorldPort | undefined {
   const g = items.find((i): i is Gear => i.id === at.gear && i.type === 'gear')
@@ -34,11 +34,13 @@ export function findPort(items: Item[], at: Attach): WorldPort | undefined {
 
 export interface PathNode extends Vec { r: number; bend?: Vec; flip?: boolean }
 
-/** Rope nodes with attachments looked up. Rope ends always meet the port centre. */
+/** Rope nodes with attachments looked up. Rope ends meet the port centre, except on a sling: that has no ends. */
 export function resolveNodes(rope: Rope, items: Item[]): PathNode[] {
+  const [a, b] = [rope.nodes[0]?.attach, rope.nodes[rope.nodes.length - 1]?.attach]
+  const sling = rope.nodes.length > 2 && rope.start === 'none' && rope.end === 'none' && !!a && a.gear === b?.gear && a.port === b.port
   return rope.nodes.map((n, i) => {
     const port = n.attach && findPort(items, n.attach)
-    const inner = i > 0 && i < rope.nodes.length - 1
+    const inner = sling || (i > 0 && i < rope.nodes.length - 1)
     return { x: port?.x ?? n.x, y: port?.y ?? n.y, r: inner ? (port?.r ?? 0) : 0, bend: n.bend, flip: n.flip }
   })
 }
@@ -73,24 +75,33 @@ function tangent(a: Vec, ra: number, b: Vec, rb: number): [Vec, Vec] {
   return [add(a, mul(n, ra)), add(b, mul(n, rb))]
 }
 
+/** Rope does not fold at a waypoint. This is how far before and after it the curve begins. */
+const CORNER = 9
+
 const f = (n: number) => String(Math.round(n * 100) / 100)
 const xy = (p: Vec) => `${f(p.x)} ${f(p.y)}`
 
-/** `room` is the length to leave out of `d` at each end, for knots. Short ropes leave out less. */
+/**
+ * `room` is the length to leave out of `d` at each end, for knots. Short ropes leave out less.
+ * A rope that returns to where it began is a closed sling.
+ */
 export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeShape {
   const empty: RopeShape = { d: '', mids: [], samples: nodes.map(({ x, y }) => ({ x, y })), segmentOf: nodes.map(() => 0), startDir: { x: 1, y: 0 }, endDir: { x: -1, y: 0 }, startCut: nodes[0] ?? { x: 0, y: 0 }, endCut: nodes[nodes.length - 1] ?? { x: 0, y: 0 } }
   if (nodes.length < 2) return empty
 
   const segs = nodes.length - 1
+  const closed = segs > 1 && !room.start && !room.end && dist(nodes[0], nodes[segs]) < 0.01
   const ctrl = (i: number): Vec | null => {
     const bend = nodes[i].bend
     return bend && len(bend) > 0.5 ? add(mid(nodes[i], nodes[i + 1]), mul(bend, 2)) : null
   }
   // Signed wheel radius per node. The natural side puts the wheel inside the turn.
   const signed = nodes.map((n, i) => {
-    if (!n.r || i === 0 || i === segs) return 0
-    const inDir = sub(n, ctrl(i - 1) ?? nodes[i - 1])
-    const outDir = sub(ctrl(i) ?? nodes[i + 1], n)
+    const end = i === 0 || i === segs
+    if (!n.r || (end && !closed)) return 0
+    const before = end ? segs - 1 : i - 1, after = end ? 0 : i
+    const inDir = sub(n, ctrl(before) ?? nodes[before])
+    const outDir = sub(ctrl(after) ?? nodes[after + 1], n)
     const side = cross(inDir, outDir) < 0 ? 1 : -1
     return n.r * (n.flip ? -side : side)
   })
@@ -104,6 +115,32 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
   let startDir = empty.startDir
   let endDir = empty.endDir
   let { startCut, endCut } = empty
+  let first: Vec | null = null
+  const rounded = (i: number) => !signed[i] && (closed || (i > 0 && i < segs))
+
+  /** Leads the rope round node i, from the end of one segment to the start of the next. */
+  const turnAt = (i: number, from: Vec, to: Vec, seg: number) => {
+    const c = nodes[i]
+    if (rounded(i)) {
+      d += `Q${xy(c)} ${xy(to)}`
+      for (const t of [0.25, 0.5, 0.75]) push(add(add(mul(from, (1 - t) ** 2), mul(c, 2 * t * (1 - t))), mul(to, t * t)), seg)
+      return
+    }
+    const s = signed[i]
+    const r = Math.abs(s)
+    const a0 = Math.atan2(from.y - c.y, from.x - c.x)
+    const a1 = Math.atan2(to.y - c.y, to.x - c.x)
+    const turn = s > 0 ? -1 : 1 // +1 is clockwise on screen
+    const sweep = ((((a1 - a0) * turn) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
+    // A nearly full circle means the true turn is slightly negative: no real contact.
+    if (r && dist(from, to) > 0.01 && sweep < 1.9 * Math.PI) {
+      d += `A${f(r)} ${f(r)} 0 ${sweep > Math.PI ? 1 : 0} ${turn > 0 ? 1 : 0} ${xy(to)}`
+      for (let t = 1; t < 8; t++) {
+        const ang = a0 + (turn * sweep * t) / 8
+        push({ x: c.x + r * Math.cos(ang), y: c.y + r * Math.sin(ang) }, seg)
+      }
+    } else d += `L${xy(to)}`
+  }
 
   for (let i = 0; i < segs; i++) {
     const a = nodes[i], b = nodes[i + 1], c = ctrl(i)
@@ -115,41 +152,30 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
       ? add(add(mul(p, (1 - t) ** 2), mul(c, 2 * t * (1 - t))), mul(q, t * t))
       : add(mul(p, 1 - t), mul(q, t))
     const most = dist(p, q) * (segs === 1 && room.start && room.end ? 0.45 : 0.85)
+    const corner = Math.min(CORNER, dist(p, q) * 0.35)
+    const cut0 = rounded(i) ? corner : i === 0 ? Math.min(room.start, most) : 0
+    const cut1 = rounded(i + 1) ? corner : i === segs - 1 ? Math.min(room.end, most) : 0
     let t0 = 0, t1 = 1
-    if (i === 0) while (t0 < 0.9 && dist(at(t0), p) < Math.min(room.start, most)) t0 += 0.002
-    if (i === segs - 1) while (t1 > t0 + 0.05 && dist(at(t1), q) < Math.min(room.end, most)) t1 -= 0.002
+    while (t0 < 0.9 && dist(at(t0), p) < cut0) t0 += 0.002
+    while (t1 > t0 + 0.05 && dist(at(t1), q) < cut1) t1 -= 0.002
     const [from0, to1] = [at(t0), at(t1)]
     if (i === 0) startCut = from0
     if (i === segs - 1) endCut = to1
 
-    if (!last) d += `M${xy(from0)}`
-    else {
-      const s = signed[i]
-      const r = Math.abs(s)
-      const from = Math.atan2(last.y - a.y, last.x - a.x)
-      const to = Math.atan2(p.y - a.y, p.x - a.x)
-      const turn = s > 0 ? -1 : 1 // +1 is clockwise on screen
-      const sweep = ((((to - from) * turn) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI)
-      // A nearly full circle means the true turn is slightly negative: no real contact.
-      if (r && dist(last, p) > 0.01 && sweep < 1.9 * Math.PI) {
-        d += `A${f(r)} ${f(r)} 0 ${sweep > Math.PI ? 1 : 0} ${turn > 0 ? 1 : 0} ${xy(p)}`
-        for (let t = 1; t < 8; t++) {
-          const ang = from + (turn * sweep * t) / 8
-          push({ x: a.x + r * Math.cos(ang), y: a.y + r * Math.sin(ang) }, i)
-        }
-      } else d += `L${xy(p)}`
-    }
+    if (!last) { d += `M${xy(from0)}`; first = from0 }
+    else turnAt(i, last, from0, i)
 
     if (c) {
       const part = add(add(mul(p, (1 - t0) * (1 - t1)), mul(c, t0 * (1 - t1) + t1 * (1 - t0))), mul(q, t0 * t1))
       d += `Q${xy(part)} ${xy(to1)}`
     } else d += `L${xy(to1)}`
-    for (let t = 0; t <= 16; t++) push(at(t / 16), i)
+    for (let t = 0; t <= 16; t++) push(at(rounded(i) || rounded(i + 1) ? t0 + ((t1 - t0) * t) / 16 : t / 16), i)
     mids.push(at(0.5))
     if (i === 0) startDir = unit(sub(c ?? q, p))
     if (i === segs - 1) endDir = unit(sub(c ?? p, q))
-    last = q
+    last = to1
   }
+  if (closed && last && first) turnAt(segs, last, first, segs - 1)
   return { d, mids, samples, segmentOf, startDir, endDir, startCut, endCut }
 }
 
@@ -179,6 +205,18 @@ export const textWidth = (text: string, size: number): number =>
   Math.max(...text.split('\n').map((l) => [...l].reduce((w, c) => w + (/[A-ZÄÖÜMmWw@%]/.test(c) ? 0.76 : 0.56), 0))) * size
 
 export const arrowCtrl = (a: Arrow): Vec => add(mid(a.a, a.b), mul(a.bend, 2))
+
+export const ARROW_LABEL_SIZE = 14
+/** Centre of an arrow's label. It sits on the line, or beside it when it would hide a short arrow. */
+export function arrowLabelAt(a: Arrow): Vec & { beside: boolean } {
+  const m = add(mid(a.a, a.b), a.bend)
+  const dir = unit(sub(a.b, a.a))
+  const w = textWidth(a.label, ARROW_LABEL_SIZE) + 8, h = 20
+  const heads = a.style === 'arrow' ? 44 : a.style === 'dimension' ? 36 : 12
+  if (dist(a.a, a.b) >= Math.abs(dir.x) * w + Math.abs(dir.y) * h + heads) return { ...m, beside: false }
+  const n = len(a.bend) > 1 ? unit(a.bend) : Math.abs(dir.y) > Math.abs(dir.x) ? { x: 1, y: 0 } : { x: 0, y: -1 }
+  return { ...add(m, mul(n, (Math.abs(n.x) * w + Math.abs(n.y) * h) / 2 + 7)), beside: true }
+}
 
 export const GEAR_LABEL_SIZE = 13
 
@@ -223,7 +261,7 @@ export function itemBox(item: Item, items: Item[]): Box | null {
     case 'text': return { x: item.x, y: item.y - item.size, w: textWidth(item.text, item.size), h: item.text.split('\n').length * item.size * 1.25 + item.size * 0.15 }
     case 'arrow': {
       const m = add(mid(item.a, item.b), item.bend)
-      return union([boxOf([item.a, item.b, m], 8), item.label ? labelBox({ x: m.x, y: m.y + 5 }, 'middle', item.label, 14) : null])
+      return union([boxOf([item.a, item.b, m], 8), item.label ? labelBox(add(arrowLabelAt(item), { x: 0, y: 5 }), 'middle', item.label, ARROW_LABEL_SIZE) : null])
     }
     case 'inset': return boxOf([
       { x: item.x - item.r, y: item.y - item.r }, { x: item.x + item.r, y: item.y + item.r },

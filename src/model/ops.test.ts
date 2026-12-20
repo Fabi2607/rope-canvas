@@ -5,7 +5,7 @@ import { addStepAfter, applyToLaterSteps, cloneItems, connectedGear, equipment, 
 import type { Design, Gear, Rope } from './types'
 
 const hanger = newGear('hanger', { x: 0, y: 0 }, { id: 'hanger' })
-const clip = newGear('carabiner', { x: 0, y: 32 }, { id: 'clip' }) // top port sits on the hanger's eye
+const clip = newGear('carabiner', { x: 0, y: 35.5 }, { id: 'clip' }) // top port sits on the hanger's eye
 const rope: Rope = newRope([{ x: 0, y: 0, attach: { gear: 'clip', port: 'bottom' } }, { x: 0, y: 200 }], { id: 'rope' })
 const items = [hanger, clip, rope]
 
@@ -26,12 +26,16 @@ describe('items', () => {
     const both = cloneItems([clip, rope], items, { x: 5, y: 5 })
     expect((both[1] as Rope).nodes[0].attach?.gear).toBe(both[0].id)
     const alone = cloneItems([rope], items, { x: 5, y: 5 })[0] as Rope
-    expect(alone.nodes[0]).toMatchObject({ x: 5, y: 57 })
+    expect(alone.nodes[0]).toMatchObject({ x: 5, y: 64 })
     expect(alone.nodes[0].attach).toBeUndefined()
   })
   it('extends a selection to groups and to gear joined at ports', () => {
     expect(withGroups([{ ...hanger, group: 'g' }, { ...clip, group: 'g' }], ['clip']).size).toBe(2)
     expect([...connectedGear(items, 'hanger')]).toEqual(['hanger', 'clip'])
+  })
+  it('still joins carabiners in drawings made with the old port spacing', () => {
+    expect([...connectedGear([hanger, { ...clip, y: 32 }], 'hanger')]).toEqual(['hanger', 'clip'])
+    expect([...connectedGear([hanger, { ...clip, y: 50 }], 'hanger')]).toEqual(['hanger'])
   })
   it('snaps ports onto ports', () => {
     const loose = { ...clip, x: 40 }

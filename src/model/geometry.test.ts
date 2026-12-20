@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dist, gearPorts, itemBox, resolveNodes, ropeShape, type PathNode } from './geometry'
+import { arrowLabelAt, dist, gearPorts, itemBox, resolveNodes, ropeShape, type PathNode } from './geometry'
 import { newGear, newRope } from './ops'
 
 const n = (x: number, y: number, r = 0, over: Partial<PathNode> = {}): PathNode => ({ x, y, r, ...over })
@@ -47,12 +47,37 @@ describe('rope shape', () => {
     const g = newGear('carabiner', { x: 100, y: 100 }, { id: 'g', rot: 90, scale: 2 })
     const rope = newRope([{ x: 0, y: 0 }, { x: 0, y: 0, attach: { gear: 'g', port: 'bottom' } }])
     const end = resolveNodes(rope, [g, rope])[1]
-    expect(end.x).toBeCloseTo(60)
+    expect(end.x).toBeCloseTo(53)
     expect(end.y).toBeCloseTo(100)
   })
   it('falls back to its own position when the gear is missing', () => {
     const rope = newRope([{ x: 1, y: 2, attach: { gear: 'gone', port: 'eye' } }, { x: 9, y: 9 }])
     expect(resolveNodes(rope, [rope])[0]).toMatchObject({ x: 1, y: 2 })
+  })
+})
+
+describe('slings and corners', () => {
+  const clip = (id: string, y: number) => newGear('carabiner', { x: 0, y }, { id })
+  const on = (gear: string, port: string, bend?: { x: number; y: number }) => ({ x: 0, y: 0, attach: { gear, port }, bend })
+  it('closes a rope that returns to its first port, around both bars', () => {
+    const items = [clip('a', 0), clip('b', 200)]
+    const sling = newRope([on('b', 'top', { x: -8, y: 0 }), on('a', 'bottom', { x: 8, y: 0 }), on('b', 'top')])
+    const s = ropeShape(resolveNodes(sling, items))
+    expect(Math.min(...s.samples.map((p) => p.y))).toBeCloseTo(23.5 - 6.5, 0)
+    expect(Math.max(...s.samples.map((p) => p.y))).toBeCloseTo(176.5 + 6.5, 0)
+    const [x, y] = s.d.slice(1).split(/[A-Z]/)[0].split(' ').map(Number)
+    expect(dist({ x, y }, { x: Number(s.d.split(' ').at(-2)), y: Number(s.d.split(' ').at(-1)) })).toBeLessThan(0.02)
+  })
+  it('rounds a waypoint and stays near it', () => {
+    const s = ropeShape([n(0, 0), n(100, 0), n(100, 100)])
+    expect(s.d).toContain('Q100 0')
+    expect(Math.min(...s.samples.map((p) => dist(p, { x: 100, y: 0 })))).toBeLessThan(4)
+  })
+  it('puts a label beside an arrow that is too short for it', () => {
+    const arrow = (y: number) => ({ id: 'a', type: 'arrow' as const, style: 'dimension' as const, a: { x: 0, y: 0 }, b: { x: 0, y }, bend: { x: 0, y: 0 }, label: '1.4 m' })
+    expect(arrowLabelAt(arrow(200))).toMatchObject({ x: 0, y: 100, beside: false })
+    expect(arrowLabelAt(arrow(36))).toMatchObject({ y: 18, beside: true })
+    expect(arrowLabelAt(arrow(36)).x).toBeGreaterThan(25)
   })
 })
 

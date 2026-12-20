@@ -59,7 +59,7 @@ const suspended = (people: 1 | 2, device = '') => threeToOne((e) => {
   const redirect = seat('redirect', 'pulley', 'eye', portOf(e.near, 'eye'))
   const x = redirect.x - 14
   const team = Array.from({ length: people }, (_, i) => seat(`person${i}`, 'rescuer-hanging', 'hand', v(x, 130 + i * 150)))
-  return { gear: [redirect, ...team], nodes: [on(redirect, 'wheel'), ...team.map((g) => on(g, 'hand')), at(x - 4, 130 + people * 150, v(-4, 10)), at(x + 18, 160 + people * 150)] }
+  return { gear: [redirect, ...team], nodes: [on(redirect, 'wheel'), ...team.flatMap((g) => [on(g, 'hand'), on(g, 'harness')]), at(x - 4, 130 + people * 150, v(-4, 10)), at(x + 18, 160 + people * 150)] }
 }, device)
 const down = (x = -60) => arrow('pull', v(x, 60), v(x, 110))
 const THREE = { moving: ['clamp', 'travel'], count: 3 }
@@ -71,10 +71,10 @@ function fivePull(): Item[] {
   const fixed = seat('fixed', 'pulley-double', 'eye', v(0, 84), { rot: -90 })
   const travel = gear('travel', 'pulley-double', 166, 62, { rot: 70 })
   const puller = seat('puller', 'rescuer-hauling', 'hand', v(40, 190))
-  const helper = seat('helper', 'rescuer-standing', 'hand', v(74, -90))
+  const helper = seat('helper', 'rescuer-standing', 'hand', v(92, -122))
   return [
     ...e.all, clamp, second, fixed, travel, puller, helper, cord('link', [on(clamp, 'eye'), on(travel, 'eye')]),
-    rope('line', [on(e.farClip, 'bottom'), on(e.device, 'cam'), on(helper, 'hand', v(-14, 30)), at(20, -30)], { color: BLUE, start: 'eight-loop' }),
+    rope('line', [on(e.farClip, 'bottom'), on(e.device, 'cam'), on(helper, 'hand', v(5, -8)), at(112, -34)], { color: BLUE, start: 'eight-loop' }),
     rope('tackle', [on(travel, 'becket'), on(fixed, 'inner'), on(travel, 'inner'), on(fixed, 'outer'), on(travel, 'outer'), on(puller, 'hand', v(-10, 24)), at(-40, 262)], { color: '#4caf50' }),
     arrow('pull', v(140, 160), v(90, 190)), gear('shortened', 'shortened', 276, -1),
   ]
@@ -89,17 +89,17 @@ function simplePull(): Item[] {
   ]
 }
 
-const tensioning = (id: string, title: string, items: Item[], rest: Partial<Case>): Case =>
-  ({ id, source, figure: 'Section 1', design: design(title, [step(title, items)]), shows: [], ...rest })
+const tensioning = (id: string, title: string, items: Item[], words: string, rest: Partial<Case>): Case =>
+  ({ id, source, figure: 'Section 1', design: design(title, [step('Tensioning the line', items, words)]), shows: [], ...rest })
 
 function release(device: string, people: 1 | 2, before: string, after: string, mark: 'correct' | 'caution'): Case {
-  const operator = seat('operator', 'rescuer-standing', 'hand', v(70, 26))
-  const freed = loaded('', '250 kg', 3.4, '', device).filter((i) => i.id !== 'force')
+  const operator = seat('operator', 'rescuer-standing', 'hand', v(71, 92))
+  const freed = loaded('', '250 kg', 3.4, '', device).filter((i) => i.id !== 'force').map((i) => (i.type === 'rope' && i.id === 'line' ? { ...i, nodes: [...i.nodes.slice(0, -1), at(74, 118)] } : i))
   const steps: Step[] = [
-    step('Tension', [...suspended(people, device), down(), deviceName(device)], `${people === 1 ? 'One person hangs' : 'Two people hang'} on the haul strand.`),
-    step('Line tensioned', [...tight(before, device), deviceName(device)]),
-    step('Line loaded', [...loaded(after, '250 kg', 2.2, '', device), deviceName(device)]),
-    step('Release', [...freed, operator, gear('mark', mark, 84, -34, { scale: 1.3 }), arrow('lower', v(HALFWAY, 170), v(HALFWAY, 215))]),
+    step('Tension', [...suspended(people, device), down(), deviceName(device)], `${people === 1 ? 'One person hangs' : 'Two people hang'} on the haul strand of the 3:1. Test line: 25 m of AXIS 11 mm, 85 kg per person.`),
+    step('Line tensioned', [...tight(before, device), deviceName(device)], `Force at the anchor: ${before}.`),
+    step('Line loaded', [...loaded(after, '250 kg', 2.2, '', device), deviceName(device)], `With 250 kg on the line, the force at the anchor is ${after}.`),
+    step('Release', [...freed, operator, gear('mark', mark, 84, -34, { scale: 1.3 }), arrow('lower', v(HALFWAY, 170), v(HALFWAY, 215))], mark === 'correct' ? 'The line can be released under load.' : 'Above 5 kN these devices are hard to release in a controlled way.'),
   ]
   return { id: `release-${people}-${device.toLowerCase().replace(/[^a-z]+/g, '-')}`, source, figure: 'Section 2', design: design(`Tension and release: ${device}, ${people === 1 ? 'one person' : 'two people'}`, steps), shows: [device, before, after, '250 kg'], strands: THREE }
 }
@@ -108,8 +108,8 @@ function sagTest(line: string, initial: string, after: string, sag: number): Cas
   return {
     id: `sag-${line.split(' ')[0].toLowerCase()}-${initial[0]}`, source, figure: 'Section 3',
     design: design(`Sag under load: ${line}, ${initial}`, [
-      step('Initial tension', [...tight(initial, 'MAESTRO'), deviceName(line)]),
-      step('200 kg on the line', [...loaded(after, '200 kg', sag, `${sag} m`, 'MAESTRO'), deviceName(line)]),
+      step('Initial tension', [...tight(initial, 'MAESTRO'), deviceName(line)], `14 m line, tensioned to ${initial}.`),
+      step('200 kg on the line', [...loaded(after, '200 kg', sag, `${sag} m`, 'MAESTRO'), deviceName(line)], `The line sags ${sag} m. The force at the anchor rises to ${after}.`),
     ]),
     shows: [line, initial, after, '200 kg', `${sag} m`], sag: [null, sag],
   }
@@ -119,13 +119,14 @@ function fallTest(test: 1 | 2, device: string, line: string, initial: string, pe
   const e = ends(MODELS[device])
   const carriage = seat('carriage', 'pulley', 'wheel', v(HALFWAY, -14), { rot: 180 })
   const eye: Vec = portOf(carriage, 'eye')
-  const load = seat('load', 'load', 'eye', v(eye.x, eye.y + 12), { label: '200 kg', scale: 1.2 })
+  const load = seat('load', 'load', 'eye', v(eye.x, eye.y + 24), { label: '200 kg', scale: 1.2 })
   const title = `${device} + ${line}`
   const ready: Item[] = [
     ...e.all, carriage, load, force(initial), deviceName(title),
-    rope('line', [on(e.farClip, 'bottom'), on(carriage, 'wheel'), on(e.device, 'cam', v(-8, 4)), at(72, 70)], { color: BLUE, start: 'eight-loop' }),
-    cord('slack', [on(carriage, 'eye', v(26, 14)), on(load, 'eye')], { color: '#4caf50' }),
-    text('drop', HALFWAY - 36, 104, 'Fall 50 cm'),
+    // The wheel rides on the line, so the rope passes under it.
+    rope('line', [on(e.farClip, 'bottom'), { ...on(carriage, 'wheel'), flip: true }, on(e.device, 'cam', v(-8, 4)), at(72, 70)], { color: BLUE, start: 'eight-loop' }),
+    cord('slack', [on(carriage, 'eye', v(20, 8)), on(load, 'eye')], { color: '#4caf50' }),
+    text('drop', HALFWAY - 36, 118, 'Fall 50 cm'),
   ]
   const caught: Item[] = [
     ...loaded(peak, '200 kg', sag, `${sag} m max`, device), deviceName(title), text('slip', 4, 106, `slippage\n+ ${slip} cm`),
@@ -134,7 +135,10 @@ function fallTest(test: 1 | 2, device: string, line: string, initial: string, pe
   ]
   return {
     id: `fall${test}-${title.toLowerCase().replace(/[^a-z0-9<]+/g, '-').replace('<', 'before-')}-${initial[0]}`, source, figure: `Section 4, test ${test}`,
-    design: design(`Fall test ${test}: ${title}, ${initial}`, [step('Before the fall', ready), step('Fall caught', caught)]),
+    design: design(`Fall test ${test}: ${title}, ${initial}`, [
+      step('Before the fall', ready, `14 m line, tensioned to ${initial}. The load hangs on a slack sling and drops 50 cm.`),
+      step('Fall caught', caught, `The force at the anchor peaks at ${peak}. The line sags up to ${sag} m. ${slip ? `The rope slips ${slip} cm through the device.` : 'The rope does not slip in the device.'}${damaged ? ' The sheath is damaged.' : ''}`),
+    ]),
     shows: [title, initial, peak, 'Fall 50 cm', `+ ${slip} cm`, `${sag} m max`], sag: [null, sag],
   }
 }
@@ -147,22 +151,22 @@ function stopper(): Case {
     design: design('Stopper knot behind the descender', [step('Knot tied close to the device', [
       ...e.all, clip, gear('shortened', 'shortened', 260, -4),
       rope('line', [on(e.farClip, 'bottom'), on(e.device, 'cam'), on(clip, 'top')], { color: BLUE, start: 'eight-loop', end: 'overhand-loop' }),
-      rope('tail', [at(92, 46, v(-18, 14)), at(96, 190)], { color: BLUE }),
-    ])]),
+      rope('tail', [at(101, 49), at(90, 36), at(74, 62, v(-6, 0)), at(80, 190)], { color: BLUE }),
+    ], 'A knot that can be released under load sits close behind the descender.')]),
     shows: [], simplified: 'The releasable slip knot is drawn as an overhand on a bight with a separate tail.',
   }
 }
 
 const AXIS = 'AXIS 11 mm', VECTOR = 'VECTOR 12.5 mm'
 export const TYROLEAN: Case[] = [
-  tensioning('tension-direct', 'Direct pull by a team', simplePull(), {}),
+  tensioning('tension-direct', 'Direct pull by a team', simplePull(), 'Three to five people pull directly on the strand behind the descender.', {}),
   tensioning('tension-3-1', '3:1 pulled by two people', [...threeToOne(() => {
     const team = [seat('person0', 'rescuer-hauling', 'hand', v(96, 104)), seat('person1', 'rescuer-hauling', 'hand', v(24, 130))]
     return { gear: team, nodes: [on(team[0], 'hand'), on(team[1], 'hand', v(-12, 26)), at(-60, 206)] }
-  }), arrow('pull', v(170, 90), v(126, 108))], { strands: THREE }),
-  tensioning('tension-5-1', '5:1 pulled by one person', fivePull(), { strands: { moving: ['travel'], count: 5 } }),
-  tensioning('tension-hang-1', '3:1 with one person hanging', [...suspended(1), down()], { strands: THREE }),
-  tensioning('tension-hang-2', '3:1 with two people hanging', [...suspended(2), down()], { strands: THREE }),
+  }), arrow('pull', v(170, 90), v(126, 108))], 'One or two people pull. A rope clamp and a travelling pulley make three strands.', { strands: THREE }),
+  tensioning('tension-5-1', '5:1 pulled by one person', fivePull(), 'One person pulls on a separate 5:1 tackle, here in green. A second person takes in the slack behind the descender.', { strands: { moving: ['travel'], count: 5 } }),
+  tensioning('tension-hang-1', '3:1 with one person hanging', [...suspended(1), down()], 'One person hangs on the haul strand, redirected at the anchor.', { strands: THREE }),
+  tensioning('tension-hang-2', '3:1 with two people hanging', [...suspended(2), down()], 'Two people hang on the haul strand, redirected at the anchor.', { strands: THREE }),
   release("RIG / I'D S", 1, '1.6 kN', '4.8 kN', 'correct'),
   release("RIG / I'D S", 2, '2.5 - 2.8 kN', '5 - 5.5 kN', 'caution'),
   release('MAESTRO', 2, '3.4 kN', '5.8 kN', 'correct'),

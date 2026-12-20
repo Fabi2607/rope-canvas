@@ -5,8 +5,10 @@ export type Discipline = 'mountain' | 'cave'
 
 export interface Port extends Vec {
   id: string
-  /** Ports with a radius are sheaves: rope wraps around them instead of ending at the centre. */
+  /** Ports with a radius are round, like a sheave or a carabiner bar: rope passing through bends around them. */
   r?: number
+  /** The bar of a connector. It also clips into other gear, which a sheave does not. */
+  bar?: true
 }
 
 export interface GearType {
@@ -23,20 +25,22 @@ export interface GearType {
 }
 
 const p = (id: string, x: number, y: number, r?: number): Port => (r ? { id, x, y, r } : { id, x, y })
+const bar = (id: string, y: number, r: number): Port => ({ id, x: 0, y, r, bar: true })
 
 export const CATALOG: GearType[] = [
   { kind: 'hanger', name: 'Bolt hanger', category: 'Anchors', box: [-14, -22, 14, 22], ports: [p('eye', 0, 12)], also: 'plate anchor' },
   { kind: 'glue-in', name: 'Glue-in ring', category: 'Anchors', box: [-12, -24, 12, 22], ports: [p('eye', 0, 12)], also: 'bolt resin' },
+  { kind: 'glue-in-side', name: 'Glue-in anchor, side view', category: 'Anchors', box: [-13, -62, 13, 25], ports: [p('eye', 0, 12)], also: 'bolt resin shank' },
   { kind: 'rigging-plate', name: 'Rigging plate', category: 'Anchors', box: [-32, -22, 32, 22], ports: [p('top', 0, -12), p('left', -21, 11), p('mid', 0, 11), p('right', 21, 11)] },
   { kind: 'boulder', name: 'Boulder', category: 'Anchors', box: [-42, -30, 42, 28], ports: [p('sling', 34, 2)], also: 'natural anchor rock' },
   { kind: 'tree', name: 'Tree', category: 'Anchors', only: 'mountain', box: [-38, -84, 38, 60], ports: [p('trunk', 0, 36)], also: 'natural anchor' },
   { kind: 'ice-screw', name: 'Ice screw', category: 'Anchors', only: 'mountain', box: [-12, -24, 12, 34], ports: [p('eye', 0, -14)] },
   { kind: 'tripod', name: 'Tripod', category: 'Anchors', box: [-72, -92, 72, 84], ports: [p('head', 0, -76)] },
 
-  { kind: 'carabiner', name: 'Carabiner', category: 'Connectors', box: [-17, -27, 17, 27], ports: [p('top', 0, -20), p('bottom', 0, 20)], also: 'non-locking snap' },
-  { kind: 'carabiner-open', name: 'Carabiner, gate open', category: 'Connectors', box: [-17, -27, 17, 27], ports: [p('top', 0, -20), p('bottom', 0, 20)] },
-  { kind: 'carabiner-lock', name: 'Locking carabiner', category: 'Connectors', box: [-17, -27, 17, 27], ports: [p('top', 0, -20), p('bottom', 0, 20)], also: 'screwgate oval' },
-  { kind: 'maillon', name: 'Maillon', category: 'Connectors', box: [-13, -23, 13, 23], ports: [p('top', 0, -17), p('bottom', 0, 17)], also: 'quick link' },
+  { kind: 'carabiner', name: 'Carabiner', category: 'Connectors', box: [-17, -27, 17, 27], ports: [bar('top', -23.5, 6.5), bar('bottom', 23.5, 6.5)], also: 'non-locking snap' },
+  { kind: 'carabiner-open', name: 'Carabiner, gate open', category: 'Connectors', box: [-17, -27, 17, 27], ports: [bar('top', -23.5, 6.5), bar('bottom', 23.5, 6.5)] },
+  { kind: 'carabiner-lock', name: 'Locking carabiner', category: 'Connectors', box: [-17, -27, 17, 27], ports: [bar('top', -23.5, 6.5), bar('bottom', 23.5, 6.5)], also: 'screwgate oval' },
+  { kind: 'maillon', name: 'Maillon', category: 'Connectors', box: [-13, -23, 13, 23], ports: [bar('top', -20, 5.5), bar('bottom', 20, 5.5)], also: 'quick link' },
   { kind: 'swivel', name: 'Swivel', category: 'Connectors', box: [-11, -25, 11, 25], ports: [p('top', 0, -16), p('bottom', 0, 16)] },
 
   { kind: 'pulley', name: 'Pulley', category: 'Pulleys', box: [-19, -32, 19, 26], ports: [p('eye', 0, -24), p('wheel', 0, 6, 14)] },

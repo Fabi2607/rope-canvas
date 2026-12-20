@@ -59,6 +59,8 @@ export function threePoint(top: Vec, master: Vec, spread = 100) {
   const clips = eyes.map((e, i) => seat(`clip${i}`, 'carabiner-lock', 'top', e, { rot: aim(e, master), scale: 0.8 }))
   return { hangers, clips, gear: [...hangers, ...clips] }
 }
-/** Both strands of a loop from a carabiner down to a point. */
-export const legs = (clips: Gear[], to: Vec, colors = ['#a9afb5', '#a9afb5', '#a9afb5']): Rope[] =>
-  clips.map((c, i) => rope(`leg${i}`, [at(to.x, to.y, v(-5, 0)), on(c, 'bottom', v(5, 0)), at(to.x, to.y)], { color: colors[i] }))
+/** Both strands of a loop from each carabiner down to a point, or round the top of a master carabiner. */
+export const legs = (clips: Gear[], to: Vec | Gear, colors = ['#a9afb5', '#a9afb5', '#a9afb5']): Rope[] => {
+  const end = (bend?: Vec) => ('kind' in to ? on(to, 'top', bend) : at(to.x, to.y, bend))
+  return clips.map((c, i) => rope(`leg${i}`, [end(v(-4, 0)), on(c, 'bottom', v(4, 0)), end()], { color: colors[i] }))
+}
