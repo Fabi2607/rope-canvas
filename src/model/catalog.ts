@@ -1,3 +1,4 @@
+import { CARABINERS, type CarabinerKind } from './carabiners'
 import { SHARING, TIED, type P3, type Tied } from './knots'
 import type { Vec } from './types'
 
@@ -44,6 +45,8 @@ const { 'double-eight': double, 'flat-overhand': flat, 'bowline-bight': twoLoops
 /** Where the two legs of a friction hitch meet. */
 const legsOf = (t: Tied): Port => { const [a, b] = [t.strands[0][0], t.strands[0][9]]; return p('eye', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 2) }
 const sharingTop = around(sharing)[1]
+/** Box and ports of a carabiner, from its frame. */
+const body = (kind: CarabinerKind): Pick<GearType, 'box' | 'ports'> => ({ box: CARABINERS[kind].box, ports: CARABINERS[kind].ports })
 const bar = (id: string, y: number, r: number): Port => ({ id, x: 0, y, r, bar: true })
 
 export const CATALOG: GearType[] = [
@@ -56,14 +59,14 @@ export const CATALOG: GearType[] = [
   { kind: 'ice-screw', name: 'Ice screw', category: 'Anchors', only: 'mountain', box: [-12, -24, 12, 34], ports: [p('eye', 0, -14)] },
   { kind: 'tripod', name: 'Tripod', category: 'Anchors', box: [-72, -92, 72, 84], ports: [p('head', 0, -76)] },
 
-  { kind: 'carabiner', name: 'Carabiner', category: 'Connectors', box: [-17, -27, 17, 27], ports: [bar('top', -23.5, 6.5), bar('bottom', 23.5, 6.5)], also: 'non-locking snap' },
-  { kind: 'carabiner-open', name: 'Carabiner, gate open', category: 'Connectors', box: [-17, -27, 17, 27], ports: [bar('top', -23.5, 6.5), bar('bottom', 23.5, 6.5)] },
-  { kind: 'carabiner-lock', name: 'Locking carabiner', category: 'Connectors', box: [-17, -27, 17, 27], ports: [bar('top', -23.5, 6.5), bar('bottom', 23.5, 6.5)], also: 'screwgate oval' },
+  { kind: 'carabiner', name: 'Carabiner', category: 'Connectors', ...body('carabiner'), also: 'non-locking snap' },
+  { kind: 'carabiner-open', name: 'Carabiner, gate open', category: 'Connectors', ...body('carabiner-open') },
+  { kind: 'carabiner-lock', name: 'Locking carabiner', category: 'Connectors', ...body('carabiner-lock'), also: 'screwgate oval' },
   { kind: 'maillon', name: 'Maillon', category: 'Connectors', box: [-13, -23, 13, 23], ports: [bar('top', -20, 5.5), bar('bottom', 20, 5.5)], also: 'quick link' },
   { kind: 'swivel', name: 'Swivel', category: 'Connectors', box: [-11, -25, 11, 25], ports: [p('top', 0, -16), p('bottom', 0, 16)] },
-  { kind: 'carabiner-pear', name: 'Pear-shaped locking carabiner', category: 'Connectors', box: [-20, -27, 20, 27], ports: [bar('top', -23.5, 6.5), bar('bottom', 23.5, 6.5)], also: 'screwgate hms' },
-  { kind: 'carabiner-d', name: 'D-shaped locking carabiner', category: 'Connectors', box: [-17, -27, 17, 27], ports: [bar('top', -23.5, 6.5), bar('bottom', 23.5, 6.5)], also: 'screwgate asymmetric' },
-  { kind: 'carabiner-braking', name: 'Braking carabiner', category: 'Connectors', only: 'cave', box: [-30, -27, 17, 27], ports: [bar('top', -23.5, 6.5), bar('bottom', 23.5, 6.5), p('spur', -22, -8, 5)], also: 'friction spur freino' },
+  { kind: 'carabiner-pear', name: 'Pear-shaped locking carabiner', category: 'Connectors', ...body('carabiner-pear'), also: 'screwgate hms' },
+  { kind: 'carabiner-d', name: 'D-shaped locking carabiner', category: 'Connectors', ...body('carabiner-d'), also: 'screwgate asymmetric' },
+  { kind: 'carabiner-braking', name: 'Braking carabiner', category: 'Connectors', only: 'cave', ...body('carabiner-braking'), also: 'friction spur freino' },
 
   { kind: 'load-sharing-knot', name: 'Load-sharing knot', category: 'Knots', rope: true, box: around(sharing), ports: [p('eye', 0, SHARING.eye), ...[1, 2, 3].map((n) => p(`leg${n}`, (n - 2) * 9, sharingTop + 14))], also: 'anchor three-point equalized master sling figure eight' },
   { kind: 'double-eight', name: 'Double figure-eight', category: 'Knots', rope: true, box: around(double), ports: [tip('line1', double.strands[0], 0), tip('line2', double.strands[1], 0), p('leg1', double.strands[1].at(-1)![0], double.strands[1].at(-1)![1] + 2), p('leg2', double.strands[0].at(-1)![0], double.strands[0].at(-1)![1] + 2)], also: 'bunny ears y-knot two loops' },

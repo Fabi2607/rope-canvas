@@ -45,6 +45,8 @@ export interface RopeNode extends Vec {
   flip?: boolean
   /** The segment that STARTS at this node passes in front of gear. */
   over?: boolean
+  /** The segment that STARTS at this node passes behind gear, such as one side of a carabiner. */
+  under?: boolean
 }
 
 export type RopeEnd = 'none' | 'eight-loop' | 'bowline' | 'overhand-loop' | 'slip-loop' | 'eight-stopper' | 'barrel-stopper' | 'arrow'

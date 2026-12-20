@@ -135,11 +135,13 @@ function RopePanel({ r }: { r: Rope }) {
         const g = items.find((x): x is Gear => x.id === n.attach!.gear)
         return <Check key={i} label={`Other side of ${gearType(g?.kind ?? '')?.name.toLowerCase() ?? 'sheave'}`} on={!!n.flip} onChange={(flip) => editItem<Rope>(r.id, { nodes: r.nodes.map((q, k) => (k === i ? { ...q, flip } : q)) })} />
       })}
-      <div className="field"><span>In front of gear, section by section</span>
-        <div className="buttons">
-          {r.nodes.slice(0, -1).map((n, i) => <button key={i} aria-pressed={!!n.over} aria-label={`Section ${i + 1} in front of gear`} onClick={() => editItem<Rope>(r.id, { nodes: r.nodes.map((q, k) => (k === i ? { ...q, over: !q.over } : q)) })}>{i + 1}</button>)}
+      {([['over', 'In front of gear'], ['under', 'Behind gear']] as const).map(([side, name]) => (
+        <div key={side} className="field"><span>{name}, section by section</span>
+          <div className="buttons">
+            {r.nodes.slice(0, -1).map((n, i) => <button key={i} aria-pressed={!!n[side]} aria-label={`Section ${i + 1} ${name.toLowerCase()}`} onClick={() => editItem<Rope>(r.id, { nodes: r.nodes.map((q, k) => (k === i ? { ...q, over: undefined, under: undefined, [side]: !q[side] || undefined } : q)) })}>{i + 1}</button>)}
+          </div>
         </div>
-      </div>
+      ))}
       <p className="hint">Drag a diamond to add slack. Double-click the rope to add a point, double-click a point to remove it.</p>
     </>
   )

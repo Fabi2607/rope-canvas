@@ -1,11 +1,12 @@
 import { Fragment, memo, useId, type ReactNode } from 'react'
 import { gearType } from '../model/catalog'
 import {
-  ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, dist, gearBox, gearLabelAnchor, gearPorts, labelInside, len, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit, type Box, type PathNode,
+  ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, boxOf, dist, gearBox, gearLabelAnchor, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit,
 } from '../model/geometry'
-import { KNOTS } from '../model/knots'
+import { KNOTS, type Knot } from '../model/knots'
 import { layerOf } from '../model/ops'
 import { productOf } from '../model/products'
+import { knotAt, passesOf, type Pass } from '../model/through'
 import type { Arrow, Design, Gear, Inset, Item, Rope, RopeEnd, Terrain, Vec } from '../model/types'
 import { PRODUCT_ART } from './products'
 import { ART, type Art } from './symbols'
@@ -62,8 +63,7 @@ function Strand({ d, core = d, rope, scale = 1, from = 0 }: { d: string; core?: 
 }
 
 /** A knot tied at `at`, reaching to `cut` where the plain rope takes over. */
-function KnotView({ end, at, cut, rope }: { end: RopeEnd; at: Vec; cut: Vec; rope: Rope }) {
-  const k = KNOTS[end]
+function KnotView({ knot: k, at, cut, rope }: { knot?: Knot; at: Vec; cut: Vec; rope: Rope }) {
   if (!k) return null
   const scale = dist(at, cut) / k.length
   if (scale < 0.05) return null
@@ -78,36 +78,45 @@ function KnotView({ end, at, cut, rope }: { end: RopeEnd; at: Vec; cut: Vec; rop
   )
 }
 
-const LOOPS = new Set<RopeEnd>(['eight-loop', 'bowline', 'overhand-loop', 'slip-loop'])
-const inBox = (p: Vec, b: Box) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h
+const polyline = (points: Vec[]) => `M${points.map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join('L')}`
 
-/**
- * A rope tied to a connector, or bending round it, goes through it: one of its two legs lies behind
- * the bar. There the connector is drawn once more over the rope.
- */
-function Through({ rope, items, nodes, uid }: { rope: Rope; items: Item[]; nodes: PathNode[]; uid: string }) {
-  const end = nodes.length - 1
-  const closed = end > 1 && rope.start === 'none' && rope.end === 'none' && dist(nodes[0], nodes[end]) < 0.01
-  return rope.nodes.map((n, i) => {
-    const knot = !i ? rope.start : i === end ? rope.end : 'none'
-    const g = items.find((o): o is Gear => o.type === 'gear' && (n.attach ? o.id === n.attach.gear : LOOPS.has(knot) && gearType(o.kind)?.category === 'Connectors' && inBox(nodes[i], gearBox(o))))
-    if (!g || (n.attach && !gearPorts(g).find((p) => p.id === n.attach!.port)?.bar)) return null
-    if (closed ? i === end : (!i && rope.start === 'none') || (i === end && rope.end === 'none')) return null
-    const back = nodes[i - 1] ?? nodes[closed ? end - 1 : i + 1], on = nodes[i + 1] ?? nodes[i - 1]
-    const way = !closed && (!i || i === end) ? sub(i ? nodes[i - 1] : nodes[1], nodes[i]) : add(unit(sub(back, nodes[i])), unit(sub(on, nodes[i])))
-    if (len(way) < 0.2) return null // straight past the bar
-    const id = `${uid}${rope.id}-${i}`, s = ropeWidth(rope) / 4
-    return (
-      <Fragment key={i}>
-        {/* A mask, not a clip path: a clipped outline would shimmer through along the edge. */}
-        <mask id={id} maskUnits="userSpaceOnUse" x={nodes[i].x - 40} y={nodes[i].y - 40} width={80} height={80}><rect fill="#fff" x={-5} y={0.5} width={16} height={13 * Math.max(1, s)} transform={`translate(${nodes[i].x} ${nodes[i].y}) rotate(${(Math.atan2(way.y, way.x) * 180) / Math.PI})`} /></mask>
-        <g mask={`url(#${id})`}><g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>{artOf(g)?.back}</g></g>
-      </Fragment>
-    )
-  })
+/** The colour reaches a little further than the outline, so that no line shows where a strand is drawn on. */
+const longer = (p: Vec[]) => {
+  const on = (a: Vec, b: Vec) => add(b, mul(unit(sub(b, a)), 0.6))
+  return [on(p[1], p[0]), ...p, on(p[p.length - 2], p[p.length - 1])]
 }
 
-function RopeView({ rope, items, labels, uid }: { rope: Rope; items: Item[]; labels: boolean; uid: string }) {
+interface Crossing { rope: Rope; pass: Pass }
+
+/**
+ * Ropes going through one piece of gear. It is drawn once more over the strands that lie behind it,
+ * and then the strands that lie over it. That way several ropes can share a bar.
+ */
+function Through({ gear: g, crossings, id }: { gear: Gear; crossings: Crossing[]; id: string }) {
+  const wide = (r: Rope) => ropeWidth(r) + 2.6
+  const box = boxOf(crossings.flatMap((c) => c.pass.hidden), 8)
+  if (!box) return null
+  return (
+    <>
+      {/* A mask, not a clip path: a clipped outline would shimmer through along the edge. */}
+      <mask id={id} maskUnits="userSpaceOnUse" x={box.x} y={box.y} width={box.w} height={box.h}>
+        <g fill="none" stroke="#fff" strokeLinejoin="round">{crossings.map((c, i) => <path key={i} d={polyline(c.pass.hidden)} strokeWidth={wide(c.rope)} />)}</g>
+      </mask>
+      <g mask={`url(#${id})`}><g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>{artOf(g)?.back}</g></g>
+      <g fill="none" strokeLinejoin="round">
+        {crossings.map((c, i) => c.pass.front && <Strand key={i} d={polyline(c.pass.front.points)} core={polyline(longer(c.pass.front.points))} rope={c.rope} from={c.pass.front.from} />)}
+      </g>
+    </>
+  )
+}
+
+/** All gear that the given ropes go through. A pale rope and solid gear do not touch. */
+function Crossings({ all, id }: { all: Crossing[]; id: string }) {
+  const through = [...new Set(all.filter((c) => !c.pass.gear.ghost === !c.rope.ghost).map((c) => c.pass.gear))]
+  return through.map((g) => <Through key={g.id} gear={g} crossings={all.filter((c) => c.pass.gear === g)} id={`${id}${g.id}`} />)
+}
+
+function RopeView({ rope, items, labels }: { rope: Rope; items: Item[]; labels: boolean }) {
   const nodes = resolveNodes(rope, items)
   const s = ropeShape(nodes, { start: knotRoom(rope, rope.start), end: knotRoom(rope, rope.end) })
   const w = ropeWidth(rope)
@@ -119,9 +128,8 @@ function RopeView({ rope, items, labels, uid }: { rope: Rope; items: Item[]; lab
         {rope.highlight && <path d={s.d} stroke={HALO} strokeWidth={w + 12} strokeLinecap="round" opacity={0.55} />}
         <Strand d={s.d} rope={rope} />
       </g>
-      <KnotView end={rope.start} at={first} cut={s.startCut} rope={rope} />
-      <KnotView end={rope.end} at={last} cut={s.endCut} rope={rope} />
-      <Through rope={rope} items={items} nodes={nodes} uid={uid} />
+      <KnotView knot={knotAt(rope, 'start', items)} at={first} cut={s.startCut} rope={rope} />
+      <KnotView knot={knotAt(rope, 'end', items)} at={last} cut={s.endCut} rope={rope} />
       {rope.start === 'arrow' && <ArrowEnd at={first} dir={s.startDir} color={rope.color} />}
       {rope.end === 'arrow' && <ArrowEnd at={last} dir={s.endDir} color={rope.color} />}
       {labels && rope.label && at && <text x={at.x + 9} y={at.y - 7} fontSize={GEAR_LABEL_SIZE} fill={INK} {...outlined}>{rope.label}</text>}
@@ -138,7 +146,8 @@ function RopeInFront({ rope, items }: { rope: Rope; items: Item[] }) {
       {rope.nodes.map((n, s) => {
         if (!n.over || s === rope.nodes.length - 1) return null
         const from = Math.max(0, segmentOf.indexOf(s) - 1), to = segmentOf.lastIndexOf(s)
-        return <Strand key={s} d={`M${samples.slice(from, to + 1).map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join('L')}`} rope={rope} from={lengthTo[from]} />
+        const part = samples.slice(from, to + 1)
+        return part.length > 1 && <Strand key={s} d={polyline(part)} core={polyline(longer(part))} rope={rope} from={lengthTo[from]} />
       })}
     </g>
   )
@@ -243,6 +252,21 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
   const marks = gear.filter((g) => gearType(g.kind)?.category === 'Marks')
   const front = (g: Gear, labels = true) => <Faded key={g.id} item={g}><g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>{artOf(g)?.front}</g>{(labels || labelInside(g.kind)) && <GearLabel g={g} />}</Faded>
 
+  const ropes = of('rope')
+  // Attachments are looked up in all items: hiding the gear layer must not move ropes.
+  const crossings = ropes.flatMap((rope) => passesOf(rope, items, (e) => knotRoom(rope, e)).filter((p) => shown.includes(p.gear)).map((pass) => ({ rope, pass })))
+  const back = (g: Gear) => (
+    <Faded key={g.id} item={g}>
+      <g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>
+        {artOf(g)?.back ?? (!artOf(g) && <rect x={-15} y={-15} width={30} height={30} fill="#fff" stroke={INK} strokeDasharray="3 3" />)}
+      </g>
+    </Faded>
+  )
+  /** What a rope goes through is finished after the last rope that shares it, so that later ropes can lie over all of it. */
+  const low = crossings.filter((c) => !c.pass.raised && !c.rope.ghost)
+  const lastOn = new Map(low.map((c) => [c.pass.gear, c.rope]))
+  const doneAt = (r: Rope) => (r.ghost ? crossings.filter((c) => c.rope === r) : low.filter((c) => lastOn.get(c.pass.gear) === r))
+
   // Magnifiers leave names out: they would be cut off and repeat what stands next to them.
   const picture = (labels: boolean) => (
     <>
@@ -250,17 +274,19 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
       {/* Areas, such as a radio range, lie under everything but the rock. */}
       {marks.map((g) => { const area = artOf(g)?.back; return area && <Faded key={g.id} item={g}><g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>{area}</g></Faded> })}
       {gear.filter((g) => g.highlight).map((g) => <GearHalo key={g.id} g={g} />)}
-      {solid.map((g) => (
-        <Faded key={g.id} item={g}>
-          <g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>
-            {artOf(g)?.back ?? (!artOf(g) && <rect x={-15} y={-15} width={30} height={30} fill="#fff" stroke={INK} strokeDasharray="3 3" />)}
-          </g>
-        </Faded>
+      {solid.map(back)}
+      {ropes.map((r) => (
+        <Fragment key={r.id}>
+          <Faded item={r}>
+            <RopeView rope={r} items={items} labels={labels} />
+            {r.ghost && <Crossings all={doneAt(r)} id={`${uid}${labels ? '' : 'i'}${r.id}-`} />}
+          </Faded>
+          {!r.ghost && <Crossings all={doneAt(r)} id={`${uid}${labels ? '' : 'i'}${r.id}-`} />}
+        </Fragment>
       ))}
-      {/* Attachments are looked up in all items: hiding the gear layer must not move ropes. */}
-      {of('rope').map((r) => <Faded key={r.id} item={r}><RopeView rope={r} items={items} labels={labels} uid={`${uid}${labels ? '' : 'i'}`} /></Faded>)}
       {solid.map((g) => front(g, labels))}
-      {of('rope').filter((r) => r.nodes.some((n) => n.over)).map((r) => <Faded key={r.id} item={r}><RopeInFront rope={r} items={items} /></Faded>)}
+      {ropes.filter((r) => r.nodes.some((n) => n.over)).map((r) => <Faded key={r.id} item={r}><RopeInFront rope={r} items={items} /></Faded>)}
+      <Crossings all={crossings.filter((c) => c.pass.raised && !c.rope.ghost)} id={`${uid}${labels ? '' : 'i'}top-`} />
     </>
   )
   return (

@@ -25,7 +25,7 @@ it('turns the generic ends of version 1 files into figure-eight knots', () => {
 })
 it('keeps knot colours, slip knots and rope sections in front of gear', () => {
   const d = zRigExample()
-  d.steps[0].items = [newGear('butterfly', { x: 0, y: 0 }, { color: '#2196d3' }), newRope([{ x: 0, y: 0, over: true }, { x: 50, y: 0 }], { end: 'slip-loop' })]
+  d.steps[0].items = [newGear('butterfly', { x: 0, y: 0 }, { color: '#2196d3' }), newRope([{ x: 0, y: 0, over: true }, { x: 20, y: 0, under: true }, { x: 50, y: 0 }], { end: 'slip-loop' })]
   expect(parseFile(toFile(d)).steps[0].items).toEqual(d.steps[0].items)
 })
 it('ignores an unsafe knot colour', () => {

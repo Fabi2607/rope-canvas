@@ -123,6 +123,27 @@ export const KNOTS: Partial<Record<RopeEnd, Knot>> = {
   'barrel-stopper': build('Double overhand stopper', 'barrel-stopper'),
 }
 
+const stretched = new Map<string, Knot>()
+/**
+ * A loop knot whose eye reaches `reach` past the point it is tied at, to go round a thicker or thinner bar.
+ * The knot itself stays in place.
+ */
+export function withReach(end: RopeEnd, reach: number | null): Knot | undefined {
+  const knot = KNOTS[end]
+  if (!knot || reach === null) return knot
+  const more = Math.round((reach + Math.min(...knot.path.map((p) => p[0]))) * 10) / 10
+  if (!more) return knot
+  const key = `${end} ${more}`
+  if (!stretched.has(key)) {
+    // Only the two legs of the eye lie before the first crossing. They get longer, the turn keeps its shape.
+    const body = Math.min(...crossings(knot.path).map((c) => knot.path[Math.floor(c.i)][0])) - 1
+    const path = knot.path.map(([x, y, z]): P3 => [x - more * Math.min(1, Math.max(0, (body - x) / body)), y, z])
+    if (stretched.size > 200) stretched.clear()
+    stretched.set(key, { ...knot, path, outline: toPath(path), runs: layered([path]) })
+  }
+  return stretched.get(key)
+}
+
 /** A knot drawn as a symbol, in symbol coordinates. */
 export interface Tied {
   strands: P3[][]
@@ -167,7 +188,7 @@ const cordLoop = (id: string): Tied => {
   const [p] = KNOT_PATHS[id], [a, b] = [p[0], p.at(-1)!]
   const c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], r = Math.max(3, Math.abs(a[1] - b[1]) / 2), s = Math.sign(a[1] - b[1])
   const round = Array.from({ length: 9 }, (_, i): P3 => { const t = (Math.PI * (i + 0.2)) / 9; return [c[0] + r * Math.sin(t), c[1] - s * r * Math.cos(t), a[2]] })
-  return hitch(id, onRope, [[...round, ...p]], 8)
+  return hitch(id, onRope, [[...round.slice(4), ...p, ...round.slice(0, 6)]], 14)
 }
 
 export const TIED = {

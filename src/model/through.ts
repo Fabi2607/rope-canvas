@@ -1,0 +1,128 @@
+import { gearType } from './catalog'
+import { LOOPS, add, boxOf, dist, gearBox, gearPorts, len, mul, onBar, overlaps, resolveNodes, ropeShape, strandWidth, sub, unit, type Box, type WorldPort } from './geometry'
+import { crossings, withReach, type Knot } from './knots'
+import type { Gear, Item, Rope, RopeEnd, Vec } from './types'
+
+/** Where a rope goes through gear: over one side, and behind the other. */
+export interface Pass {
+  gear: Gear
+  /** The stretch of rope that the gear covers. */
+  hidden: Vec[]
+  /** The stretch that lies over the gear, and the distance along the rope where it starts. */
+  front?: { points: Vec[]; from: number }
+  /** The rope beside it is in front of all gear, so this is drawn after that. */
+  raised: boolean
+}
+
+const inBox = (p: Vec, b: Box) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h
+const dot = (a: Vec, b: Vec) => a.x * b.x + a.y * b.y
+
+/** The part of a line from point `k` on, until it is `reach` away from `c` or comes to point `stop`. */
+function leg(line: Vec[], k: number, step: 1 | -1, c: Vec, reach: number, stop: number): Vec[] {
+  const out = [line[k]]
+  for (let i = k + step; line[i] && (stop - i) * step >= 0; i += step) {
+    const a = line[i - step], b = line[i], da = dist(a, c), db = dist(b, c)
+    if (db > reach) return [...out, add(a, mul(sub(b, a), db > da ? Math.max(0, (reach - da) / (db - da)) : 0))]
+    out.push(b)
+  }
+  return out
+}
+
+/** The gear that a loop is tied to, or that a rope runs round. A loop can also just lie on a connector. */
+function holds(rope: Rope, i: number, at: Vec, items: Item[]): { gear: Gear; port?: WorldPort } | null {
+  const { attach } = rope.nodes[i]
+  const knot = !i ? rope.start : i === rope.nodes.length - 1 ? rope.end : 'none'
+  const gear = items.find((o): o is Gear => o.type === 'gear' && (attach ? o.id === attach.gear : LOOPS.has(knot) && gearType(o.kind)?.category === 'Connectors' && inBox(at, gearBox(o))))
+  const port = gear && attach && gearPorts(gear).find((p) => p.id === attach.port)
+  return gear && (!attach || port?.bar) ? { gear, port } : null
+}
+/** The knot at one end of a rope. The eye of a loop reaches round the bar it is tied to. */
+export function knotAt(rope: Rope, tip: 'start' | 'end', items: Item[]): Knot | undefined {
+  const i = tip === 'start' ? 0 : rope.nodes.length - 1, n = rope.nodes[i]
+  const on = LOOPS.has(rope[tip]) ? holds(rope, i, n, items) : null
+  const w = strandWidth(rope)
+  const reach = !on ? 0 : on.port && n.attach ? onBar(rope, items, n.attach, on.port) : (gearPorts(on.gear).find((p) => p.bar)?.r ?? 6.5 * on.gear.scale) - 2.5 * on.gear.scale + w / 2
+  return withReach(rope[tip], on ? (reach * 6) / w : null)
+}
+
+/**
+ * Finds where a rope goes through connectors. A loop tied to a bar, or a rope bending round one,
+ * has two legs: one lies over the bar and one behind it. `over` and `under` sections decide which.
+ * A section marked `under` lies behind all gear it crosses.
+ */
+export function passesOf(rope: Rope, items: Item[], room: (end: RopeEnd) => number): Pass[] {
+  const nodes = resolveNodes(rope, items), end = nodes.length - 1
+  if (end < 1) return []
+  const shape = ropeShape(nodes, { start: room(rope.start), end: room(rope.end) })
+  const closed = end > 1 && rope.start === 'none' && rope.end === 'none' && dist(nodes[0], nodes[end]) < 0.01
+  const gear = items.filter((i): i is Gear => i.type === 'gear')
+  const passes: Pass[] = []
+
+  rope.nodes.forEach((n, i) => {
+    const tip = !i || i === end
+    const knot = !tip ? 'none' : i ? rope.end : rope.start
+    if (closed ? i === end : tip && !LOOPS.has(knot)) return
+    const c = nodes[i], on = holds(rope, i, c, items)
+    if (!on) return
+    const g = on.gear
+    // Beyond the rope's own turn, far enough to cross the curve of the bar.
+    const reach = 13 * g.scale + Math.max(nodes[i].r, 2 * strandWidth(rope))
+    const before = rope.nodes[closed && !i ? end - 1 : i - 1], raised = !!(n.over || before?.over)
+
+    let line: Vec[], k = 0, low = 0, high: number, way: Vec, offset = 0
+    if (LOOPS.has(knot)) {
+      const cut = i ? shape.endCut : shape.startCut, { path, length } = knotAt(rope, i ? 'end' : 'start', items)!
+      const x = unit(sub(cut, c)), scale = dist(cut, c) / length
+      if (scale < 0.05) return
+      way = x
+      line = path.map(([px, py]) => add(c, mul({ x: x.x * px - x.y * py, y: x.y * px + x.x * py }, scale)))
+      path.forEach((p, j) => { if (p[0] < path[k][0]) k = j })
+      // The eye ends where the knot begins.
+      high = line.length - 1
+      for (const at of crossings(path).flatMap((q) => [q.i, q.j])) {
+        if (at < k) low = Math.max(low, Math.ceil(at))
+        else high = Math.min(high, Math.floor(at))
+      }
+    } else {
+      const toPrev = unit(sub(nodes[i - 1] ?? nodes[end - 1], c)), toNext = unit(sub(nodes[i + 1], c))
+      way = add(toPrev, toNext)
+      if (len(way) < 0.2) return // straight past the bar
+      // The rope changes from the front to the back inside the opening, also when it is pulled to one side.
+      const inside = unit(sub(g, c)), deep = dot(way, inside) < 0 ? inside : mul(unit(way), -1)
+      // A sling has no ends: begin far from this bar.
+      offset = closed && !i ? Math.floor(shape.samples.length / 2) : 0
+      line = [...shape.samples.slice(offset), ...shape.samples.slice(0, offset)]
+      const own = line.map((p, j) => ({ j, d: dist(p, c), s: dot(sub(p, c), deep) })).filter((p) => p.d <= reach)
+      if (!own.length) return
+      k = own.reduce((a, b) => (b.s > a.s + 1e-6 ? b : a)).j
+      high = line.length - 1
+    }
+    // A strand can lie behind a thick bar right up to the knot. In front, the knot itself is drawn already.
+    const short = LOOPS.has(knot) ? 2 : 0
+    const legs = (by: number) => [leg(line, k, -1, c, reach, low + by), leg(line, k, 1, c, reach, high - by)]
+    const [back, ahead] = legs(short), behind = legs(short && -1)
+    if (back.length < 2 || ahead.length < 2) return
+    const side = (l: Vec[]) => dot(unit(sub(l[l.length - 1], c)), { x: -way.y, y: way.x })
+    const wish = tip && !closed ? 0 : Number(!!n.under) + Number(!!before?.over) - Number(!!before?.under) - Number(!!n.over)
+    const hideOn = wish ? wish > 0 : side(ahead) > side(back)
+    const points = hideOn ? back.reverse() : ahead
+    const at = hideOn ? k - points.length + 1 : k
+    const lengthTo = (j: number) => line.slice(1, Math.max(0, j) + 1).reduce((l, p, q) => l + dist(line[q], p), 0)
+    // The first point of the leg behind may be cut short of a point of the line.
+    const from = hideOn ? lengthTo(k) - points.slice(1).reduce((l, p, q) => l + dist(points[q], p), 0) : lengthTo(at)
+    passes.push({ gear: g, hidden: behind[hideOn ? 1 : 0], front: { points, from }, raised })
+  })
+
+  rope.nodes.forEach((n, s) => {
+    if (!n.under || s === end) return
+    const hidden = shape.samples.filter((_, j) => shape.segmentOf[j] === s)
+    const box = boxOf(hidden, 3)
+    const ends = [n, rope.nodes[s + 1]].map((q) => q.attach?.gear)
+    for (const g of gear) {
+      const kind = gearType(g.kind)?.category
+      if (!box || kind === 'Knots' || kind === 'Marks' || ends.includes(g.id) || !overlaps(box, gearBox(g))) continue
+      passes.push({ gear: g, hidden, raised: false })
+    }
+  })
+  return passes
+}

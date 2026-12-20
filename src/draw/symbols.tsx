@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
+import { CARABINERS } from '../model/carabiners'
 import { CORD, SHARING, TIED, type KnotRun, type Tied } from '../model/knots'
+import { CarabinerArt, type Looks } from './carabiners'
 
 /*
  * Original RopeCanvas artwork. Coordinates match the boxes and ports in model/catalog.ts.
@@ -49,9 +51,7 @@ const pulley = (plate: string, cam: boolean): Art => ({
   ),
 })
 
-const CARABINER = 'M-9.5 -14a9.5 9.5 0 0 1 19 0V14a9.5 9.5 0 0 1 -19 0Z'
-/** An offset D, open on the gate side: wide where the gate opens, narrow at the hinge. */
-const SNAP = 'M9 13.5A9 9.5 0 0 1 -8.9 15.5L-11.4 -12.2A10.4 10.8 0 0 1 9 -15V-12.5'
+const LOCKING: Looks = { body: STEEL, gate: 'screw', barrel: '#e4e7ea', sleeve: STEEL_DARK, grip: INK }
 
 /** The fist at the hand port, over the rope it holds. */
 const Grip = ({ x, y }: { x: number; y: number }) => <circle cx={x} cy={y} r={5.4} fill={INK} />
@@ -103,9 +103,6 @@ const Runs = ({ runs, pale, scale = 1 }: { runs: KnotRun[]; pale?: number; scale
 const tied = (t: Tied, pale?: number, scale?: number): Art => ({ ...(t.behind.length ? { back: <Runs runs={t.behind} pale={pale} scale={scale} /> } : {}), front: <Runs runs={t.runs} pale={pale} scale={scale} /> })
 /** A hitch goes round the bar of a connector: place it before the connector. */
 const hitch = (t: Tied, scale?: number): Art => ({ back: <Runs runs={t.behind} scale={scale} />, front: <Runs runs={t.runs} scale={scale} /> })
-const Sleeve = ({ x, y, turn = 0 }: { x: number; y: number; turn?: number }) => (
-  <g transform={`translate(${x} ${y}) rotate(${turn})`}><rect x={-4.5} y={-8.5} width={9} height={17} rx={2} fill={STEEL_DARK} {...line} /><path d="M-1.7 -5.5V5.5M1.7 -5.5V5.5" stroke={INK} strokeWidth={1} /></g>
-)
 
 export const ART: Record<string, Art> = {
   hanger: {
@@ -185,15 +182,9 @@ export const ART: Record<string, Art> = {
     ),
   },
 
-  carabiner: {
-    back: <><Tube d={SNAP} w={5.4} color={ORANGE} /><Tube d="M9 -12V11" w={3} color={AMBER} /></>,
-  },
-  'carabiner-open': {
-    back: <><Tube d={SNAP} w={5.4} color={ORANGE} /><Tube d="M9 11L-3 -8" w={3} color={AMBER} /></>,
-  },
-  'carabiner-lock': {
-    back: <><Tube d={CARABINER} w={5.4} /><rect x={4.6} y={-9} width={9} height={17} rx={2} fill={STEEL_DARK} {...line} /><path d="M7.4 -6V5M10.8 -6V5" stroke={INK} strokeWidth={1} /></>,
-  },
+  carabiner: { back: <CarabinerArt shape={CARABINERS['carabiner']} looks={{ body: ORANGE, gate: 'snap', barrel: AMBER }} /> },
+  'carabiner-open': { back: <CarabinerArt shape={CARABINERS['carabiner-open']} looks={{ body: ORANGE, gate: 'open', barrel: AMBER }} /> },
+  'carabiner-lock': { back: <CarabinerArt shape={CARABINERS['carabiner-lock']} looks={LOCKING} /> },
   maillon: {
     back: <><Tube d="M-8 -12a8 8 0 0 1 16 0V12a8 8 0 0 1 -16 0Z" w={4} /><path d="M4 -6h8v12H4Z" fill={AMBER} {...line} /></>,
   },
@@ -201,15 +192,9 @@ export const ART: Record<string, Art> = {
     back: <><Tube d="M-5 -6a8 8 0 1 1 10 0Z" w={4} /><Tube d="M-5 6a8 8 0 1 0 10 0Z" w={4} /><rect x={-8} y={-6} width={16} height={12} rx={3} fill={RED} {...line} /></>,
   },
 
-  'carabiner-pear': {
-    back: <><Tube d="M-6.5 -15.5a7 7.5 0 0 1 13 0L15.5 8.5Q17.5 23.5 4 23.5H-4Q-17.5 23.5 -15.5 8.5Z" w={5.4} /><Sleeve x={11.2} y={-2} turn={-20} /></>,
-  },
-  'carabiner-d': {
-    back: <><Tube d="M-11 -15Q-11 -23.5 -2.5 -23.5Q4 -23.5 7.5 -18L11.5 -9V11Q10.5 18 4 21.5Q-1 23.5 -5 23.5Q-11 23 -11 15Z" w={5.4} /><Sleeve x={11.5} y={0} /></>,
-  },
-  'carabiner-braking': {
-    back: <><Tube d="M-9 -19Q-22 -23 -23.5 -10L-25 8" w={4.4} color={AMBER} /><Tube d="M-25 10L-12 18" w={2} color={STEEL} /><Tube d={CARABINER} w={5.4} color={AMBER} /><Sleeve x={9.5} y={0} /></>,
-  },
+  'carabiner-pear': { back: <CarabinerArt shape={CARABINERS['carabiner-pear']} looks={LOCKING} /> },
+  'carabiner-d': { back: <CarabinerArt shape={CARABINERS['carabiner-d']} looks={LOCKING} /> },
+  'carabiner-braking': { back: <CarabinerArt shape={CARABINERS['carabiner-braking']} looks={{ ...LOCKING, body: AMBER }} /> },
   'double-eight': tied(TIED['double-eight']),
   'bowline-bight': tied(TIED['bowline-bight']),
   butterfly: tied(TIED.butterfly),

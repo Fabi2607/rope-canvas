@@ -54,7 +54,7 @@ function parseItem(v: unknown): Item {
         ...(isObj(n.attach) && typeof n.attach.gear === 'string' && typeof n.attach.port === 'string' ? { attach: { gear: n.attach.gear, port: n.attach.port } } : {}),
         ...(isVec(n.bend) ? { bend: vec(n.bend) } : {}),
         ...(n.flip === true ? { flip: true } : {}),
-        ...(n.over === true ? { over: true } : {}),
+        ...(n.over === true ? { over: true } : n.under === true ? { under: true } : {}),
       }))
       const ends = ['none', 'eight-loop', 'bowline', 'overhand-loop', 'slip-loop', 'eight-stopper', 'barrel-stopper', 'arrow'] as const
       return {

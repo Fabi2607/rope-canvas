@@ -1,3 +1,5 @@
+import { PETZL_CARABINERS } from '../model/products'
+import { CarabinerArt, type Looks } from './carabiners'
 import type { Art } from './symbols'
 
 /*
@@ -52,7 +54,22 @@ const NestBody = () => (
 )
 const Bridle = () => <><path d="M-58 -18L0 -82L58 -18M-16 -18L0 -82L16 -18" fill="none" stroke={INK} strokeWidth={3.4} /><path d="M-58 -18L0 -82L58 -18M-16 -18L0 -82L16 -18" fill="none" stroke="#f5cf2c" strokeWidth={1.7} /><circle cy={-82} r={4.4} fill="#fff" {...line} /></>
 
+const SCREW = { gate: 'screw', barrel: '#e6e9ec', sleeve: SILVER, grip: '#7b828a' } as const
+const TRIACT = { gate: 'twist', barrel: '#e6e9ec', sleeve: '#f28a1e', grip: '#b55f0c' } as const
+const GREY = { body: '#9ba1a7', groove: '#747b82' }, DARK = { body: '#666c73', groove: '#454a50' }, GILT = { body: '#f3b01c', groove: '#c9820f' }, ZINC = { body: '#cccab8', groove: '#a5a38f' }
+const CARABINER_LOOKS: Record<string, Looks> = {
+  ok: { ...GREY, ...SCREW }, oxan: { ...ZINC, ...SCREW }, amd: { ...GREY, ...SCREW }, smd: { ...GILT, ...SCREW }, vulcan: { ...ZINC, ...SCREW }, william: { ...DARK, ...SCREW }, attache: { ...GILT, ...SCREW },
+  spirit: { body: '#b3b8bd', groove: '#878e95', gate: 'snap', barrel: '#4a4f55' }, djinn: { ...DARK, gate: 'snap', barrel: SILVER },
+  'freino-z': { body: '#464b51', groove: '#2d3136', ...TRIACT },
+}
+const carabinerArt = PETZL_CARABINERS.map(({ id, shape }): [string, Art] => {
+  const name = id.replace(/^petzl-|-(screw|triact)$/g, ''), steel = name === 'oxan' || name === 'vulcan'
+  const looks = { ...CARABINER_LOOKS[name], ...(id.endsWith('-triact') && { ...TRIACT, ...(steel && { sleeve: SILVER, grip: '#7b828a' }) }) }
+  return [id, { back: <CarabinerArt shape={shape} looks={looks} /> }]
+})
+
 export const PRODUCT_ART: Record<string, Art> = {
+  ...Object.fromEntries(carabinerArt),
   'petzl-stop': {
     back: (
       <>

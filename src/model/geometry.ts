@@ -1,5 +1,5 @@
 import { shapeOf } from './products'
-import type { Arrow, Attach, Gear, Item, Rope, Vec } from './types'
+import type { Arrow, Attach, Gear, Item, Rope, RopeEnd, Vec } from './types'
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -34,14 +34,38 @@ export function findPort(items: Item[], at: Attach): WorldPort | undefined {
 
 export interface PathNode extends Vec { r: number; bend?: Vec; flip?: boolean; lead?: Vec }
 
+/** Width of a strand as drawn, with its outline. */
+export const strandWidth = (r: Rope) => (r.weight === 'cord' ? 4.4 : 6)
+/** Knots with an eye that a connector goes through. */
+export const LOOPS: ReadonlySet<RopeEnd> = new Set<RopeEnd>(['eight-loop', 'bowline', 'overhand-loop', 'slip-loop'])
+/**
+ * How far from the centre of a bar the rope lies. The port's radius leaves 2.5 for the rope at scale 1.
+ * Ropes that share a bar lie side by side: the first one is next to the bar.
+ */
+export function onBar(rope: Rope, items: Item[], at: Attach, port: WorldPort): number {
+  const w = strandWidth(rope), scale = items.find((i): i is Gear => i.id === at.gear && i.type === 'gear')!.scale
+  let first = 0
+  for (const i of items) {
+    if (i.id === rope.id) break
+    if (i.type !== 'rope' || !i.ghost !== !rope.ghost) continue
+    const closed = isSling(i)
+    if (i.nodes.some((n, k) => n.attach?.gear === at.gear && n.attach.port === at.port && (closed || (k > 0 && k < i.nodes.length - 1) || LOOPS.has(k ? i.end : i.start)))) first += strandWidth(i)
+  }
+  return port.r - 2.5 * scale + w / 2 + first
+}
+const isSling = (r: Rope) => {
+  const [a, b] = [r.nodes[0]?.attach, r.nodes[r.nodes.length - 1]?.attach]
+  return r.nodes.length > 2 && r.start === 'none' && r.end === 'none' && !!a && a.gear === b?.gear && a.port === b.port
+}
+
 /** Rope nodes with attachments looked up. Rope ends meet the port centre, except on a sling: that has no ends. */
 export function resolveNodes(rope: Rope, items: Item[]): PathNode[] {
-  const [a, b] = [rope.nodes[0]?.attach, rope.nodes[rope.nodes.length - 1]?.attach]
-  const sling = rope.nodes.length > 2 && rope.start === 'none' && rope.end === 'none' && !!a && a.gear === b?.gear && a.port === b.port
+  const sling = isSling(rope)
   return rope.nodes.map((n, i) => {
     const port = n.attach && findPort(items, n.attach)
     const inner = sling || (i > 0 && i < rope.nodes.length - 1)
-    return { x: port?.x ?? n.x, y: port?.y ?? n.y, r: inner ? (port?.r ?? 0) : 0, bend: n.bend, flip: n.flip, lead: inner ? undefined : port?.lead }
+    const r = port?.bar && n.attach ? onBar(rope, items, n.attach, port) : (port?.r ?? 0)
+    return { x: port?.x ?? n.x, y: port?.y ?? n.y, r: inner ? r : 0, bend: n.bend, flip: n.flip, lead: inner ? undefined : port?.lead }
   })
 }
 
@@ -154,8 +178,9 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
     // A nearly full circle means the true turn is slightly negative: no real contact.
     if (r && dist(from, to) > 0.01 && sweep < 1.9 * Math.PI) {
       d += `A${f(r)} ${f(r)} 0 ${sweep > Math.PI ? 1 : 0} ${turn > 0 ? 1 : 0} ${xy(to)}`
-      for (let t = 1; t < 8; t++) {
-        const ang = a0 + (turn * sweep * t) / 8
+      const parts = Math.max(8, Math.ceil((sweep * r) / 2))
+      for (let t = 1; t < parts; t++) {
+        const ang = a0 + (turn * sweep * t) / parts
         push({ x: c.x + r * Math.cos(ang), y: c.y + r * Math.sin(ang) }, seg)
       }
     } else d += `L${xy(to)}`
