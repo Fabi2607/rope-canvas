@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { gearType } from '../model/catalog'
 import { findPort } from '../model/geometry'
+import { KNOTS } from '../model/knots'
 import { ROPE_COLORS, applyToLaterSteps, updateStep } from '../model/ops'
 import type { Arrow, Gear, Inset, Item, LayerId, Rope, RopeEnd, Terrain, Text } from '../model/types'
 import { groupSelected, selectConnected, sendTo, ungroupSelected } from './shortcuts'
@@ -105,7 +106,7 @@ function GearPanel({ g }: { g: Gear }) {
 
 function RopePanel({ r }: { r: Rope }) {
   const { items } = stepOf(useStore())
-  const ends: [RopeEnd, string][] = [['none', 'Plain'], ['loop', 'Loop knot'], ['stopper', 'Stopper knot'], ['arrow', 'Arrow']]
+  const ends: [RopeEnd, string][] = [['none', 'Plain'], ...Object.entries(KNOTS).map(([id, k]): [RopeEnd, string] => [id as RopeEnd, k.name]), ['arrow', 'Arrow']]
   const wheels = r.nodes.map((n, i) => ({ n, i })).filter(({ n, i }) => i > 0 && i < r.nodes.length - 1 && n.attach && findPort(items, n.attach)?.r)
   return (
     <>
@@ -118,8 +119,8 @@ function RopePanel({ r }: { r: Rope }) {
         </div>
       </div>
       <Choice label="Thickness" value={r.weight} options={[['rope', 'Rope'], ['cord', 'Cord or sling']]} onChange={(weight) => editItem<Rope>(r.id, { weight })} />
-      <Choice label="Start" value={r.start} options={ends} onChange={(start) => editItem<Rope>(r.id, { start })} />
-      <Choice label="End" value={r.end} options={ends} onChange={(end) => editItem<Rope>(r.id, { end })} />
+      <Choice label="Start knot" value={r.start} options={ends} onChange={(start) => editItem<Rope>(r.id, { start })} />
+      <Choice label="End knot" value={r.end} options={ends} onChange={(end) => editItem<Rope>(r.id, { end })} />
       {wheels.map(({ n, i }) => {
         const g = items.find((x): x is Gear => x.id === n.attach!.gear)
         return <Check key={i} label={`Other side of ${gearType(g?.kind ?? '')?.name.toLowerCase() ?? 'sheave'}`} on={!!n.flip} onChange={(flip) => editItem<Rope>(r.id, { nodes: r.nodes.map((q, k) => (k === i ? { ...q, flip } : q)) })} />

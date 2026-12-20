@@ -5,6 +5,7 @@ Distilled from the PDFs in `references/` (a cave rescue handbook and a tyrolean 
 - **White ground, flat shapes, one dark outline** of constant weight (1.5 units, colour `#22262b`). No gradients or shadows.
 - **Colour carries meaning.** People are near-black silhouettes, so ropes and gear stand out. Red is for helmets, stretchers and load-holding devices. Orange and amber are for connectors, plates and grabs. Steel grey is for passive hardware.
 - **Ropes:** grey main line, green auxiliary, blue traverse line, red backup, orange slings. The light twist marks tell rope from cord.
+- **Knots are real knots:** each is a rope path with correct over and under crossings, in the rope's own colour. An end tied into gear gets a figure-eight on a bight unless another knot is chosen.
 - **Gear is drawn larger than life** next to people, so it can be recognised in print. Use a magnifier inset for details.
 - **Rope is visible where it matters:** over a sheave, hidden inside a clamp or descender.
 - **Terrain stays quiet:** pale grey rock with sparse cracks, stippled cave walls.

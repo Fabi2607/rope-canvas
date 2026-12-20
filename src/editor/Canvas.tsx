@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from 'react'
 import { Scene, terrainPath } from '../draw/Scene'
 import {
-  add, arrowCtrl, boxOf, dist, gearBox, gearPoint, gearPorts, itemBox, itemsBox, mid, overlaps, resolveNodes, ropeShape, sub, type Box,
+  add, arrowCtrl, boxOf, dist, findPort, gearBox, gearPoint, gearPorts, itemBox, itemsBox, mid, overlaps, resolveNodes, ropeShape, sub, type Box,
 } from '../model/geometry'
+import { defaultEnd } from '../model/knots'
 import { moveItems, nearestPort, newGear, newId, newRope, snapMove, connectedGear, type MoveSnap } from '../model/ops'
 import type { Arrow, Gear, Item, Rope, RopeNode, Vec } from '../model/types'
 import { onKey } from './shortcuts'
@@ -68,7 +69,12 @@ export function Canvas() {
     const p = pathRef.current
     updatePath([])
     const t = getState().tool
-    if (t === 'rope' && p.length > 1) addItem(newRope(p))
+    if (t === 'rope' && p.length > 1) {
+      // An end tied into gear gets a figure-eight on a bight; other ends stay plain.
+      const { items } = stepOf(getState())
+      const knot = (n: RopeNode) => defaultEnd(n.attach && findPort(items, n.attach))
+      addItem(newRope(p, { start: knot(p[0]), end: knot(p[p.length - 1]) }))
+    }
     if (t === 'terrain' && p.length > 2) addItem({ id: newId(), type: 'terrain', fill: 'rock', points: p.map(({ x, y }) => ({ x, y })) })
     setTool('select')
     const added = stepOf(getState()).items.at(-1)

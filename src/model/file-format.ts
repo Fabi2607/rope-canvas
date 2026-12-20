@@ -1,11 +1,20 @@
 import { newDesign, newId } from './ops'
-import type { Design, Item, LayerId, RopeNode, Step, Vec } from './types'
+import type { Design, Item, LayerId, RopeEnd, RopeNode, Step, Vec } from './types'
 
 /** Raise when the file shape changes, and convert older versions in `parseFile`. */
-export const FILE_VERSION = 1
+export const FILE_VERSION = 2
 
 export const toFile = (design: Design): string =>
   JSON.stringify({ format: 'ropecanvas', version: FILE_VERSION, design }, null, 1)
+
+/** Version 1 had two generic end marks; they become the matching figure-eight knots. */
+const currentEnd = (end: unknown): unknown => (end === 'loop' ? 'eight-loop' : end === 'stopper' ? 'eight-stopper' : end)
+
+/** Updates a design stored by an earlier version of the app. */
+export const upgrade = (d: Design): Design => ({
+  ...d,
+  steps: d.steps.map((s) => ({ ...s, items: s.items.map((i) => (i.type === 'rope' ? { ...i, start: currentEnd(i.start) as RopeEnd, end: currentEnd(i.end) as RopeEnd } : i)) })),
+})
 
 export class FileError extends Error {}
 
@@ -46,10 +55,10 @@ function parseItem(v: unknown): Item {
         ...(isVec(n.bend) ? { bend: vec(n.bend) } : {}),
         ...(n.flip === true ? { flip: true } : {}),
       }))
-      const ends = ['none', 'loop', 'stopper', 'arrow'] as const
+      const ends = ['none', 'eight-loop', 'bowline', 'overhand-loop', 'eight-stopper', 'barrel-stopper', 'arrow'] as const
       return {
         ...base, type: 'rope', nodes, color: /^#[0-9a-f]{6}$/i.test(str(v.color)) ? str(v.color) : '#a9afb5',
-        weight: oneOf(v.weight, ['rope', 'cord'] as const, 'rope'), start: oneOf(v.start, ends, 'none'), end: oneOf(v.end, ends, 'none'), label: str(v.label),
+        weight: oneOf(v.weight, ['rope', 'cord'] as const, 'rope'), start: oneOf(currentEnd(v.start), ends, 'none'), end: oneOf(currentEnd(v.end), ends, 'none'), label: str(v.label),
       }
     }
     case 'terrain': return { ...base, type: 'terrain', points: vecs(v.points, 3), fill: oneOf(v.fill, ['rock', 'cave', 'water'] as const, 'rock') }
