@@ -19,6 +19,8 @@ export type LabelSide = 'right' | 'left' | 'above' | 'below'
 export interface Gear extends Base {
   type: 'gear'
   kind: string
+  /** Product id when a vendor version is shown instead of the generic symbol. */
+  model?: string
   x: number
   y: number
   rot: number
@@ -56,7 +58,7 @@ export interface Rope extends Base {
 export interface Terrain extends Base {
   type: 'terrain'
   points: Vec[]
-  fill: 'rock' | 'cave' | 'water'
+  fill: 'rock' | 'cave' | 'water' | 'open'
 }
 
 export interface Text extends Base { type: 'text'; x: number; y: number; text: string; size: number; bold: boolean }

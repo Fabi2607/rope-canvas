@@ -12,7 +12,7 @@ export interface State {
   stepId: string
   selected: ReadonlySet<string>
   tool: Tool
-  /** Symbol to place while tool is 'place'. */
+  /** Library choice to place while tool is 'place': a symbol kind or a product id. */
   placing: string | null
   mode: 'draw' | 'sheet'
   grid: boolean

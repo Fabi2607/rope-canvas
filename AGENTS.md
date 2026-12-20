@@ -13,6 +13,7 @@
 |---|---|
 | `src/model` | Types, geometry, symbol catalog (size and ports), item and step operations, undo history, file format. Pure functions. |
 | `src/draw` | Symbol artwork and `Scene`, the only figure renderer. Canvas, thumbnails, sheet and exports all use it. |
+| `src/cases` | Reference figures as test cases. Not part of the app. |
 | `src/editor` | Store, canvas interaction, panels. |
 | `src/sheet` | Printable instruction sheet. |
 | `src/export`, `src/storage` | SVG/PNG/project files; IndexedDB designs and versions. |
@@ -25,6 +26,8 @@
 - Knots live in `model/knots.ts` as centre lines with depth. `knots.test.ts` checks the crossings, so a new knot needs a test that it is the knot it claims to be.
 - Symbols have a `back` part (under ropes) and a `front` part (over ropes).
 - Adding a symbol: an entry in `model/catalog.ts` plus artwork in `draw/symbols.tsx` in the same coordinates. A test checks that both exist.
+- Vendor products are versions of a generic symbol: an entry in `model/products.ts` plus a drawing in `draw/products.tsx`. They must have the generic symbol's port ids. Use `shapeOf`, `gearName` and `productOf` for placed items, not `gearType(g.kind)`. Draw from photos of the real product, without logos, and leave a product out rather than guess.
+- Reference cases check rigging facts (strand counts, sag to scale, values), so fix the drawing or the tool, not the expected number. `npm run cases` writes a gallery; look at it after changing symbols or rope geometry. They use our own layouts: never trace the PDFs.
 - Drags preview with `previewItems` and commit once, so one drag is one undo step.
 - Changing the saved shape: raise `FILE_VERSION` and convert old files in `parseFile`.
 

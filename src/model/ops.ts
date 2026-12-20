@@ -1,4 +1,5 @@
 import { gearType } from './catalog'
+import { gearName, productOf } from './products'
 import { add, dist, findPort, gearPorts, rotate, sub } from './geometry'
 import type { Attach, Design, Gear, Item, LayerId, Rope, Step, Vec } from './types'
 
@@ -236,9 +237,9 @@ export function equipment(d: Design): { gear: PartRow[]; people: PartRow[] } {
     if (i.type === 'rope') count(gear, i.weight === 'cord' ? 'Cord or sling' : 'Rope', i.label)
     if (i.type !== 'gear') continue
     const t = gearType(i.kind)
-    if (!t || t.category === 'Marks') continue
+    if (!t || t.category === 'Marks' || t.kind === 'rock' || t.kind === 'hand') continue
     if (['boulder', 'tree'].includes(t.kind)) count(gear, `Natural anchor (${t.name.toLowerCase()})`, i.spec)
-    else count(t.category === 'People & loads' && t.kind !== 'bag' ? people : gear, t.name, i.spec)
+    else count(t.category === 'People & loads' && t.kind !== 'bag' ? people : gear, gearName(i), i.spec || (productOf(i)?.spec ?? ''))
   }
   const rows = (m: Map<string, PartRow>) => [...m.values()].sort((a, b) => a.name.localeCompare(b.name) || a.detail.localeCompare(b.detail))
   return { gear: rows(gear), people: rows(people) }

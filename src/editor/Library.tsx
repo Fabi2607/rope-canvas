@@ -1,19 +1,22 @@
 import { memo, useState } from 'react'
 import { ART } from '../draw/symbols'
-import { CATEGORIES, searchCatalog, type Discipline, type GearType } from '../model/catalog'
+import { PRODUCT_ART } from '../draw/products'
+import { CATEGORIES, type Discipline } from '../model/catalog'
 import { newGear } from '../model/ops'
+import { BRANDS, choiceOf, library, type Choice } from '../model/products'
 import { DRAG_TYPE } from './Canvas'
 import { addItem, setTool, useStore } from './store'
 import { viewCenter } from './view'
 
-const Picture = memo(function Picture({ t }: { t: GearType }) {
-  const [l, top, r, b] = t.box
+const Picture = memo(function Picture({ c }: { c: Choice }) {
+  const [l, top, r, b] = (c.product ?? c.type).box
+  const art = c.product ? PRODUCT_ART[c.product.id] : ART[c.type.kind]
   // Small hardware keeps a common scale; only large symbols are shrunk to fit.
   const size = Math.max(62, r - l, b - top) + 4
   return (
     <svg viewBox={`${(l + r - size) / 2} ${(top + b - size) / 2} ${size} ${size}`} aria-hidden="true">
-      {ART[t.kind]?.back}{ART[t.kind]?.front}
-      {t.kind === 'number' && <text y={5.5} fontSize={15} fontWeight={700} textAnchor="middle" fill="#fff">1</text>}
+      {art?.back}{art?.front}
+      {c.key === 'number' && <text y={5.5} fontSize={15} fontWeight={700} textAnchor="middle" fill="#fff">1</text>}
     </svg>
   )
 })
@@ -22,7 +25,8 @@ export function Library() {
   const { tool, placing } = useStore()
   const [query, setQuery] = useState('')
   const [discipline, setDiscipline] = useState<Discipline | 'all'>('all')
-  const found = searchCatalog(query, discipline)
+  const [brand, setBrand] = useState('')
+  const found = library(query, discipline, brand)
   return (
     <aside className="library" aria-label="Symbol library">
       <div className="library-top">
@@ -30,24 +34,32 @@ export function Library() {
         <div className="segments" role="group" aria-label="Symbol set">
           {(['all', 'mountain', 'cave'] as const).map((d) => <button key={d} aria-pressed={discipline === d} onClick={() => setDiscipline(d)}>{d === 'all' ? 'All' : d === 'cave' ? 'Cave' : 'Mountain'}</button>)}
         </div>
+        <select aria-label="Version" value={brand} onChange={(e) => setBrand(e.target.value)}>
+          <option value="">Generic symbols</option>
+          {BRANDS.map((b) => <option key={b} value={b}>{b} products</option>)}
+        </select>
       </div>
       <div className="library-list">
         {CATEGORIES.map((c) => {
-          const here = found.filter((t) => t.category === c)
+          const here = found.filter((t) => t.type.category === c)
           return here.length > 0 && (
             <section key={c}>
               <h2>{c}</h2>
               <div className="symbols">
-                {here.map((t) => (
+                {here.map((t) => {
+                  const name = t.product ? `${t.product.brand} ${t.product.name}` : t.type.name
+                  const armed = tool === 'place' && placing === t.key
+                  return (
                   <button
-                    key={t.kind} className="symbol" title={t.name} draggable aria-pressed={tool === 'place' && placing === t.kind}
-                    onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, t.kind); e.dataTransfer.effectAllowed = 'copy' }}
+                    key={t.key} className="symbol" title={name} draggable aria-pressed={armed}
+                    onDragStart={(e) => { e.dataTransfer.setData(DRAG_TYPE, t.key); e.dataTransfer.effectAllowed = 'copy' }}
                     // Keyboard users get the symbol in the middle of the view; with a mouse you click where it goes.
-                    onClick={(e) => (e.detail === 0 ? addItem(newGear(t.kind, viewCenter(), t.kind === 'number' ? { label: '1' } : {})) : setTool(placing === t.kind ? 'select' : 'place', placing === t.kind ? null : t.kind))}
+                    onClick={(e) => (e.detail === 0 ? addItem(newGear(t.type.kind, viewCenter(), { ...choiceOf(t.key), ...(t.key === 'number' ? { label: '1' } : {}) })) : setTool(armed ? 'select' : 'place', armed ? null : t.key))}
                   >
-                    <Picture t={t} /><span>{t.name}</span>
+                    <Picture c={t} /><span>{name}</span>
                   </button>
-                ))}
+                  )
+                })}
               </div>
             </section>
           )

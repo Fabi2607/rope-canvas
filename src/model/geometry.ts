@@ -1,4 +1,4 @@
-import { gearType } from './catalog'
+import { shapeOf } from './products'
 import type { Arrow, Attach, Gear, Item, Rope, Vec } from './types'
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -23,7 +23,7 @@ export const gearPoint = (g: Gear, p: Vec): Vec =>
 export interface WorldPort extends Vec { id: string; r: number; gear: string }
 
 export const gearPorts = (g: Gear): WorldPort[] =>
-  (gearType(g.kind)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id }))
+  (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id }))
 
 export function findPort(items: Item[], at: Attach): WorldPort | undefined {
   const g = items.find((i): i is Gear => i.id === at.gear && i.type === 'gear')
@@ -183,7 +183,7 @@ export const arrowCtrl = (a: Arrow): Vec => add(mid(a.a, a.b), mul(a.bend, 2))
 export const GEAR_LABEL_SIZE = 13
 
 export function gearBox(g: Gear): Box {
-  const [l, t, r, b] = gearType(g.kind)?.box ?? [-15, -15, 15, 15]
+  const [l, t, r, b] = shapeOf(g)?.box ?? [-15, -15, 15, 15]
   return boxOf([{ x: l, y: t }, { x: r, y: t }, { x: r, y: b }, { x: l, y: b }].map((p) => gearPoint(g, p)))!
 }
 

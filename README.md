@@ -11,6 +11,8 @@ RopeCanvas is a drawing tool. It does not calculate forces or judge whether a sy
 - The **Sheet** view turns the steps into an A4 instruction sheet with an equipment list, ready to print or save as PDF.
 - Figures export as SVG and PNG. Project files (`.ropecanvas.json`) move designs between devices.
 
+- Symbols come as **generic** or as a **specific product** (so far Petzl STOP, SIMPLE, I'D S, MAESTRO S, CROLL S, MICRO TRAXION, TANDEM and NEST). Choose the set at the top of the library, search by product name, or switch a placed item under "Version"; its ropes stay attached.
+
 ## Run it
 
 ```bash
@@ -18,6 +20,7 @@ npm install
 npx playwright install chromium   # once, for the end-to-end tests
 npm run dev                       # development server
 npm run check                     # types, lint, unit tests, build, end-to-end tests
+npm run cases                     # draws the reference cases into cases-out/index.html
 npm run build && npm run preview  # production build, with offline support
 ```
 
@@ -38,6 +41,10 @@ Offline support comes from a service worker, so it needs the production build se
 | 0, + and − | Fit, zoom |
 | Alt while dragging | No snapping |
 | Space or middle button, drag | Pan |
+
+## Product names
+
+Product names and trademarks belong to their owners. The product drawings are our own simplified illustrations, without logos. They are not supplied or endorsed by the manufacturers and do not replace the instructions for use.
 
 ## License
 
