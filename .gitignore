@@ -6,6 +6,7 @@ dist
 references/
 
 test-results
+cases-out
 playwright-report
 .DS_Store
 *.swp

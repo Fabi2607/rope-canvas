@@ -5,10 +5,14 @@ import {
 } from '../model/geometry'
 import { KNOTS } from '../model/knots'
 import { layerOf } from '../model/ops'
+import { productOf } from '../model/products'
 import type { Arrow, Design, Gear, Inset, Item, Rope, RopeEnd, Terrain, Vec } from '../model/types'
-import { ART } from './symbols'
+import { PRODUCT_ART } from './products'
+import { ART, type Art } from './symbols'
 
 const INK = '#22262b'
+/** A known product's own drawing, else the generic symbol. */
+const artOf = (g: Gear): Art | undefined => PRODUCT_ART[productOf(g)?.id ?? ''] ?? ART[g.kind]
 export const FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif"
 const HALO = '#ffd84d'
 
@@ -97,7 +101,7 @@ function RopeView({ rope, items }: { rope: Rope; items: Item[] }) {
 export const terrainPath = (t: Terrain) => `M${t.points.map((p) => `${p.x} ${p.y}`).join('L')}Z`
 
 function TerrainView({ t, uid }: { t: Terrain; uid: string }) {
-  const fill = t.fill === 'rock' ? '#d6d6d3' : t.fill === 'water' ? '#cfe6f5' : `url(#${uid}cave)`
+  const fill = t.fill === 'rock' ? '#d6d6d3' : t.fill === 'water' ? '#cfe6f5' : t.fill === 'open' ? '#fff' : `url(#${uid}cave)`
   return (
     <g>
       {t.fill === 'cave' && <path d={terrainPath(t)} fill="#f3f3f1" />}
@@ -191,7 +195,7 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
   const gear = of('gear')
   const solid = gear.filter((g) => gearType(g.kind)?.category !== 'Marks')
   const marks = gear.filter((g) => gearType(g.kind)?.category === 'Marks')
-  const front = (g: Gear) => <Faded key={g.id} item={g}><g transform={gearTransform(g)}>{ART[g.kind]?.front}</g><GearLabel g={g} /></Faded>
+  const front = (g: Gear) => <Faded key={g.id} item={g}><g transform={gearTransform(g)}>{artOf(g)?.front}</g><GearLabel g={g} /></Faded>
 
   const picture = (
     <>
@@ -200,7 +204,7 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
       {solid.map((g) => (
         <Faded key={g.id} item={g}>
           <g transform={gearTransform(g)}>
-            {ART[g.kind]?.back ?? (!ART[g.kind] && <rect x={-15} y={-15} width={30} height={30} fill="#fff" stroke={INK} strokeDasharray="3 3" />)}
+            {artOf(g)?.back ?? (!artOf(g) && <rect x={-15} y={-15} width={30} height={30} fill="#fff" stroke={INK} strokeDasharray="3 3" />)}
           </g>
         </Faded>
       ))}

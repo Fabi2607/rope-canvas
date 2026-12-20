@@ -1,0 +1,55 @@
+import { expect, test } from '@playwright/test'
+import { CASES } from '../src/cases'
+import { toFile } from '../src/model/file-format'
+
+test('opens every reference case from its project file and shows its sheet', async ({ page }) => {
+  test.setTimeout(120_000)
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  await page.goto('/')
+  for (const c of CASES) {
+    await page.getByRole('button', { name: 'Designs' }).click()
+    await page.getByLabel('Project file').setInputFiles({ name: 'case.json', mimeType: 'application/json', buffer: Buffer.from(toFile(c.design)) })
+    await expect(page.getByRole('textbox', { name: 'Design title' })).toHaveValue(c.design.title)
+    await page.getByRole('button', { name: 'Sheet', exact: true }).click()
+    await expect(page.getByRole('img', { name: /Figure/ })).toHaveCount(c.design.steps.length)
+    await page.getByRole('button', { name: 'Draw', exact: true }).click()
+    await expect(page.locator('[data-item]')).toHaveCount(c.design.steps[0].items.length)
+  }
+  expect(errors).toEqual([])
+})
+
+test('switches between generic and vendor versions, keeping the rope', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await page.getByRole('button', { name: 'New design' }).click()
+  const box = (await page.locator('#figure').boundingBox())!
+  const library = page.getByRole('complementary', { name: 'Symbol library' })
+  await library.getByLabel('Version').selectOption('Petzl products')
+  await library.getByRole('button', { name: 'Petzl STOP' }).click()
+  await page.mouse.click(box.x + 400, box.y + 250)
+  const stop = page.locator('[data-model="petzl-stop"]')
+  await expect(stop).toHaveCount(1)
+
+  const b = (await stop.boundingBox())!
+  await page.keyboard.press('r')
+  await page.mouse.click(box.x + 400, box.y + 120)
+  await page.mouse.click(b.x + b.width * 0.7, b.y + b.height * 0.27)
+  await page.mouse.click(box.x + 440, box.y + 480)
+  await page.keyboard.press('Enter')
+  const rope = page.locator('[data-kind="rope"]')
+  const before = await rope.getAttribute('d')
+  expect(before).toContain('A')
+
+  await page.keyboard.press('Escape')
+  await page.mouse.click(b.x + 5, b.y + b.height * 0.4)
+  const version = page.getByRole('complementary', { name: 'Properties' }).getByLabel('Version')
+  await expect(page.getByText('0°', { exact: true })).toBeVisible()
+  await version.selectOption('Generic bobbin descender')
+  await expect(stop).toHaveCount(0)
+  const generic = await rope.getAttribute('d')
+  expect(generic).toContain('A')
+  expect(generic).not.toBe(before)
+  await version.selectOption('Petzl STOP')
+  expect(await rope.getAttribute('d')).toBe(before)
+})

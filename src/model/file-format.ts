@@ -43,7 +43,7 @@ function parseItem(v: unknown): Item {
   }
   switch (v.type) {
     case 'gear': return {
-      ...base, type: 'gear', kind: str(v.kind), ...vec(v), rot: num(v.rot, 0), scale: Math.min(10, Math.max(0.1, num(v.scale, 1))), flip: v.flip === true,
+      ...base, type: 'gear', kind: str(v.kind), ...(typeof v.model === 'string' ? { model: v.model } : {}), ...vec(v), rot: num(v.rot, 0), scale: Math.min(10, Math.max(0.1, num(v.scale, 1))), flip: v.flip === true,
       label: str(v.label), labelSide: oneOf(v.labelSide, ['right', 'left', 'above', 'below'] as const, 'right'), spec: str(v.spec),
     }
     case 'rope': {
@@ -61,7 +61,7 @@ function parseItem(v: unknown): Item {
         weight: oneOf(v.weight, ['rope', 'cord'] as const, 'rope'), start: oneOf(currentEnd(v.start), ends, 'none'), end: oneOf(currentEnd(v.end), ends, 'none'), label: str(v.label),
       }
     }
-    case 'terrain': return { ...base, type: 'terrain', points: vecs(v.points, 3), fill: oneOf(v.fill, ['rock', 'cave', 'water'] as const, 'rock') }
+    case 'terrain': return { ...base, type: 'terrain', points: vecs(v.points, 3), fill: oneOf(v.fill, ['rock', 'cave', 'water', 'open'] as const, 'rock') }
     case 'text': return { ...base, type: 'text', ...vec(v), text: str(v.text), size: Math.min(200, Math.max(4, num(v.size, 16))), bold: v.bold === true }
     case 'arrow': return { ...base, type: 'arrow', a: vec(v.a), b: vec(v.b), bend: isVec(v.bend) ? vec(v.bend) : { x: 0, y: 0 }, style: oneOf(v.style, ['arrow', 'dimension', 'line'] as const, 'arrow'), label: str(v.label) }
     case 'inset': return { ...base, type: 'inset', ...vec(v), r: Math.max(10, num(v.r, 60)), target: vec(v.target), zoom: Math.min(10, Math.max(1, num(v.zoom, 2))) }

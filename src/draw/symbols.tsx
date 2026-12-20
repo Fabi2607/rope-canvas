@@ -148,6 +148,9 @@ export const ART: Record<string, Art> = {
   carabiner: {
     back: <><Tube d="M9 13V14a9.5 9.5 0 0 1 -18 4L-11 -13a10 10 0 0 1 20 -5V-13" w={5.4} color={ORANGE} /><Tube d="M9 -12V11" w={3} color={AMBER} /></>,
   },
+  'carabiner-open': {
+    back: <><Tube d="M9 13V14a9.5 9.5 0 0 1 -18 4L-11 -13a10 10 0 0 1 20 -5V-13" w={5.4} color={ORANGE} /><Tube d="M9 11L-3 -8" w={3} color={AMBER} /></>,
+  },
   'carabiner-lock': {
     back: <><Tube d={CARABINER} w={5.4} /><rect x={4.6} y={-9} width={9} height={17} rx={2} fill={STEEL_DARK} {...line} /><path d="M7.4 -6V5M10.8 -6V5" stroke={INK} strokeWidth={1} /></>,
   },
@@ -263,6 +266,37 @@ export const ART: Record<string, Art> = {
   bag: {
     back: <><path d="M-9 -20Q0 -46 9 -20" fill="none" {...line} strokeWidth={2.4} /><path d="M-13 -20H13V24Q0 31 -13 24Z" fill={RED} {...line} /><path d="M-13 -12H13M-13 16Q0 22 13 16" fill="none" stroke="#8d1216" strokeWidth={2.4} /></>,
   },
+
+  hand: {
+    front: (
+      <>
+        <path d="M-13 -8Q-13 -12 -8 -12H7Q13 -12 13 -6V4Q13 12 5 12H-6Q-13 12 -13 5Z" fill="#f1d3bb" {...line} />
+        <path d="M-13 -5.5H4M-13 0.5H4M-12.5 6.5H3M4 -9Q8 0 3 9" fill="none" {...line} strokeWidth={1.2} />
+      </>
+    ),
+  },
+  rock: { back: <><path d="M-15 4L-11 -8L-1 -12L10 -8L15 3L8 12L-8 11Z" fill="#a39a90" {...line} /><path d="M-11 -8L-2 -2L10 -8M-2 -2L0 11" fill="none" stroke="#6f675f" strokeWidth={1.2} /></> },
+  drill: {
+    back: (
+      <>
+        <path d="M-60 0L-56 -2H-24V2H-56Z" fill={STEEL} {...line} />
+        {[-50, -43, -36, -29].map((x) => <path key={x} d={`M${x} 2L${x + 4} -2`} {...line} strokeWidth={1} />)}
+        <path d="M-24 -5H-14V5H-24Z" fill={STEEL_DARK} {...line} />
+        <path d="M-14 -13H26Q36 -13 36 -3V5Q36 11 28 11H27L33 30H17L12 11H-14Z" fill={HARNESS} {...line} />
+        <path d="M10 30H38V44H10Z" fill={INK} {...line} /><path d="M11 13L6 15L10 22L14 21Z" fill={RED} {...line} />
+        <path d="M-9 11H-2V32Q-5.5 36 -9 32Z" fill={INK} {...line} />
+      </>
+    ),
+  },
+  'radio-node': { front: <><circle r={11} fill="#fff" stroke={HARNESS} strokeWidth={2.4} /><rect x={-5} y={-5} width={10} height={10} rx={2} fill={HARNESS} /><circle r={1.8} fill="#fff" /></> },
+
+  failure: { front: <path d="M0 -17L5 -8L14 -14L13 -5L23 -4L15 2L21 10L11 8L8 17L1 9L-7 16L-9 8L-20 11L-14 2L-23 -3L-13 -5L-15 -14L-5 -8Z" fill={RED} {...line} /> },
+  dot: { front: <circle r={4.5} fill={INK} /> },
+  shortened: { front: <><path d="M-5 8L1 -8H5L-1 8Z" fill="#fff" /><path d="M-5 9L1 -9M-1 9L5 -9" stroke={INK} strokeWidth={1.6} strokeLinecap="round" /></> },
+  'badge-anchor': disc('#6c747c', <g fill="none" stroke="#fff" strokeWidth={2} strokeLinecap="round"><path d="M-7 -7L0 0L7 -7M0 -8V0" /><circle cy={4} r={3.4} /></g>),
+  'badge-load': disc('#6c747c', <><path d="M-4 -2H4L7 7H-7Z" fill="#fff" /><circle cy={-4.5} r={2.6} fill="none" stroke="#fff" strokeWidth={1.8} /></>),
+  'badge-rescuer': disc('#6c747c', <><path d="M2 -11V11" stroke="#fff" strokeWidth={2} /><rect x={-6} y={-5} width={12} height={10} rx={3} fill="#fff" /><path d="M-6 -1.5H2M-6 2H2" stroke="#6c747c" strokeWidth={1} /></>),
+  'radio-reach': { front: <circle r={49} fill="#2196d3" fillOpacity={0.12} stroke={HARNESS} strokeWidth={1.2} strokeDasharray="4 3" /> },
 
   number: disc('#6c747c', null),
   correct: disc('#3c9a45', <path d="M-6 0L-1.5 5L6.5 -5" fill="none" stroke="#fff" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" />),

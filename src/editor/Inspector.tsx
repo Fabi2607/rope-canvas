@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { gearType } from '../model/catalog'
 import { findPort } from '../model/geometry'
 import { KNOTS } from '../model/knots'
+import { gearName, productOf, productsFor } from '../model/products'
 import { ROPE_COLORS, applyToLaterSteps, updateStep } from '../model/ops'
 import type { Arrow, Gear, Inset, Item, LayerId, Rope, RopeEnd, Terrain, Text } from '../model/types'
 import { groupSelected, selectConnected, sendTo, ungroupSelected } from './shortcuts'
@@ -62,7 +63,7 @@ function ItemPanel({ item }: { item: Item }) {
   switch (item.type) {
     case 'gear': return <GearPanel g={item} />
     case 'rope': return <RopePanel r={item} />
-    case 'terrain': return <><h2>Terrain</h2><Choice label="Surface" value={item.fill} options={[['rock', 'Rock face'], ['cave', 'Cave wall'], ['water', 'Water']]} onChange={(fill) => editItem<Terrain>(item.id, { fill })} /><p className="hint">Double-click the outline to add a point, double-click a point to remove it.</p></>
+    case 'terrain': return <><h2>Terrain</h2><Choice label="Surface" value={item.fill} options={[['rock', 'Rock face'], ['cave', 'Cave wall'], ['water', 'Water'], ['open', 'Open space']]} onChange={(fill) => editItem<Terrain>(item.id, { fill })} /><p className="hint">Double-click the outline to add a point, double-click a point to remove it.</p></>
     case 'text': return <TextPanel t={item} />
     case 'arrow': return (
       <>
@@ -91,13 +92,16 @@ function TextPanel({ t }: { t: Text }) {
 function GearPanel({ g }: { g: Gear }) {
   const t = gearType(g.kind)
   const mark = t?.category === 'Marks'
+  const product = productOf(g)
+  const versions = productsFor(g.kind)
   return (
     <>
-      <h2>{t?.name ?? g.kind}</h2>
+      <h2>{gearName(g)}</h2>
+      {versions.length > 0 && <Choice label="Version" value={product?.id ?? ''} options={[['', `Generic ${t!.name.toLowerCase()}`], ...versions.map((p): [string, string] => [p.id, `${p.brand} ${p.name}`])]} onChange={(id) => editItem<Gear>(g.id, { model: id || undefined })} />}
       <Field label={g.kind === 'number' ? 'Number' : 'Label'}><input value={g.label} onChange={(e) => editItem<Gear>(g.id, { label: e.target.value }, `label ${g.id}`)} /></Field>
-      {!mark && <Field label="Specification, for the equipment list"><input value={g.spec} placeholder="e.g. EN 362, steel" onChange={(e) => editItem<Gear>(g.id, { spec: e.target.value }, `spec ${g.id}`)} /></Field>}
+      {!mark && <Field label="Specification, for the equipment list"><input value={g.spec} placeholder={product?.spec || 'e.g. EN 362, steel'} onChange={(e) => editItem<Gear>(g.id, { spec: e.target.value }, `spec ${g.id}`)} /></Field>}
       {g.label && g.kind !== 'number' && g.kind !== 'load' && <Choice label="Label position" value={g.labelSide} options={[['right', 'Right'], ['left', 'Left'], ['above', 'Above'], ['below', 'Below']]} onChange={(labelSide) => editItem<Gear>(g.id, { labelSide })} />}
-      <Range label="Rotation" value={g.rot} min={0} max={359} step={1} unit="°" onChange={(rot) => editItem<Gear>(g.id, { rot }, `rot ${g.id}`)} />
+      <Range label="Rotation" value={((g.rot % 360) + 360) % 360} min={0} max={359} step={1} unit="°" onChange={(rot) => editItem<Gear>(g.id, { rot }, `rot ${g.id}`)} />
       <Range label="Size" value={g.scale} min={0.2} max={4} step={0.05} unit="×" onChange={(scale) => editItem<Gear>(g.id, { scale }, `scale ${g.id}`)} />
       <Check label="Mirrored" on={g.flip} onChange={(flip) => editItem<Gear>(g.id, { flip })} />
     </>

@@ -5,6 +5,7 @@ import {
 } from '../model/geometry'
 import { defaultEnd } from '../model/knots'
 import { moveItems, nearestPort, newGear, newId, newRope, snapMove, connectedGear, type MoveSnap } from '../model/ops'
+import { choiceOf } from '../model/products'
 import type { Arrow, Gear, Item, Rope, RopeNode, Vec } from '../model/types'
 import { onKey } from './shortcuts'
 import {
@@ -124,9 +125,10 @@ export function Canvas() {
     return () => el.removeEventListener('wheel', wheel)
   }, [])
 
-  const place = (kind: string, p: Vec, stay = false) => {
+  const place = (key: string, p: Vec, stay = false) => {
+    const { kind, model } = choiceOf(key)
     const numbers = items.filter((i): i is Gear => i.type === 'gear' && i.kind === 'number').map((g) => parseInt(g.label) || 0)
-    const g = newGear(kind, toGrid(p, false), kind === 'number' ? { label: String(Math.max(0, ...numbers) + 1) } : {})
+    const g = newGear(kind, toGrid(p, false), kind === 'number' ? { label: String(Math.max(0, ...numbers) + 1) } : model ? { model } : {})
     // Let a port of the new item click onto a nearby port.
     const shift = snapMove([...items, g], new Set([g.id]), { x: 0, y: 0 }, reach, 0)
     addItem(shift.port ? { ...g, x: g.x + shift.delta.x, y: g.y + shift.delta.y } : g)
@@ -352,7 +354,7 @@ function Hit({ item, items, px }: { item: Item; items: Item[]; px: number }) {
   const grab = Math.max(12 * px, 9)
   const data = { 'data-item': item.id }
   switch (item.type) {
-    case 'gear': { const b = gearBox(item); const least = Math.max(0, (16 * px - Math.min(b.w, b.h)) / 2); return <rect {...rect(b, least)} {...data} data-kind={item.kind} /> }
+    case 'gear': { const b = gearBox(item); const least = Math.max(0, (16 * px - Math.min(b.w, b.h)) / 2); return <rect {...rect(b, least)} {...data} data-kind={item.kind} data-model={item.model} /> }
     case 'rope': return <path d={ropeShape(resolveNodes(item, items)).d} className="line" strokeWidth={grab} {...data} data-kind="rope" />
     case 'terrain': return <path d={terrainPath(item)} {...data} data-kind="terrain" />
     case 'arrow': { const c = arrowCtrl(item); return <path d={`M${item.a.x} ${item.a.y}Q${c.x} ${c.y} ${item.b.x} ${item.b.y}`} className="line" strokeWidth={grab * 1.3} {...data} data-kind="arrow" /> }

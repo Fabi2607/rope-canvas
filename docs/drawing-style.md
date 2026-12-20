@@ -7,6 +7,7 @@ Distilled from the PDFs in `references/` (a cave rescue handbook and a tyrolean 
 - **Ropes:** grey main line, green auxiliary, blue traverse line, red backup, orange slings. The light twist marks tell rope from cord.
 - **Knots are real knots:** each is a rope path with correct over and under crossings, in the rope's own colour. An end tied into gear gets a figure-eight on a bight unless another knot is chosen.
 - **Gear is drawn larger than life** next to people, so it can be recognised in print. Use a magnifier inset for details.
+- **Products** keep the same outline and flat style as generic symbols, with their real proportions, colours and working parts.
 - **Rope is visible where it matters:** over a sheave, hidden inside a clamp or descender.
 - **Terrain stays quiet:** pale grey rock with sparse cracks, stippled cave walls.
 - **Steps:** one figure per state, same frame throughout, numbered, short instructions underneath. State labels in capitals (STRETCHER CLEAR). Faded items show where something was before.

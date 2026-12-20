@@ -1,6 +1,6 @@
 import type { Vec } from './types'
 
-export type Category = 'Anchors' | 'Connectors' | 'Pulleys' | 'Descenders' | 'Rope grabs' | 'People & loads' | 'Marks'
+export type Category = 'Anchors' | 'Connectors' | 'Pulleys' | 'Descenders' | 'Rope grabs' | 'People & loads' | 'Site & tools' | 'Marks'
 export type Discipline = 'mountain' | 'cave'
 
 export interface Port extends Vec {
@@ -34,6 +34,7 @@ export const CATALOG: GearType[] = [
   { kind: 'tripod', name: 'Tripod', category: 'Anchors', box: [-72, -92, 72, 84], ports: [p('head', 0, -76)] },
 
   { kind: 'carabiner', name: 'Carabiner', category: 'Connectors', box: [-17, -27, 17, 27], ports: [p('top', 0, -20), p('bottom', 0, 20)], also: 'non-locking snap' },
+  { kind: 'carabiner-open', name: 'Carabiner, gate open', category: 'Connectors', box: [-17, -27, 17, 27], ports: [p('top', 0, -20), p('bottom', 0, 20)] },
   { kind: 'carabiner-lock', name: 'Locking carabiner', category: 'Connectors', box: [-17, -27, 17, 27], ports: [p('top', 0, -20), p('bottom', 0, 20)], also: 'screwgate oval' },
   { kind: 'maillon', name: 'Maillon', category: 'Connectors', box: [-13, -23, 13, 23], ports: [p('top', 0, -17), p('bottom', 0, 17)], also: 'quick link' },
   { kind: 'swivel', name: 'Swivel', category: 'Connectors', box: [-11, -25, 11, 25], ports: [p('top', 0, -16), p('bottom', 0, 16)] },
@@ -62,10 +63,22 @@ export const CATALOG: GearType[] = [
   { kind: 'load', name: 'Load', category: 'People & loads', box: [-22, -26, 22, 22], ports: [p('eye', 0, -21)], also: 'mass weight' },
   { kind: 'bag', name: 'Rope bag', category: 'People & loads', box: [-15, -36, 15, 30], ports: [p('eye', 0, -32)], also: 'tackle sack' },
 
+  { kind: 'hand', name: 'Gripping hand', category: 'Site & tools', box: [-15, -13, 15, 13], ports: [p('rope', 0, 0)], also: 'fist hold' },
+  { kind: 'rock', name: 'Loose rock', category: 'Site & tools', box: [-17, -14, 17, 14], ports: [], also: 'rubble stone rockfall' },
+  { kind: 'drill', name: 'Drill', category: 'Site & tools', box: [-62, -20, 40, 48], ports: [p('tip', -60, 0)], also: 'bolting hammer' },
+  { kind: 'radio-node', name: 'Radio node', category: 'Site & tools', box: [-13, -13, 13, 13], ports: [p('line', 0, 0)], also: 'communication repeater' },
+
   { kind: 'number', name: 'Step number', category: 'Marks', box: [-13, -13, 13, 13], ports: [], also: 'callout' },
   { kind: 'correct', name: 'Correct', category: 'Marks', box: [-13, -13, 13, 13], ports: [], also: 'check' },
   { kind: 'avoid', name: 'Avoid', category: 'Marks', box: [-13, -13, 13, 13], ports: [], also: 'cross wrong' },
   { kind: 'caution', name: 'Caution', category: 'Marks', box: [-15, -14, 15, 13], ports: [], also: 'warning triangle' },
+  { kind: 'failure', name: 'Failure', category: 'Marks', box: [-24, -18, 24, 18], ports: [], also: 'break burst' },
+  { kind: 'dot', name: 'Load point', category: 'Marks', box: [-5, -5, 5, 5], ports: [], also: 'pin' },
+  { kind: 'shortened', name: 'Shortened rope', category: 'Marks', box: [-7, -11, 7, 11], ports: [], also: 'break long' },
+  { kind: 'badge-anchor', name: 'Anchor badge', category: 'Marks', box: [-13, -13, 13, 13], ports: [], also: 'role' },
+  { kind: 'badge-load', name: 'Load badge', category: 'Marks', box: [-13, -13, 13, 13], ports: [], also: 'role' },
+  { kind: 'badge-rescuer', name: 'Rescuer badge', category: 'Marks', box: [-13, -13, 13, 13], ports: [], also: 'role hand holding' },
+  { kind: 'radio-reach', name: 'Radio reach', category: 'Marks', box: [-50, -50, 50, 50], ports: [], also: 'range circle' },
 ]
 
 const byKind = new Map(CATALOG.map((t) => [t.kind, t]))
