@@ -71,7 +71,7 @@ export function smooth(nodes: RopeNode[], before?: Vec): RopeNode[] {
     const h = dist(b, c) / (4 * Math.cos(turn / 4) ** 2)
     const p = add(b, mul(way[i], h)), q = sub(c, mul(way[i + 1], h)), m = mid(p, q)
     const via = (from: Vec, by: Vec, to: Vec) => mul(sub(by, mid(from, to)), 0.5)
-    return [{ ...b, bend: via(b, p, m) }, { ...m, ...(b.over ? { over: true } : {}), bend: via(m, q, c) }]
+    return [{ ...b, bend: via(b, p, m) }, { ...m, ...(b.over ? { over: true } : b.under ? { under: true } : {}), bend: via(m, q, c) }]
   })
 }
 /** A rope that leaves a knot the way its strand points, and then bends towards `to`. */
@@ -82,6 +82,8 @@ export const leave = (g: Gear, port: string, to: Vec): RopeNode[] => {
 }
 /** A rope section that passes in front of gear. */
 export const over = (n: RopeNode): RopeNode => ({ ...n, over: true })
+/** A rope section that passes behind gear, such as one side of a carabiner. */
+export const under = (n: RopeNode): RopeNode => ({ ...n, under: true })
 export const step = (title: string, items: Item[], words = ''): Step => ({ id: title, title, text: words, items })
 export const design = (title: string, steps: Step[]): Design => ({ ...newDesign(title), id: title, notes: 'Test case for drawing. Not operational guidance.', steps })
 

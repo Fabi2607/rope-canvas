@@ -1,6 +1,6 @@
 import { KNOTS } from '../model/knots'
-import type { Gear, Item, RopeNode, Vec } from '../model/types'
-import { aim, arrow, at, cord, design, dimension, gear, inset, leave, on, over, portOf, rope, seat, smooth, step, terrain, text, v, type Case } from './kit'
+import type { Gear, Item, Rope, RopeNode, Vec } from '../model/types'
+import { aim, arrow, at, cord, design, dimension, gear, inset, leave, on, over, portOf, rope, seat, smooth, step, terrain, text, under, v, type Case } from './kit'
 
 /** Every tip that Petzl lists under caving, with the facts of the tip and our own drawings and words. */
 const source = 'Caving tech tip' as const
@@ -77,6 +77,11 @@ const slackLoop = (p: Vec, low: number): RopeNode[] => {
   return [at(p.x, p.y, v((p.x - x) / 4, (low - p.y) / 4)), at(x, low, v((KNOT_END.x - x) / 4, (low - KNOT_END.y) / 4)), at(KNOT_END.x, KNOT_END.y)]
 }
 const BOTTOM = 420
+/** A lanyard or foot loop with its own small carabiner in the anchor. It hangs beside the main knot. */
+const clipped = (id: string, rot: number, to: RopeNode, over: Partial<Rope> = {}): Item[] => {
+  const c = seat(`${id}-clip`, 'carabiner', 'top', v(0, 0), { scale: 0.6, rot, flip: rot > 0 })
+  return [c, cord(id, [on(c, 'bottom', v(rot > 0 ? -6 : 12, 10)), to], { start: 'eight-loop', ...over })]
+}
 /** A caver whose harness or chest lies on a point. */
 const caver = (port: string, p: Vec, over: Partial<Gear> = {}) => seat('caver', 'rescuer-hanging', port, p, { scale: 1.25, ...over })
 const stop = (p: Vec) => seat('stop', 'bobbin', 'eye', p, { model: 'petzl-stop', scale: 0.75 })
@@ -85,15 +90,15 @@ const lower = (nodes: RopeNode[] = []) => rope('lower', [on(clip, 'bottom'), ...
 function rebelayDown(): Case {
   const p1 = v(-76, 40), s1 = stop(p1)
   const hang = v(-2, 236), s2 = stop(hang), low = stop(v(-2, 320))
-  const short = (g: Gear, b = v(-8, 10)) => cord('cowstail', [on(clip, 'top', b), on(g, 'harness')], { color: ORANGE })
+  const short = (g: Gear, over: Partial<Rope> = {}) => clipped('cowstail', 35, on(g, 'harness'), { color: ORANGE, ...over })
   const slack = (from: Vec) => rope('upper', [at(from.x, -230), ...slackLoop(v(from.x, 0), 140)], { color })
   const sitting = caver('harness', hang)
   const through = (s: Gear) => [on(s, 'upper'), on(s, 'lower')]
   const lowered = caver('harness', v(-2, 320))
   return tip('rebelay-descent', 'Passing a rebelay on descent', [
-    step('Clip in at the anchor', [WALL, bolt, clip, caver('harness', p1), s1, rope('upper', [at(-76, -230), ...through(s1), ...slackLoop(v(-80, 100), 160)], { color }), lower(), { ...short(caver('harness', p1), v(0, 14)), highlight: true }], 'Level with the anchor, clip the short lanyard to it. Tie off the descender first if both hands are needed.'),
-    step('Move the descender', [WALL, bolt, clip, sitting, { ...s2, highlight: true }, short(sitting), slack(v(-90, 0)), lower([at(-2, 150), ...through(s2), at(-24, 300, v(-12, -5))])], 'Descend until the lanyard takes your weight. Take the descender off and put it on the rope below the anchor.'),
-    step('Take up the slack', [WALL, bolt, clip, sitting, s2, short(sitting), slack(v(-90, 0)), lower([at(-2, 150), ...through(s2), at(-30, 290, v(-16, -8))]), cord('foot-loop', [on(clip, 'top', v(14, 0)), at(portOf(sitting, 'harness').x + 34, portOf(sitting, 'harness').y + 60)], { color: GREEN, label: 'Foot loop' }), arrow('pull', v(-96, 300), v(-96, 250))], 'Stand up and pull the slack through the descender until it holds you. Where the rock is slippery or overhanging, use a foot loop in the anchor or a knee in the slack rope.'),
+    step('Clip in at the anchor', [WALL, bolt, clip, caver('harness', p1), s1, rope('upper', [at(-76, -230), ...through(s1), ...slackLoop(v(-80, 100), 160)], { color }), lower(), ...short(caver('harness', p1), { highlight: true })], 'Level with the anchor, clip the short lanyard to it. Tie off the descender first if both hands are needed.'),
+    step('Move the descender', [WALL, bolt, clip, sitting, { ...s2, highlight: true }, ...short(sitting), slack(v(-90, 0)), lower([at(-2, 150), ...through(s2), at(-24, 300, v(-12, -5))])], 'Descend until the lanyard takes your weight. Take the descender off and put it on the rope below the anchor.'),
+    step('Take up the slack', [WALL, bolt, clip, sitting, s2, ...short(sitting), slack(v(-90, 0)), lower([at(-2, 150), ...through(s2), at(-30, 290, v(-16, -8))]), ...clipped('foot-loop', -35, at(portOf(sitting, 'harness').x + 34, portOf(sitting, 'harness').y + 60), { color: GREEN, label: 'Foot loop' }), arrow('pull', v(-96, 300), v(-96, 250))], 'Stand up and pull the slack through the descender until it holds you. Where the rock is slippery or overhanging, use a foot loop in the anchor or a knee in the slack rope.'),
     step('Unclip', [WALL, bolt, clip, sitting, s2, slack(v(-90, 0)), lower([at(-2, 150), ...through(s2), at(-30, 306, v(-14, -5))]), { ...cord('cowstail', [on(sitting, 'harness', v(-8, 20)), at(-56, 260)], { color: ORANGE }), highlight: true }, gear('brake', 'hand', -30, 306, { rot: 90, scale: 0.9 })], 'Check the descender and the rope. Hold the brake strand, then take the lanyard off the anchor.'),
     step('Go on', [WALL, bolt, clip, lowered, low, slack(v(-90, 0)), lower([...through(low), at(-16, 390, v(-4, 8))]), arrow('down', v(-96, 330), v(-96, 390)), text('free', -166, -170, 'Rope free')], 'Continue down. The rope above the anchor is free for the next person.'),
   ], { shows: ['Foot loop', 'Rope free'] })
@@ -111,11 +116,11 @@ function rebelayUp(): Case {
   const side = caver('chest', v(-66, 170)), c2 = chest(v(-96, 160)), b1 = grip(v(-2, 136)), b2 = grip(v(-92, 40))
   const c3 = chest(v(-88, 170)), hung = caver('chest', v(-88, 170))
   const loop = (y: number) => rope('upper', [at(-84, -230), ...slackLoop(v(-86, y), y + 90)], { color })
-  const short = (g: Gear) => cord('cowstail', [on(clip, 'top', v(-12, 6)), on(g, 'harness')], { color: ORANGE })
+  const short = (g: Gear, over: Partial<Rope> = {}) => clipped('cowstail', 35, on(g, 'harness'), { color: ORANGE, ...over })
   const start = caver('chest', v(0, 60)), c4 = chest(v(0, 60)), b4 = grip(v(8, -60))
   return tip('rebelay-ascent', 'Passing rebelays when ascending ropes', [
-    step('Up to the knot', [WALL, bolt, clip, body, c, b, ...ties(body, b), loop(60), lower(), { ...short(body), highlight: true }], 'Push the hand ascender up to just below the knot, but not against it, so that the cam can still open. Stand in the foot loop, clip the short lanyard to the anchor and take the chest ascender off.'),
-    step('Chest ascender above', [WALL, bolt, clip, side, { ...c2, highlight: true }, b1, ...ties(side, b1), rope('upper', [at(-84, -230), ...slackLoop(v(-96, 160), 204)], { color }), lower(), short(side)], 'Hang from the lanyard and put the chest ascender on the rope above the anchor.'),
+    step('Up to the knot', [WALL, bolt, clip, body, c, b, ...ties(body, b), loop(60), lower(), ...short(body, { highlight: true })], 'Push the hand ascender up to just below the knot, but not against it, so that the cam can still open. Stand in the foot loop, clip the short lanyard to the anchor and take the chest ascender off.'),
+    step('Chest ascender above', [WALL, bolt, clip, side, { ...c2, highlight: true }, b1, ...ties(side, b1), rope('upper', [at(-84, -230), ...slackLoop(v(-96, 160), 204)], { color }), lower(), ...short(side)], 'Hang from the lanyard and put the chest ascender on the rope above the anchor.'),
     step('Hand ascender above', [WALL, bolt, clip, hung, c3, { ...b2, highlight: true }, ...ties(hung, b2), rope('upper', [at(-94, -230), ...slackLoop(v(-88, 170), 222)], { color }), lower(), arrow('pull', v(-150, 200), v(-150, 260))], 'Move the hand ascender above the chest ascender. Pull the slack rope through until both hold you, check that they lock, then take off the lanyard and climb on.'),
     step('Starting on a slanting rope', [terrain('roof', 'rock', [[-280, -180], [120, -180], [90, -150], [-20, -140], [-100, -60], [-280, -50]]), terrain('floor', 'rock', [[-280, 190], [-120, 186], [-60, 200], [120, 206], [120, 240], [-280, 240]]),
       start, c4, b4, ...ties(start, b4), rope('rope', [at(24, -146), on(b4, 'rope'), on(c4, 'rope'), ...smooth([at(5, 96), at(-22, 118), at(-230, 60)], v(2, 70))], { color }), gear('far', 'hanger', -236, 56, { rot: 90, scale: 0.7 })], 'Where the rope comes in at an angle from below, lead it over one leg. The rope then runs straight into the chest ascender.'),
@@ -184,28 +189,26 @@ function tyingOff(): Case {
   const top: RopeNode[] = [at(-24, -170), on(device, 'lower'), on(device, 'upper')]
   const brake = seat('harness-clip', 'carabiner-braking', 'top', eye, { scale: 1.5 })
   const plain = seat('harness-clip', 'carabiner-lock', 'top', eye, { scale: 1.5 })
-  const extra = gear('extra', 'carabiner-pear', 4, 66, { scale: 1.9, rot: 80 })
-  const s = portOf(brake, 'spur')
+  const extra = seat('extra', 'carabiner-pear', 'top', eye, { scale: 1.6, rot: 84 })
   const line = (...nodes: RopeNode[]) => {
     // Smooth from where the rope leaves the upper wheel.
     const [lead, ...rest] = smooth([at(30, -51), ...nodes], v(10, -56))
     return rope('rope', [...top, lead, ...rest], { color })
   }
   const hand = (x: number, y: number, rot = 90) => gear('hand', 'hand', x, y, { rot, scale: 1.7 })
-  // Front to the spur, round it, up the left side and behind the device to the right.
-  const toSpur: RopeNode[] = [over(at(40, -34)), over(at(6, 24)), over(at(s.x - 7, s.y - 8)), over(at(s.x + 2, s.y + 12))]
-  const behind: RopeNode[] = [over(at(-34, 20)), at(-28, -18), at(24, -8)]
-  const through: RopeNode[] = [over(at(28, -20)), over(at(16, 48)), over(at(0, 58)), over(at(-24, 46))]
+  // Down across the front, behind the spur, and up in front of it. Then behind the device to the right.
+  const toSpur: RopeNode[] = [over(at(40, -34)), over(at(6, 24)), under(at(-51, 78)), at(-24, 98)]
+  const behind: RopeNode[] = [at(-34, 34), at(-28, -18), at(24, -8)]
   return tip('tying-off-the-stop', 'Tying off the STOP descender', [
-    step('Quick: round the spur', [device, brake, line(over(at(40, -34)), over(at(6, 24)), over(at(s.x - 7, s.y - 4)), at(s.x + 6, s.y + 16), at(54, 180)), hand(40, 164, 60)], 'A quick tie-off is for short stops where a slip would do no harm, such as clipping in at an anchor. With a braking carabiner, lead the brake strand across the front and round its spur.'),
+    step('Quick: round the spur', [device, brake, line(...toSpur, at(54, 180)), hand(40, 164, 60)], 'A quick tie-off is for short stops where a slip would do no harm, such as clipping in at an anchor. With a braking carabiner, lead the brake strand across the front and round its spur.'),
     step('Quick: behind the device', [device, brake, line(...toSpur, ...behind, at(52, 60), at(58, 200)), correct(110, -60)], 'Lead the rope up again and behind the descender, and pull it down tight. Stay with your weight on the descender, so that the loop cannot come loose.'),
     step('Quick, without spur: loop', [device, plain, line(at(34, 0), over(at(30, 60)), over(at(-10, 84)), at(-56, 40), at(-50, -70), at(10, -120), at(74, -80), at(60, 40), at(64, 200))], 'STOP made before 2019, without a braking carabiner: lead the brake strand under the handle and lay a loop over the top of the descender.'),
     step('Quick, without spur: tight', [device, plain, line(at(34, 0), over(at(30, 50)), over(at(-8, 74)), at(-46, 36), at(-30, -14), at(24, -10), at(56, 60), at(62, 200)), correct(110, -60)], 'Pull the loop down behind the descender until it is tight.'),
-    step('Quick, extra carabiner', [device, plain, extra, line(...through, over(at(-34, 14)), at(-26, -20), at(24, -10), at(54, 60), at(60, 200)), correct(110, -60)], 'STOP made since 2019, without a braking carabiner: clip an extra carabiner to the descender. Lead the rope through it, then up and behind the descender.'),
-    step('Hands free: twice round', [device, brake, line(...toSpur, ...behind, over(at(44, 20)), over(at(s.x - 8, s.y - 4)), over(at(s.x + 6, s.y + 18)), over(at(-44, 10)), at(-36, -34), at(26, -24), at(60, 60), at(66, 200)), correct(110, -60)], 'Where a slip could end in a fall, use a complete tie-off. With a braking carabiner, take the rope round the spur and behind the descender a second time.'),
-    step('Hands free: loop through the carabiner', [device, plain, line(at(64, 0), at(50, 92), over(at(0, 104)), over(at(-70, 92)), over(at(-92, 112)), over(at(-70, 130)), at(0, 128), at(96, 160)), arrow('push', v(30, 150), v(-60, 154))], 'Without a braking carabiner, push a loop of the brake strand through the carabiner on the harness.'),
-    step('Hands free: loop over the top', [device, plain, line(over(at(38, 10)), over(at(16, 84)), over(at(-8, 92)), over(at(-30, 40)), over(at(12, 4)), at(44, -30), at(0, -104), at(-44, -40), over(at(-40, 64)), at(-6, 102), at(90, 160)), correct(110, -60)], 'Open the loop, put it over the top of the descender and pull it tight.'),
-  ], { simplified: 'One drawing stands for all versions of the STOP. A rope through a carabiner is drawn in front of it. With the extra carabiner, the complete tie-off adds the loop over the top as well.' })
+    step('Quick, extra carabiner', [device, plain, extra, line(over(at(30, -20)), over(at(6, 34)), under(at(-44, 70)), at(-46, 10), at(-26, -24), at(24, -10), at(54, 60), at(60, 200)), correct(110, -60)], 'STOP made since 2019, without a braking carabiner: clip an extra carabiner to the descender. Lead the rope through it, then up and behind the descender.'),
+    step('Hands free: twice round', [device, brake, line(...toSpur, ...behind, over(at(44, 20)), over(at(0, 56)), under(at(-54, 88)), at(-24, 108), at(-46, 30), at(-36, -34), at(26, -24), at(60, 60), at(66, 200)), correct(110, -60)], 'Where a slip could end in a fall, use a complete tie-off. With a braking carabiner, take the rope round the spur and behind the descender a second time.'),
+    step('Hands free: loop through the carabiner', [device, plain, line(at(64, 0), at(50, 92), under(at(0, 106)), at(-70, 92), at(-92, 110), under(at(-70, 126)), at(0, 122), at(96, 160)), arrow('push', v(30, 150), v(-60, 154))], 'Without a braking carabiner, push a loop of the brake strand through the carabiner on the harness.'),
+    step('Hands free: loop over the top', [device, plain, line(at(46, 20), at(30, 88), under(at(0, 102)), at(-38, 70), at(-40, 0), at(-20, -34), at(30, -30), over(at(44, 4)), over(at(0, 46)), under(at(-44, 100)), at(0, 120), at(90, 160)), correct(110, -60)], 'Open the loop, put it over the top of the descender and pull it tight.'),
+  ], { simplified: 'One drawing stands for all versions of the STOP. With the extra carabiner, the complete tie-off adds the loop over the top as well.' })
 }
 
 // ---- one ascender or two
@@ -269,12 +272,12 @@ const majorAxis = (): Item[] => [gear('clip', 'carabiner-lock', 0, 0, { scale: 2
 const warned = (names: string[], columns = 3): Item[] => [...directions(names, columns), caution((Math.min(columns, names.length) - 1) * 170 + 84, (Math.ceil(names.length / columns) - 1) * 180 + 70)]
 
 /** Carabiners side by side, each holding the same thing. */
-function choices(list: [label: string, kind: string][], hold: (clip: Gear, i: number) => Item[]): Item[] {
+function choices(list: [label: string, kind: string, model?: string][], hold: (clip: Gear, i: number) => Item[]): Item[] {
   const wide = (label: string) => Math.max(...label.split('\n').map((l) => l.length)) * 9
   const gap = Math.max(110, ...list.map(([label]) => wide(label) + 24))
-  return list.flatMap(([label, kind], i) => {
+  return list.flatMap(([label, kind, model], i) => {
     const eye = v(i * gap, 0)
-    const c = seat(`clip${i}`, kind, 'top', eye, { scale: 1.3 })
+    const c = seat(`clip${i}`, kind, 'top', eye, { scale: 1.3, ...(model && { model }) })
     return [seat(`bolt${i}`, 'hanger', 'eye', eye, { scale: 1.1 }), c, ...hold(c, i), text(`name${i}`, eye.x - wide(label) * 0.46, 204, label)]
   })
 }
@@ -292,15 +295,18 @@ function ropeToAnchor(): Case {
   const knot = gear('knot', 'double-eight', 10, 170)
   const clips = [a, b].map((p, i) => seat(`clip${i}`, 'carabiner-lock', 'top', p, { rot: aim(p, v(10, 150)), scale: 1.2 }))
   const bolts = [a, b].map((p, i) => seat(`bolt${i}`, 'hanger', 'eye', p))
-  const turned = (x: number, flip: boolean) => { const c = seat(`clip${x}`, 'carabiner-lock', 'top', v(x, 0), { scale: 1.5, flip, rot: flip ? 0 : 180 }); return c }
-  const held = (x: number, flip: boolean): Item[] => { const c = { ...turned(x, flip), rot: 0, y: 23.5 * 1.5 }; return [seat(`bolt${x}`, 'hanger', 'eye', v(x, 0)), c, rope(`rope${x}`, [on(c, 'bottom'), at(x, 200)], { start: 'eight-loop' })] }
+  /** The sleeve closes towards the nose. With the nose down, gravity holds it closed. */
+  const held = (x: number, noseUp: boolean): Item[] => {
+    const c = seat(`clip${x}`, 'carabiner-lock', noseUp ? 'bottom' : 'top', v(x, 0), { scale: 1.5, rot: noseUp ? 180 : 0 })
+    return [seat(`bolt${x}`, 'hanger', 'eye', v(x, 0)), c, rope(`rope${x}`, [on(c, noseUp ? 'top' : 'bottom'), at(x, 200)], { start: 'eight-loop' })]
+  }
   return tip('carabiners-for-anchors', 'Choice of carabiners for attaching the rope to the anchor', [
     step('Rope on two anchors', [...bolts, ...clips, knot, ...clips.map((c, i) => rope(`ear${i}`, [on(knot, `leg${i + 1}`, v(4, 0)), on(c, 'bottom', v(-4, 0)), on(knot, `leg${i + 1}`)])), rope('down', [on(knot, 'line1'), at(13, 320)]), rope('in', leave(knot, 'line2', v(-110, 256)))], 'These carabiners stay in place for a long time and are hard to watch. Several items often hang in them, and some anchors are reached with one hand only.'),
     step('Main risks', warned(['open', 'minor', 'three', 'edge', 'lever', 'squeeze']), 'Gate open, loaded across, in three directions, over an edge, as a lever, or squeezed against the rock.'),
-    step('Light: aluminium, screw sleeve', choices([['OK', 'carabiner-lock'], ['WILLIAM', 'carabiner-pear'], ['ATTACHE', 'carabiner-pear'], ["Am'D", 'carabiner-d'], ['SPIRIT', 'carabiner-d']], knotted), 'A screw sleeve is locked once, at the end, and works with one hand. Choose the shape for what is attached.'),
-    step('Robust: steel, screw sleeve', choices([['OXAN', 'carabiner-lock'], ['VULCAN', 'carabiner-d']], knotted), 'Steel stands up to heavy systems and frequent use.'),
-    step('Sleeve and vibration', [...held(0, true), gear('shake', 'caution', -76, 30, { scale: 1.4 }), arrow('undo', v(-34, 64), v(-34, 22)), ...held(150, false), gear('ok', 'correct', 206, 30, { scale: 1.3 })], 'Vibration can unscrew a sleeve. Turn the carabiner so that gravity closes the sleeve instead of opening it.'),
-  ], { shows: ['WILLIAM', 'VULCAN'], simplified: 'Our symbols show the shape of each model, not its details.' })
+    step('Light: aluminium, screw sleeve', choices([['OK', 'carabiner-lock', 'petzl-ok-screw'], ['WILLIAM', 'carabiner-pear', 'petzl-william-screw'], ['ATTACHE', 'carabiner-pear', 'petzl-attache'], ["Am'D", 'carabiner-d', 'petzl-amd-screw'], ['SPIRIT', 'carabiner-d']], knotted), 'A screw sleeve is locked once, at the end, and works with one hand. Choose the shape for what is attached.'),
+    step('Robust: steel, screw sleeve', choices([['OXAN', 'carabiner-lock', 'petzl-oxan-screw'], ['VULCAN', 'carabiner-d', 'petzl-vulcan-screw']], knotted), 'Steel stands up to heavy systems and frequent use.'),
+    step('Sleeve and vibration', [...held(0, true), gear('shake', 'caution', -76, 30, { scale: 1.4 }), arrow('undo', v(-42, 22), v(-42, 64)), ...held(150, false), gear('ok', 'correct', 206, 30, { scale: 1.3 })], 'Vibration can unscrew a sleeve. Turn the carabiner so that gravity closes the sleeve instead of opening it.'),
+  ], { shows: ['WILLIAM', 'VULCAN'], simplified: 'The SPIRIT with a screw sleeve is drawn as a general D shape.' })
 }
 function hauling(): Case {
   const pulleyOn = (c: Gear, i: number) => { const p = seat(`pulley${i}`, 'pulley', 'eye', portOf(c, 'bottom'), { scale: 1.1 }); return [p, rope(`rope${i}`, [at(p.x - 16, 178), on(p, 'wheel'), at(p.x + 16, 178)])] }
@@ -314,20 +320,20 @@ function hauling(): Case {
     return [c, p, load, small, rope(`main${x}`, [on(load, 'eye'), on(p, 'wheel'), at(p.x + 14, 210)], { color }), rope(`second${x}`, [at(x + light, y), on(small, 'eye')], { start: 'eight-loop' }), gear(`mark${x}`, good ? 'correct' : 'caution', x + 66, 20, { scale: 1.4 })]
   }
   return tip('carabiners-for-hauling', 'Choice of carabiners for hauling systems and pulley attachment', [
-    step('Pulley in line', choices([['OK', 'carabiner-lock']], pulleyOn), 'Hauling needs good pulleys that hang exactly in line with the load.'),
+    step('Pulley in line', choices([['OK', 'carabiner-lock', 'petzl-ok-screw']], pulleyOn), 'Hauling needs good pulleys that hang exactly in line with the load.'),
     step('Main risks', warned(['open', 'minor', 'three', 'wide', 'sleeve']), 'Gate open, loaded across, in three directions, held off by a wide item, or pressed on the sleeve.'),
-    step('In line or roomy', choices([['OK: in line', 'carabiner-lock'], ['WILLIAM: roomy', 'carabiner-pear'], ['ATTACHE: roomy', 'carabiner-pear']], pulleyOn), 'A symmetrical carabiner keeps wide pulleys in line. A pear-shaped one has room for several items.'),
+    step('In line or roomy', choices([['OK: in line', 'carabiner-lock', 'petzl-ok-screw'], ['WILLIAM: roomy', 'carabiner-pear', 'petzl-william-screw'], ['ATTACHE: roomy', 'carabiner-pear', 'petzl-attache']], pulleyOn), 'A symmetrical carabiner keeps wide pulleys in line. A pear-shaped one has room for several items.'),
     step('Heavier load on the spine', [...two(0, false), ...two(190, true)], 'With several items in one carabiner, the heavier load goes on the spine side and the lighter one on the gate side.'),
-  ], { shows: ['OK', 'WILLIAM: roomy'], simplified: 'Our symbols show the shape of each model, not its details.' })
+  ], { shows: ['OK', 'WILLIAM: roomy'] })
 }
 function lanyardEnd(): Case {
   const lanyard = (c: Gear, i: number) => [cord(`lanyard${i}`, [on(c, 'bottom'), at(c.x, 180)], { color: ORANGE, weight: 'rope', start: 'eight-loop' })]
   return tip('carabiners-for-lanyards', 'Choice of lanyard end carabiner for a rock climbing or via ferrata lanyard', [
-    step('End of the lanyard', choices([["Am'D", 'carabiner-d']], lanyard), 'This carabiner moves from anchor to anchor all the time. It has to be quick to clip and fit anchors of many sizes.'),
+    step('End of the lanyard', choices([["Am'D", 'carabiner-d', 'petzl-amd-triact']], lanyard), 'This carabiner moves from anchor to anchor all the time. It has to be quick to clip and fit anchors of many sizes.'),
     step('Main risks', warned(['open', 'minor', 'edge', 'lever', 'squeeze']), 'Gate open, loaded across, over an edge, as a lever, or squeezed against the rock.'),
-    step('Caving and climbing', choices([["Am'D\nTWIST-LOCK", 'carabiner-d'], ["Am'D TWIST-LOCK\n+ TANGA", 'carabiner-d'], ['SPIRIT SCREW-LOCK\n+ STRING', 'carabiner-d']], lanyard), 'A twist sleeve is a good balance of speed and security. A screw sleeve is more reliable in mud, sand and ice, but must not be forgotten. TANGA and STRING hold the carabiner in position.'),
+    step('Caving and climbing', choices([["Am'D\nTWIST-LOCK", 'carabiner-d', 'petzl-amd-triact'], ["Am'D TWIST-LOCK\n+ TANGA", 'carabiner-d', 'petzl-amd-triact'], ['SPIRIT SCREW-LOCK\n+ STRING', 'carabiner-d']], lanyard), 'A twist sleeve is a good balance of speed and security. A screw sleeve is more reliable in mud, sand and ice, but must not be forgotten. TANGA and STRING hold the carabiner in position.'),
     step('Via ferrata', choices([['VERTIGO WIRE-LOCK\n+ STRING', 'carabiner-pear'], ['SCORPIO EASHOOK', 'carabiner-pear']], lanyard), 'On a cable the carabiner needs a wide opening and a quick double-action lock. One of the two arms always stays clipped in.'),
-  ], { shows: ['TWIST-LOCK', 'SCORPIO EASHOOK'], simplified: 'Our symbols show neither the positioning accessories nor the special via ferrata locks.' })
+  ], { shows: ['TWIST-LOCK', 'SCORPIO EASHOOK'], simplified: 'The SPIRIT with a screw sleeve is drawn as a general D shape. Our symbols show neither the positioning accessories nor the special via ferrata locks.' })
 }
 function dangerousLoading(): Case {
   const big = (kind = 'carabiner-lock', over: Partial<Gear> = {}) => seat('clip', kind, 'top', v(0, 0), { scale: 2, ...over })
@@ -340,10 +346,10 @@ function dangerousLoading(): Case {
   const sleeve = big('carabiner-lock'), rub = big('carabiner-lock')
   return tip('dangerous-loading', 'Examples of dangerous carabiner loading', [
     step('Gate open', [anchor, open, load(open), caution(80, 40), text('kn', 60, 90, '30 %', { bold: true })], 'Something caught in the gate, or rock, rope or gear pressing on it, can open it. An open carabiner holds about 30 % of its strength, for example 7 kN instead of 27 kN.'),
-    step('Across the minor axis', [cord('sling', [at(0, -110), at(0, 38)], { weight: 'rope', end: 'eight-loop' }), turned, rope('rope', [at(0, 78), at(0, 230)], { start: 'eight-loop' }), caution(90, 10), text('kn', 80, 60, '35 %', { bold: true })], 'The carabiner has turned on its side. It holds about 35 % of its strength, for example 8 kN instead of 27 kN.'),
-    step('Several directions', [three, rope('up', [at(0, -120), at(0, -7)], { end: 'eight-loop' }), rope('left', [at(-8, 87), at(-100, 190)], { start: 'eight-loop' }), rope('right', [at(8, 87), at(100, 190)], { start: 'eight-loop' }), caution(80, 20)], 'Three loads pull at the same time. How much strength is lost depends on the angles between them.'),
+    step('Across the minor axis', [cord('sling', [at(0, -110), at(0, 41)], { weight: 'rope', end: 'eight-loop' }), turned, rope('rope', [at(0, 79), at(0, 230)], { start: 'eight-loop' }), caution(90, 10), text('kn', 80, 60, '35 %', { bold: true })], 'The carabiner has turned on its side. It holds about 35 % of its strength, for example 8 kN instead of 27 kN.'),
+    step('Several directions', [three, rope('up', [at(0, -120), at(0, -7)], { end: 'eight-loop' }), rope('left', [at(-9, 85), at(-100, 190)], { start: 'eight-loop' }), rope('right', [at(9, 85), at(100, 190)], { start: 'eight-loop' }), caution(80, 20)], 'Three loads pull at the same time. How much strength is lost depends on the angles between them.'),
     step('Over an edge', [terrain('edge', 'rock', [[-120, 24], [0, 20], [18, 36], [10, 220], [-120, 220]]), anchor, over, load(over), caution(110, 20), text('kn', 100, 70, '30 %', { bold: true })], 'The edge bends the carabiner. It holds about 30 % of its strength, for example 6 kN instead of 23 kN. Where exactly the edge lies makes a great difference.'),
-    step('Load on the gate side', [anchor, pear, rope('rope', [at(22, 88), at(22, 220)], { start: 'eight-loop' }), caution(90, 30), text('kn', 80, 80, '30 %', { bold: true })], 'A carabiner is strongest with the load close to the spine. On the gate side, a pear-shaped one holds about 30 %, for example 7 kN instead of 27 kN.'),
+    step('Load on the gate side', [anchor, pear, rope('rope', [at(18, 92), at(18, 220)], { start: 'eight-loop' }), caution(90, 30), text('kn', 80, 80, '30 %', { bold: true })], 'A carabiner is strongest with the load close to the spine. On the gate side, a pear-shaped one holds about 30 %, for example 7 kN instead of 27 kN.'),
     step('As a lever', [terrain('wall', 'rock', [[-110, -80], [-36, -76], [-40, 120], [-110, 120]]), seat('bolt', 'hanger', 'eye', v(-24, -2), { scale: 1.2 }), lever, rope('rope', [on(lever, 'bottom'), at(portOf(lever, 'bottom').x, 200)], { start: 'eight-loop' }), caution(100, -30)], 'The carabiner stands off the anchor and is bent. It can hold less than 30 % of its strength, and the anchor can be damaged too.'),
     step('Pressure on the sleeve', [terrain('wall', 'rock', [[28, -80], [110, -80], [110, 220], [34, 220]]), anchor, sleeve, load(sleeve), arrow('press', v(86, 47), v(36, 47)), caution(-70, 40), text('kn', -96, 90, '1 kN', { bold: true })], 'The sleeve is the weakest part. The European standards ask for 1 kN against pressure from outside, a force that is easily reached.'),
     step('Rubbing on the sleeve', [anchor, rub, load(rub), rope('moving', [at(36, -90), at(32, 160)], { color }), arrow('up', v(62, 90), v(62, 10)), caution(-70, 40)], 'A rope or the rock rubbing along the sleeve can unscrew it and open the gate.'),
