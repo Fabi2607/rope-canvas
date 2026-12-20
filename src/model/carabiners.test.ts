@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { CARABINERS, FRAMES, carabiner } from './carabiners'
-import { PETZL_CARABINERS } from './products'
+import { PETZL_CARABINERS, PETZL_FRAMES } from './petzl'
 
 const size = (id: string) => { const [l, t, r, b] = PETZL_CARABINERS.find((p) => p.id === `petzl-${id}`)!.box; return { wide: r - l, long: b - t } }
 
-describe.each(Object.entries(FRAMES))('frame %s', (_, frame) => {
+describe.each(Object.entries({ ...FRAMES, ...PETZL_FRAMES }))('frame %s', (_, frame) => {
   const c = carabiner(frame)
   it('has its ports on the load axis, its real length apart, and the gate on the right', () => {
     const [top, bottom] = c.ports

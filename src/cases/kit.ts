@@ -3,6 +3,9 @@ import { shapeOf } from '../model/products'
 import { newDesign, newGear, newRope } from '../model/ops'
 import type { Arrow, Design, Gear, Inset, Item, Rope, RopeNode, Step, Terrain, Text, Vec } from '../model/types'
 
+export const GROUPS = ['Hauling and lowering', 'Anchors and connectors', 'Caving: moving on rope', 'Caving: rigging and knots', 'Caving: choosing carabiners', 'Symbols and communication', 'Tensioning a tyrolean', 'Tyrolean: sag under load', 'Tyrolean: fall tests'] as const
+export type Group = (typeof GROUPS)[number]
+
 /**
  * A reference figure as a test case. Cases show the same technique with our own symbols
  * and our own layout; the reference artwork is not reproduced.
@@ -12,6 +15,9 @@ export interface Case {
   source: 'Cave rescue handbook' | 'Tyrolean tech tip' | 'Caving tech tip'
   /** Figure number, section, or title where the source has no numbers. */
   figure: string
+  /** Where it stands in the examples library, and the source shown there. */
+  group: Group
+  credit: string
   design: Design
   /** Words and values from the figure that have to appear in the drawing. */
   shows: string[]

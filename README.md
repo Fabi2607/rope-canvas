@@ -24,9 +24,29 @@ npm run dev                       # development server
 npm run check                     # types, lint, unit tests, build, end-to-end tests
 npm run cases                     # draws the reference cases into cases-out/index.html
 npm run build && npm run preview  # production build, with offline support
+npm run build:public              # the same without third-party content, in dist-public/
 ```
 
 Offline support comes from a service worker, so it needs the production build served over HTTPS or localhost. After the first visit the app opens without a network.
+
+## Choosing what a build contains
+
+`npm run build` includes everything. `CONTENT` selects the parts that show other companies' products or retell their publications:
+
+| Part | Contents |
+|---|---|
+| `petzl-products` | Petzl products in the symbol library |
+| `petzl-caving-tips` | Examples after Petzl's caving tech tips |
+| `petzl-tyrolean-tips` | Examples after Petzl's tyrolean tech tip |
+| `handbook` | Examples after the Cave Rescue handbook |
+
+```bash
+CONTENT=petzl-products npm run build           # only this part
+CONTENT=petzl-products,handbook npm run build  # several
+CONTENT=none npm run dev                       # also works for the development server
+```
+
+**To publish, use `npm run build:public` and upload `dist-public/`, never `dist/`.** It contains none of these parts. A design that uses a left-out product shows the generic symbol and keeps the product in its file.
 
 ## Keys
 

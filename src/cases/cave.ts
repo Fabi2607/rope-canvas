@@ -3,6 +3,7 @@ import { arrow, at, cord, design, dimension, gear, inset, legs, on, portOf, rope
 
 /** Cases from the sample pages of the cave rescue handbook. */
 const source = 'Cave rescue handbook' as const
+const credit = (figure: number) => `Cave Rescue handbook, figure ${figure}`
 const GREEN = '#4caf50', BLUE = '#2196d3', ORANGE = '#f0932b', GREY = '#a9afb5'
 
 // ---- 17: carabiner strength by direction
@@ -11,7 +12,7 @@ function carabinerStrength(): Case {
   const pins = (a: Vec, b: Vec) => [gear('pin1', 'dot', a.x, a.y, { scale: 1.8 }), gear('pin2', 'dot', b.x, b.y, { scale: 1.8 })]
   const along = [...pins(v(-53, 0), v(58, 0)), arrow('left', v(-92, 0), v(-150, 0)), arrow('right', v(92, 0), v(150, 0))]
   return {
-    id: 'carabiner-strength', source, figure: '17',
+    id: 'carabiner-strength', group: 'Anchors and connectors', source, figure: '17', credit: credit(17),
     design: design('Minimum strength of a non-locking carabiner', [
       step('Along the major axis', [big(), ...along, text('kn', -24, 84, '20 kN', { bold: true }), gear('pin', 'dot', 70, 80, { label: 'd = 12 mm', scale: 1.8 })], 'The bars pull at both ends of the closed carabiner. The standard asks for at least 20 kN.'),
       step('Across the minor axis', [big(), ...pins(v(0, -22), v(0, 22)), arrow('up', v(0, -52), v(0, -105)), arrow('down', v(0, 52), v(0, 105)), text('kn', 60, 84, '7 kN', { bold: true })], 'The bars pull on the spine and the gate. The standard asks for at least 7 kN.'),
@@ -30,7 +31,7 @@ function loadingDirections(): Case {
     return [h, seat('clip', kind, 'top', portOf(h, 'eye'), { scale: 2, rot, ...over })]
   }
   return {
-    id: 'loading-directions', source, figure: '18',
+    id: 'loading-directions', group: 'Anchors and connectors', source, figure: '18', credit: credit(18),
     design: design('Loading directions with unknown strength', [
       step('Pulled three ways', [clip(), gear('p1', 'dot', 0, -38, { scale: 1.5 }), gear('p2', 'dot', -12, 34, { scale: 1.5 }), gear('p3', 'dot', 12, 34, { scale: 1.5 }), arrow('a', v(0, -62), v(0, -110)), arrow('b', v(-24, 56), v(-62, 92)), arrow('c', v(24, 56), v(62, 92)), warn(-74, -40)], 'Three loads pull on the carabiner at once.'),
       step('Bent over an edge', [terrain('edge', 'rock', [[-90, 0], [-14, -2], [-2, 12], [-8, 120], [-90, 120]]), ...hung(-25), arrow('a', v(40, 60), v(40, 110)), warn(70, -40)], 'The spine lies on a rock edge and is bent by the load.'),
@@ -47,7 +48,7 @@ function legend(): Case {
   const row = (i: number, words: string) => text(`t${i}`, 70, 5 + i * 56, words)
   const sample = (id: string, y: number, color: string) => rope(id, [at(34, y + 26), at(4, y, v(6, -6)), at(-40, y - 4)], { color, start: 'eight-stopper' })
   return {
-    id: 'legend', source, figure: '46',
+    id: 'legend', group: 'Symbols and communication', source, figure: '46', credit: credit(46),
     design: design('Symbols used', [step('Legend', [
       gear('ok', 'correct', 0, 0, { scale: 1.6 }), row(0, 'Correct step'),
       gear('no', 'avoid', 0, 56, { scale: 1.6 }), row(1, 'Avoid: dangerous'),
@@ -71,7 +72,7 @@ function loadSharing(): Case {
   const bights = (...both: Points[]) => both.map((p, i) => rope(`bight${i}`, smooth(p.map(([x, y]) => at(x, y))), { color: [GREEN, ORANGE][i] }))
   const mirrored = (p: Points) => p.map(([x, y]): [number, number] => [-x, y])
   return {
-    id: 'load-sharing-anchor', source, figure: '51',
+    id: 'load-sharing-anchor', group: 'Anchors and connectors', source, figure: '51', credit: credit(51),
     design: design('Tying a load-sharing anchor', [
       step('Gather the loops', [...held, ...bights([[-5, 160], [-15, 215], [0, 252], [15, 215], [5, 160]], [[-2, 160], [-7, 212], [0, 238], [7, 212], [2, 160]])], 'Pull the sling down between the three points and hold all strands together.'),
       step('Pass the bight in front', [...held, ...bights([[6, 160], [34, 176], [72, 178], [96, 198], [72, 216], [26, 208], [-6, 160]], [[4, 160], [34, 185], [68, 188], [82, 198], [68, 206], [32, 200], [-2, 160]]), arrow('turn', v(80, 226), v(-70, 190), '', { bend: v(0, 26) })], 'Lead the bight across the front of the strands.'),
@@ -101,7 +102,7 @@ function badlyEqualised(): Case {
     arrow('run', v(-84, 124), v(-18, 186), '', { bend: v(-10, 22) }), inset('detail', v(0, 152), v(-190, 220), 78, 2.4),
   ]
   return {
-    id: 'badly-equalised-anchor', source, figure: '52',
+    id: 'badly-equalised-anchor', group: 'Anchors and connectors', source, figure: '52', credit: credit(52),
     design: design('A point failing on a badly equalised anchor', [
       step('Loop through three points', [...a.gear, rope('loop', [on(l, 'bottom', v(0, 14)), on(c, 'bottom', v(0, 14)), on(r, 'bottom', v(0, 190)), on(l, 'bottom')])], 'A sling runs through all three carabiners.'),
       step('Strands pulled down', [...a.gear, ...legs(a.clips, M)], 'The strands between the points are pulled down to one place.'),
@@ -130,7 +131,7 @@ function counterweight(): Case {
   const high = seat('stretcher', 'stretcher', 'master', v(22, FLOOR - 180))
   const down = (s: typeof low) => rope('main', [on(s, 'master'), on(top, 'wheel'), on(other, 'harness')], { start: 'eight-loop', end: 'eight-loop' })
   return {
-    id: 'counterweight-haul', source, figure: '94',
+    id: 'counterweight-haul', group: 'Hauling and lowering', source, figure: '94', credit: credit(94),
     design: design('Opening steps of a counterweight haul', [
       step('Rope down the shaft', [ground, ...base, controller, bag, cowstail, bagCord, rope('main', [at(62, FLOOR - 4, v(-10, 7.5)), at(22, FLOOR - 34), on(top, 'wheel'), on(controller, 'hand')]), gear('n', 'number', -130, 560, { label: '1' }), text('floor-name', -160, FLOOR - 10, 'Shaft floor')], 'The controller hangs at the anchor. The rope runs over the pulley down to the shaft floor.'),
       step('Stretcher attached', [ground, ...base, controller, other, cowstail, low, gear('attendant', 'rescuer-standing', -104, FLOOR - 73), down(low), gear('n', 'number', -130, 500, { label: '2' }), inset('detail', v(0, 165), v(-190, 110), 66, 2), arrow('turn', v(-220, 206), v(-160, 206), '90°', { bend: v(0, 12) }), arrow('up', v(80, 470), v(80, 400)), text('state', -40, FLOOR + 44, 'STRETCHER ATTACHED', { bold: true })], 'The stretcher is tied to the rope. The counterweight is tied to the other strand.'),
@@ -159,7 +160,7 @@ function shaftExit(): Case {
   const rubble = [[612, 388], [636, 404], [592, 384], [655, 426], [628, 432], [650, 456]].map(([x, y], i) => gear(`rubble${i}`, 'rock', x, y, { rot: i * 50 }))
   const falling = [[690, 560], [676, 650], [700, 740]].flatMap(([x, y], i) => [gear(`fall${i}`, 'rock', x, y, { rot: i * 70 }), arrow(`speed${i}`, v(x, y - 56), v(x, y - 22), '', { style: 'line' })])
   return {
-    id: 'shaft-exit', source, figure: '120',
+    id: 'shaft-exit', group: 'Hauling and lowering', source, figure: '120', credit: credit(120),
     design: design('Z-rig at a shaft exit with loose rock', [step('Not usable here', [
       terrain('roof', 'rock', [[0, 0], [560, 6], [556, 90], [572, 170], [420, 190], [200, 186], [0, 196]]),
       terrain('floor', 'rock', [[0, 404], [160, 398], [420, 404], [570, 396], [640, 440], [650, 560], [640, 700], [654, 960], [0, 960]]),
@@ -178,7 +179,7 @@ function shaftExit(): Case {
 function notch(): Case {
   const block = (id: string, cut: [number, number][]) => terrain(id, 'cave', [[-200, -110], [0, -110], [0, -8], [-130, -8], [-136, 0], [-130, 8], ...cut, [0, 110], [-200, 110]])
   return {
-    id: 'glue-in-notch', source, figure: '157',
+    id: 'glue-in-notch', group: 'Anchors and connectors', source, figure: '157', credit: credit(157),
     design: design('Notch for the eye of a glue-in anchor', [
       step('Hole drilled', [block('rock', [[0, 8], [0, 30], [-24, 30], [-24, 40], [0, 40]]), dimension('depth', v(-24, 134), v(0, 134), ''), text('d', -78, 162, '6 mm < D < 10 mm')], 'The main hole is finished. A thinner bit, 6 to 10 mm, starts a second hole below it.'),
       step('Cut the notch', [block('rock', [[-24, 8], [-24, 46], [0, 46]]), seat('drill', 'drill', 'tip', v(-16, 36), { rot: 45, scale: 1.6 }), arrow('level', v(6, 36), v(104, 36), '', { style: 'line' }), arrow('angle', v(84, 36), v(67, 82), '45°', { style: 'line', bend: v(7, 3) })], 'The thinner bit works at 45° to cut away the rock between the holes.'),
@@ -202,7 +203,7 @@ function shaftTeams(): Case {
       ...(i < 3 ? [rope(`spare${i}`, [at(p.x + 6, p.y, v(44, 40)), at(next.x + 6, next.y)])] : [])]
   })
   return {
-    id: 'shaft-teams', source, figure: '194',
+    id: 'shaft-teams', group: 'Hauling and lowering', source, figure: '194', credit: credit(194),
     design: design('Teams stacked in a shaft', [step('One team per pitch', [
       terrain('left', 'cave', [[-60, 0], [60, 0], [48, 120], [84, 240], [56, 400], [110, 520], [70, 700], [24, 840], [50, 1000], [40, 1130], [-60, 1130]]),
       terrain('right', 'cave', [[440, 0], [350, 0], [360, 130], [330, 260], [372, 400], [400, 560], [366, 720], [330, 860], [376, 1000], [360, 1130], [440, 1130]]),
@@ -217,7 +218,7 @@ function mesh(): Case {
   const nodes: [number, number][] = [[60, 170], [190, 170], [330, 150], [470, 190], [700, 250], [780, 275], [860, 262]]
   const n = nodes.map(([x, y], i) => gear(`node${i}`, 'radio-node', x, y))
   return {
-    id: 'mesh-network', source, figure: '219',
+    id: 'mesh-network', group: 'Symbols and communication', source, figure: '219', credit: credit(219),
     design: design('Radio nodes along a cave', [step('Plan view', [
       terrain('rock', 'rock', [[0, 0], [940, 0], [940, 380], [0, 380]]),
       terrain('passage', 'open', [[0, 130], [110, 140], [220, 120], [290, 40], [400, 60], [480, 130], [530, 190], [570, 270], [610, 200], [680, 225], [760, 250], [850, 215], [910, 250], [900, 300], [830, 300], [770, 305], [690, 280], [640, 262], [570, 320], [520, 240], [460, 220], [430, 280], [330, 300], [240, 250], [200, 210], [0, 210]]),

@@ -90,7 +90,7 @@ function simplePull(): Item[] {
 }
 
 const tensioning = (id: string, title: string, items: Item[], words: string, rest: Partial<Case>): Case =>
-  ({ id, source, figure: 'Section 1', design: design(title, [step('Tensioning the line', items, words)]), shows: [], ...rest })
+  ({ id, group: 'Tensioning a tyrolean', source, figure: 'Section 1', credit: 'Petzl tyrolean tech tip, section 1', design: design(title, [step('Tensioning the line', items, words)]), shows: [], ...rest })
 
 function release(device: string, people: 1 | 2, before: string, after: string, mark: 'correct' | 'caution'): Case {
   const operator = seat('operator', 'rescuer-standing', 'hand', v(71, 92))
@@ -101,12 +101,12 @@ function release(device: string, people: 1 | 2, before: string, after: string, m
     step('Line loaded', [...loaded(after, '250 kg', 2.2, '', device), deviceName(device)], `With 250 kg on the line, the force at the anchor is ${after}.`),
     step('Release', [...freed, operator, gear('mark', mark, 84, -34, { scale: 1.3 }), arrow('lower', v(HALFWAY, 170), v(HALFWAY, 215))], mark === 'correct' ? 'The line can be released under load.' : 'Above 5 kN these devices are hard to release in a controlled way.'),
   ]
-  return { id: `release-${people}-${device.toLowerCase().replace(/[^a-z]+/g, '-')}`, source, figure: 'Section 2', design: design(`Tension and release: ${device}, ${people === 1 ? 'one person' : 'two people'}`, steps), shows: [device, before, after, '250 kg'], strands: THREE }
+  return { id: `release-${people}-${device.toLowerCase().replace(/[^a-z]+/g, '-')}`, group: 'Tensioning a tyrolean', source, figure: 'Section 2', credit: 'Petzl tyrolean tech tip, section 2', design: design(`Tension and release: ${device}, ${people === 1 ? 'one person' : 'two people'}`, steps), shows: [device, before, after, '250 kg'], strands: THREE }
 }
 
 function sagTest(line: string, initial: string, after: string, sag: number): Case {
   return {
-    id: `sag-${line.split(' ')[0].toLowerCase()}-${initial[0]}`, source, figure: 'Section 3',
+    id: `sag-${line.split(' ')[0].toLowerCase()}-${initial[0]}`, group: 'Tyrolean: sag under load', source, figure: 'Section 3', credit: 'Petzl tyrolean tech tip, section 3',
     design: design(`Sag under load: ${line}, ${initial}`, [
       step('Initial tension', [...tight(initial, 'MAESTRO'), deviceName(line)], `14 m line, tensioned to ${initial}.`),
       step('200 kg on the line', [...loaded(after, '200 kg', sag, `${sag} m`, 'MAESTRO'), deviceName(line)], `The line sags ${sag} m. The force at the anchor rises to ${after}.`),
@@ -134,7 +134,7 @@ function fallTest(test: 1 | 2, device: string, line: string, initial: string, pe
     ...(damaged ? [gear('damage', 'caution', 22, 150, { label: 'Sheath damaged', scale: 1.3 })] : []),
   ]
   return {
-    id: `fall${test}-${title.toLowerCase().replace(/[^a-z0-9<]+/g, '-').replace('<', 'before-')}-${initial[0]}`, source, figure: `Section 4, test ${test}`,
+    id: `fall${test}-${title.toLowerCase().replace(/[^a-z0-9<]+/g, '-').replace('<', 'before-')}-${initial[0]}`, group: 'Tyrolean: fall tests', source, figure: `Section 4, test ${test}`, credit: `Petzl tyrolean tech tip, section 4, test ${test}`,
     design: design(`Fall test ${test}: ${title}, ${initial}`, [
       step('Before the fall', ready, `14 m line, tensioned to ${initial}. The load hangs on a slack sling and drops 50 cm.`),
       step('Fall caught', caught, `The force at the anchor peaks at ${peak}. The line sags up to ${sag} m. ${slip ? `The rope slips ${slip} cm through the device.` : 'The rope does not slip in the device.'}${damaged ? ' The sheath is damaged.' : ''}`),
@@ -147,7 +147,7 @@ function stopper(): Case {
   const e = ends()
   const clip = gear('knot-clip', 'carabiner', 150, 116, { rot: -40 })
   return {
-    id: 'stopper-knot', source, figure: 'Section 4, stopper knot',
+    id: 'stopper-knot', group: 'Tensioning a tyrolean', source, figure: 'Section 4, stopper knot', credit: 'Petzl tyrolean tech tip, section 4, stopper knot',
     design: design('Stopper knot behind the descender', [step('Knot tied close to the device', [
       ...e.all, clip, gear('shortened', 'shortened', 260, -4),
       rope('line', [on(e.farClip, 'bottom'), on(e.device, 'cam'), on(clip, 'top')], { color: BLUE, start: 'eight-loop', end: 'slip-loop' }),
