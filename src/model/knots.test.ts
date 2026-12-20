@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CENTRES, KNOTS, crossings, defaultEnd } from './knots'
+import { CENTRES, KNOTS, LOAD_SHARING, TIED, crossings, crossingsOf, defaultEnd } from './knots'
 
 type Path = Parameters<typeof crossings>[0]
 
@@ -59,6 +59,39 @@ describe('knots are tied correctly', () => {
     expect(determinant(KNOTS.bowline!.path)).toBeGreaterThan(1)
   })
   it('double overhand', () => expect(determinant(KNOTS['barrel-stopper']!.path)).toBe(5))
+  it('slip knot: an overhand that comes undone by pulling the tail', () => {
+    const path = KNOTS['slip-loop']!.path
+    expect(determinant(path)).toBe(1)
+    // Cut at the tip of the loop, what is left is the overhand that holds it.
+    const tip = path.reduce((best, p, i) => (p[0] < path[best][0] ? i : best), 0)
+    expect(determinant(path.slice(tip))).toBe(3)
+  })
+  it('load-sharing knot: a figure of eight in six strands', () => {
+    expect(determinant(LOAD_SHARING.centre)).toBe(5)
+    expect(LOAD_SHARING.strands).toHaveLength(3)
+    // The middle loop, with its two sides led on below the last turn as the legs do.
+    const s = LOAD_SHARING.strands[0]
+    const eye = s.reduce((best, p, i) => (p[0] < s[best][0] ? i : best), 0)
+    const led = (half: Path): Path => [...half, [130, half[half.length - 1][1], -1]]
+    expect(determinant(led(s.slice(0, eye + 1).reverse()))).toBe(5)
+    expect(determinant(led(s.slice(eye)))).toBe(5)
+  })
+  it('double figure-eight and flat overhand: every rope makes the same knot', () => {
+    for (const s of TIED['double-eight']) expect(determinant(s.path)).toBe(5)
+    for (const s of TIED['flat-overhand']) expect(determinant(s.path)).toBe(3)
+    const [a, b] = TIED['flat-overhand']
+    expect(crossingsOf(a.path, b.path)).toHaveLength(6)
+  })
+  it('butterfly: tied without an end, from two interlocked overhands', () => {
+    const { path } = TIED.butterfly[0]
+    expect(determinant(path)).toBe(1)
+    const top = path.reduce((best, p, i) => (p[1] < path[best][1] ? i : best), 0)
+    expect(determinant(path.slice(0, top + 1))).toBe(3)
+    expect(determinant(path.slice(top))).toBe(3)
+  })
+  it('bowline on a bight: tied without an end', () => {
+    expect(determinant(TIED['bowline-bight'][0].path)).toBe(1)
+  })
   it('leaves every knot on the axis, where the rope continues', () => {
     for (const k of Object.values(KNOTS)) expect(k.path.at(-1)![1]).toBeCloseTo(0)
   })

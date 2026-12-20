@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import { zRigExample } from '../examples/z-rig'
 import { parseFile, toFile } from './file-format'
+import { newGear, newRope } from './ops'
 
 it('reads back exactly what it wrote', () => {
   const d = zRigExample()
@@ -21,4 +22,14 @@ it('turns the generic ends of version 1 files into figure-eight knots', () => {
   const rope = { type: 'rope', start: 'loop', end: 'stopper', nodes: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }
   const d = parseFile(JSON.stringify({ format: 'ropecanvas', version: 1, design: { steps: [{ items: [rope] }] } }))
   expect(d.steps[0].items[0]).toMatchObject({ start: 'eight-loop', end: 'eight-stopper' })
+})
+it('keeps knot colours, slip knots and rope sections in front of gear', () => {
+  const d = zRigExample()
+  d.steps[0].items = [newGear('butterfly', { x: 0, y: 0 }, { color: '#2196d3' }), newRope([{ x: 0, y: 0, over: true }, { x: 50, y: 0 }], { end: 'slip-loop' })]
+  expect(parseFile(toFile(d)).steps[0].items).toEqual(d.steps[0].items)
+})
+it('ignores an unsafe knot colour', () => {
+  const g = { type: 'gear', kind: 'butterfly', x: 0, y: 0, color: 'url(http://x)' }
+  const d = parseFile(JSON.stringify({ format: 'ropecanvas', version: 2, design: { steps: [{ items: [g] }] } }))
+  expect(d.steps[0].items[0]).not.toHaveProperty('color')
 })

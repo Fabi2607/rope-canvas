@@ -243,7 +243,7 @@ export function equipment(d: Design): { gear: PartRow[]; people: PartRow[] } {
     if (i.type === 'rope') count(gear, i.weight === 'cord' ? 'Cord or sling' : 'Rope', i.label)
     if (i.type !== 'gear') continue
     const t = gearType(i.kind)
-    if (!t || t.category === 'Marks' || t.kind === 'rock' || t.kind === 'hand') continue
+    if (!t || t.category === 'Marks' || t.rope || t.kind === 'rock' || t.kind === 'hand') continue
     if (['boulder', 'tree'].includes(t.kind)) count(gear, `Natural anchor (${t.name.toLowerCase()})`, i.spec)
     else count(t.category === 'People & loads' && t.kind !== 'bag' ? people : gear, gearName(i), i.spec || (productOf(i)?.spec ?? ''))
   }

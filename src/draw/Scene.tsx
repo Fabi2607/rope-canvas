@@ -14,6 +14,8 @@ const INK = '#22262b'
 /** A known product's own drawing, else the generic symbol. */
 const artOf = (g: Gear): Art | undefined => PRODUCT_ART[productOf(g)?.id ?? ''] ?? ART[g.kind]
 export const FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif"
+/** Rope symbols draw in `currentColor`. */
+const ROPE_GREY = '#a9afb5'
 const HALO = '#ffd84d'
 
 /** White outline keeps text readable on top of ropes and rock. */
@@ -94,6 +96,21 @@ function RopeView({ rope, items, labels }: { rope: Rope; items: Item[]; labels: 
       {rope.start === 'arrow' && <ArrowEnd at={first} dir={s.startDir} color={rope.color} />}
       {rope.end === 'arrow' && <ArrowEnd at={last} dir={s.endDir} color={rope.color} />}
       {labels && rope.label && at && <text x={at.x + 9} y={at.y - 7} fontSize={GEAR_LABEL_SIZE} fill={INK} {...outlined}>{rope.label}</text>}
+    </g>
+  )
+}
+
+/** The parts of a rope that pass in front of gear, drawn once more over it. */
+function RopeInFront({ rope, items }: { rope: Rope; items: Item[] }) {
+  const { samples, segmentOf } = ropeShape(resolveNodes(rope, items))
+  const lengthTo = samples.reduce<number[]>((l, p, i) => [...l, i ? l[i - 1] + dist(samples[i - 1], p) : 0], [])
+  return (
+    <g fill="none" strokeLinejoin="round">
+      {rope.nodes.map((n, s) => {
+        if (!n.over || s === rope.nodes.length - 1) return null
+        const from = Math.max(0, segmentOf.indexOf(s) - 1), to = segmentOf.lastIndexOf(s)
+        return <Strand key={s} d={`M${samples.slice(from, to + 1).map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join('L')}`} rope={rope} from={lengthTo[from]} />
+      })}
     </g>
   )
 }
@@ -195,18 +212,18 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
   const gear = of('gear')
   const solid = gear.filter((g) => gearType(g.kind)?.category !== 'Marks')
   const marks = gear.filter((g) => gearType(g.kind)?.category === 'Marks')
-  const front = (g: Gear, labels = true) => <Faded key={g.id} item={g}><g transform={gearTransform(g)}>{artOf(g)?.front}</g>{(labels || labelInside(g.kind)) && <GearLabel g={g} />}</Faded>
+  const front = (g: Gear, labels = true) => <Faded key={g.id} item={g}><g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>{artOf(g)?.front}</g>{(labels || labelInside(g.kind)) && <GearLabel g={g} />}</Faded>
 
   // Magnifiers leave names out: they would be cut off and repeat what stands next to them.
   const picture = (labels: boolean) => (
     <>
       {of('terrain').map((t) => <Faded key={t.id} item={t}><TerrainView t={t} uid={uid} /></Faded>)}
       {/* Areas, such as a radio range, lie under everything but the rock. */}
-      {marks.map((g) => { const area = artOf(g)?.back; return area && <Faded key={g.id} item={g}><g transform={gearTransform(g)}>{area}</g></Faded> })}
+      {marks.map((g) => { const area = artOf(g)?.back; return area && <Faded key={g.id} item={g}><g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>{area}</g></Faded> })}
       {gear.filter((g) => g.highlight).map((g) => <GearHalo key={g.id} g={g} />)}
       {solid.map((g) => (
         <Faded key={g.id} item={g}>
-          <g transform={gearTransform(g)}>
+          <g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>
             {artOf(g)?.back ?? (!artOf(g) && <rect x={-15} y={-15} width={30} height={30} fill="#fff" stroke={INK} strokeDasharray="3 3" />)}
           </g>
         </Faded>
@@ -214,6 +231,7 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
       {/* Attachments are looked up in all items: hiding the gear layer must not move ropes. */}
       {of('rope').map((r) => <Faded key={r.id} item={r}><RopeView rope={r} items={items} labels={labels} /></Faded>)}
       {solid.map((g) => front(g, labels))}
+      {of('rope').filter((r) => r.nodes.some((n) => n.over)).map((r) => <Faded key={r.id} item={r}><RopeInFront rope={r} items={items} /></Faded>)}
     </>
   )
   return (

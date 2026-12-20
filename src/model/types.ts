@@ -21,6 +21,8 @@ export interface Gear extends Base {
   kind: string
   /** Product id when a vendor version is shown instead of the generic symbol. */
   model?: string
+  /** For symbols made of rope, such as knots. */
+  color?: string
   x: number
   y: number
   rot: number
@@ -41,9 +43,11 @@ export interface RopeNode extends Vec {
   bend?: Vec
   /** Wrap the sheave on the other side than the natural one. */
   flip?: boolean
+  /** The segment that STARTS at this node passes in front of gear. */
+  over?: boolean
 }
 
-export type RopeEnd = 'none' | 'eight-loop' | 'bowline' | 'overhand-loop' | 'eight-stopper' | 'barrel-stopper' | 'arrow'
+export type RopeEnd = 'none' | 'eight-loop' | 'bowline' | 'overhand-loop' | 'slip-loop' | 'eight-stopper' | 'barrel-stopper' | 'arrow'
 
 export interface Rope extends Base {
   type: 'rope'

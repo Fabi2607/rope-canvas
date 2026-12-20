@@ -150,10 +150,9 @@ function stopper(): Case {
     id: 'stopper-knot', source, figure: 'Section 4, stopper knot',
     design: design('Stopper knot behind the descender', [step('Knot tied close to the device', [
       ...e.all, clip, gear('shortened', 'shortened', 260, -4),
-      rope('line', [on(e.farClip, 'bottom'), on(e.device, 'cam'), on(clip, 'top')], { color: BLUE, start: 'eight-loop', end: 'overhand-loop' }),
-      rope('tail', [at(101, 49), at(90, 36), at(74, 62, v(-6, 0)), at(80, 190)], { color: BLUE }),
+      rope('line', [on(e.farClip, 'bottom'), on(e.device, 'cam'), on(clip, 'top')], { color: BLUE, start: 'eight-loop', end: 'slip-loop' }),
     ], 'A knot that can be released under load sits close behind the descender.')]),
-    shows: [], simplified: 'The releasable slip knot is drawn as an overhand on a bight with a separate tail.',
+    shows: [], simplified: 'The long tail of the slip knot is cut short.',
   }
 }
 

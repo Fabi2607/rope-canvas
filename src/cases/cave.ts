@@ -66,15 +66,16 @@ function loadSharing(): Case {
   const M = v(0, 150)
   const a = threePoint(v(0, 0), M)
   const held = [...a.gear, ...legs(a.clips, M, [GREEN, ORANGE, GREEN]), gear('hand', 'hand', M.x, M.y, { scale: 1.5 })]
+  const knot = gear('knot', 'load-sharing-knot', 0, 176)
   return {
     id: 'load-sharing-anchor', source, figure: '51',
     design: design('Tying a load-sharing anchor', [
       step('Gather the loops', [...held, rope('bight1', [at(0, 165, v(-16, 0)), at(0, 262, v(16, 0)), at(0, 165)], { color: GREEN }), rope('bight2', [at(0, 165, v(-8, 0)), at(0, 246, v(8, 0)), at(0, 165)], { color: ORANGE })], 'Pull the sling down between the three points and hold all strands together.'),
       step('Pass the bight in front', [...held, rope('bight1', [at(4, 168, v(-34, 16)), at(90, 196, v(10, -24)), at(-8, 168)], { color: GREEN }), rope('bight2', [at(6, 172, v(-18, 12)), at(76, 192, v(6, -14)), at(0, 170)], { color: ORANGE }), arrow('turn', v(80, 226), v(-70, 190), '', { bend: v(0, 26) })], 'Lead the bight across the front of the strands.'),
       step('Bring it round behind', [...held, rope('bight1', [at(-4, 168, v(34, 16)), at(-90, 196, v(-10, -24)), at(8, 168)], { color: GREEN }), rope('bight2', [at(-6, 172, v(18, 12)), at(-76, 192, v(-6, -14)), at(0, 170)], { color: ORANGE }), arrow('turn', v(-80, 226), v(70, 240), '', { bend: v(0, 22) })], 'Lead it on around the back.'),
-      step('Knot tied', [...a.gear, ...legs(a.clips, v(0, 140)), rope('knot', [at(0, 216), at(0, 138)], { start: 'eight-loop' })], 'The knot joins all three loops. Its eye is the master point.'),
+      step('Knot tied', [...a.gear, ...a.clips.map((c, i) => rope(`leg${i}`, [on(knot, `leg${i + 1}`, v(-4, 0)), on(c, 'bottom', v(4, 0)), on(knot, `leg${i + 1}`)])), knot], 'The knot joins all three loops. Its eye is the master point.'),
     ]),
-    shows: [], simplified: 'The finished knot shows as a figure-eight on a bight below three pairs of strands.',
+    shows: [],
   }
 }
 

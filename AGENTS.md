@@ -23,7 +23,8 @@
 - Every step owns all its items. Items keep their `id` when a step is copied; the equipment list and "Copy to later steps" rely on that.
 - Attached rope nodes store a gear id and port. Their x/y is only a fallback; always go through `resolveNodes`.
 - A port with a radius is a sheave. `ropeShape` computes the tangents and the arc. Rope ends always go to the port centre.
-- Knots live in `model/knots.ts` as centre lines with depth. `knots.test.ts` checks the crossings, so a new knot needs a test that it is the knot it claims to be.
+- Knots live in `model/knots.ts` as centre lines with depth. `knots.test.ts` checks the crossings, so a new knot needs a test that it is the knot it claims to be. Knots placed as symbols are marked `rope: true` in the catalog: they take a rope colour and stay out of the equipment list.
+- Ropes pass between a symbol's back and front. `over` on a rope node draws the section that starts there in front of all gear.
 - Symbols have a `back` part (under ropes) and a `front` part (over ropes).
 - Adding a symbol: an entry in `model/catalog.ts` plus artwork in `draw/symbols.tsx` in the same coordinates. A test checks that both exist.
 - Vendor products are versions of a generic symbol: an entry in `model/products.ts` plus a drawing in `draw/products.tsx`. They must have the generic symbol's port ids. Use `shapeOf`, `gearName` and `productOf` for placed items, not `gearType(g.kind)`. Draw from photos of the real product, without logos, and leave a product out rather than guess.

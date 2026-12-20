@@ -1,6 +1,7 @@
+import { LOAD_SHARING, TIED, type TiedStrand } from './knots'
 import type { Vec } from './types'
 
-export type Category = 'Anchors' | 'Connectors' | 'Pulleys' | 'Descenders' | 'Rope grabs' | 'People & loads' | 'Site & tools' | 'Marks'
+export type Category = 'Anchors' | 'Connectors' | 'Knots' | 'Pulleys' | 'Descenders' | 'Rope grabs' | 'People & loads' | 'Site & tools' | 'Marks'
 export type Discipline = 'mountain' | 'cave'
 
 export interface Port extends Vec {
@@ -20,11 +21,18 @@ export interface GearType {
   /** Bounding box in symbol coordinates: left, top, right, bottom. */
   box: [number, number, number, number]
   ports: Port[]
+  /** Made of rope: the user picks its colour. */
+  rope?: true
   /** Searched in addition to the name. */
   also?: string
 }
 
 const p = (id: string, x: number, y: number, r?: number): Port => (r ? { id, x, y, r } : { id, x, y })
+/** Height of the eye of the load-sharing knot below the middle of its symbol. */
+export const KNOT_EYE = 46
+/** Where a strand of a tied knot begins or ends. */
+const tip = (id: string, s: TiedStrand, at: 0 | -1): Port => { const [x, y] = s.path.at(at)!; return p(id, x, y) }
+const [doubleA, doubleB] = TIED['double-eight'], [flatA, flatB] = TIED['flat-overhand']
 const bar = (id: string, y: number, r: number): Port => ({ id, x: 0, y, r, bar: true })
 
 export const CATALOG: GearType[] = [
@@ -42,6 +50,17 @@ export const CATALOG: GearType[] = [
   { kind: 'carabiner-lock', name: 'Locking carabiner', category: 'Connectors', box: [-17, -27, 17, 27], ports: [bar('top', -23.5, 6.5), bar('bottom', 23.5, 6.5)], also: 'screwgate oval' },
   { kind: 'maillon', name: 'Maillon', category: 'Connectors', box: [-13, -23, 13, 23], ports: [bar('top', -20, 5.5), bar('bottom', 20, 5.5)], also: 'quick link' },
   { kind: 'swivel', name: 'Swivel', category: 'Connectors', box: [-11, -25, 11, 25], ports: [p('top', 0, -16), p('bottom', 0, 16)] },
+  { kind: 'carabiner-pear', name: 'Pear-shaped locking carabiner', category: 'Connectors', box: [-20, -27, 20, 27], ports: [bar('top', -23.5, 6.5), bar('bottom', 23.5, 6.5)], also: 'screwgate hms' },
+  { kind: 'carabiner-d', name: 'D-shaped locking carabiner', category: 'Connectors', box: [-17, -27, 17, 27], ports: [bar('top', -23.5, 6.5), bar('bottom', 23.5, 6.5)], also: 'screwgate asymmetric' },
+  { kind: 'carabiner-braking', name: 'Braking carabiner', category: 'Connectors', only: 'cave', box: [-30, -27, 17, 27], ports: [bar('top', -23.5, 6.5), bar('bottom', 23.5, 6.5), p('spur', -22, -8, 5)], also: 'friction spur freino' },
+
+  { kind: 'load-sharing-knot', name: 'Load-sharing knot', category: 'Knots', rope: true, box: [-30, -56, 30, 58], ports: [p('eye', 0, KNOT_EYE), ...[1, 2, 3].map((n) => p(`leg${n}`, (n - 2) * LOAD_SHARING.legs, KNOT_EYE - LOAD_SHARING.length))], also: 'anchor three-point equalized master sling figure eight' },
+  { kind: 'double-eight', name: 'Double figure-eight', category: 'Knots', rope: true, box: [-17, -24, 17, 27], ports: [tip('line1', doubleA, 0), tip('line2', doubleB, 0), tip('leg1', doubleA, -1), tip('leg2', doubleB, -1)], also: 'bunny ears y-knot two loops' },
+  { kind: 'bowline-bight', name: 'Bowline on a bight', category: 'Knots', rope: true, box: [-22, -70, 22, 13], ports: [p('eye', 0, 4), p('line1', -2.8, -66), p('line2', 2.8, -66)], also: 'two loops y-knot' },
+  { kind: 'butterfly', name: 'Butterfly knot', category: 'Knots', rope: true, box: [-36, -54, 36, 20], ports: [p('eye', 0, -47), p('line1', -33.6, 7.6), p('line2', 33.6, 7.6)], also: 'alpine traverse line' },
+  { kind: 'flat-overhand', name: 'Flat overhand bend', category: 'Knots', rope: true, box: [-16, -37, 16, 30], ports: [tip('line1', flatA, -1), tip('line2', flatB, -1)], also: 'join two ropes' },
+  { kind: 'clove-hitch', name: 'Clove hitch', category: 'Knots', rope: true, box: [-15, -14, 15, 26], ports: [p('line1', -3.5, 24), p('line2', 4, 24)], also: 'anchor adjust' },
+  { kind: 'munter-hitch', name: 'Munter hitch', category: 'Knots', rope: true, box: [-15, -14, 15, 28], ports: [p('line1', -3.5, 26), p('line2', 3.5, 26)], also: 'italian friction hms' },
 
   { kind: 'pulley', name: 'Pulley', category: 'Pulleys', box: [-19, -32, 19, 26], ports: [p('eye', 0, -24), p('wheel', 0, 6, 14)] },
   { kind: 'pulley-double', name: 'Double pulley', category: 'Pulleys', box: [-21, -36, 21, 40], ports: [p('eye', 0, -28), p('outer', 0, 2, 17), p('inner', 0, 2, 10), p('becket', 0, 32)] },
@@ -58,6 +77,7 @@ export const CATALOG: GearType[] = [
   { kind: 'chest-ascender', name: 'Chest ascender', category: 'Rope grabs', only: 'cave', box: [-15, -23, 15, 23], ports: [p('rope', -5, 0), p('eye', 3, 17)], also: 'croll' },
   { kind: 'rope-clamp', name: 'Rope clamp', category: 'Rope grabs', box: [-16, -14, 16, 25], ports: [p('rope', 0, -5), p('eye', 0, 18)], also: 'rope grab cam' },
   { kind: 'friction-hitch', name: 'Friction hitch', category: 'Rope grabs', box: [-14, -14, 14, 30], ports: [p('rope', 0, -4), p('eye', 0, 26)], also: 'prusik knot cord' },
+  { kind: 'autoblock', name: 'Autoblock', category: 'Rope grabs', rope: true, box: [-12, -24, 14, 36], ports: [p('rope', 0, -8), p('eye', 0, 32)], also: 'friction hitch machard french prusik cord' },
 
   { kind: 'rescuer-standing', name: 'Rescuer, standing', category: 'People & loads', box: [-24, -82, 36, 74], ports: [p('harness', 7, -6), p('hand', 30, -22)], also: 'belayer controller' },
   { kind: 'rescuer-hauling', name: 'Rescuer, hauling', category: 'People & loads', box: [-50, -80, 44, 74], ports: [p('harness', -8, -4), p('hand', 38, -30)], also: 'pulling' },
