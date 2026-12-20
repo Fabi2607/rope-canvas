@@ -14,6 +14,7 @@
 | `src/model` | Types, geometry, symbol catalog (size and ports), item and step operations, undo history, file format. Pure functions. |
 | `src/draw` | Symbol artwork and `Scene`, the only figure renderer. Canvas, thumbnails, sheet and exports all use it. |
 | `src/cases` | Reference figures. They are test cases and, through `examples.ts`, the examples library in the app (loaded on demand). A new case needs a group there. |
+| `src/examples` | Our own examples. Every build contains them, so they use no products and follow no publication. |
 | `src/editor` | Store, canvas interaction, panels. |
 | `tools/knots` | Ties knots and pulls them tight; runs on the developer's machine, not in the app. |
 | `src/sheet` | Printable instruction sheet. |

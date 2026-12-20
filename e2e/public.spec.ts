@@ -4,6 +4,7 @@ import { newDesign, newGear } from '../src/model/ops'
 import { toFile } from '../src/model/file-format'
 import { PETZL } from '../src/model/petzl'
 import { CASES } from '../src/cases'
+import { OWN } from '../src/examples/own'
 
 // The build made by `npm run build:public`.
 const PUBLIC = 'http://localhost:4318'
@@ -35,6 +36,6 @@ test('the public build works without products and shows a generic symbol instead
   await expect(page.locator('[data-item]')).toHaveCount(1)
   await page.getByRole('button', { name: 'Designs' }).click()
   await dialog.getByRole('button', { name: 'Examples' }).click()
-  await expect(dialog.locator('.design')).toHaveCount(1)
+  await expect(dialog.locator('.design')).toHaveCount(OWN.length + 1)
   expect(errors).toEqual([])
 })
