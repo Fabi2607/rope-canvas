@@ -121,6 +121,11 @@ h2:first-child { margin-top: 0; }
 .design b, .design span { padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .design span { color: var(--soft); font-size: 13px; font-weight: 400; }
 .design[aria-current] { border-color: var(--red); }
+.dialog-top h1 { flex: none; }
+.dialog-top .segments { margin: 0 auto 0 8px; }
+.dialog-top .segments button { padding: 5px 14px; white-space: nowrap; }
+.examples > input { max-width: 320px; margin-bottom: 14px; }
+.examples .design-list { margin: 8px 0 4px; }
 .versions summary { cursor: pointer; font-weight: 500; }
 .versions ul { list-style: none; padding: 0; }
 .versions li { display: flex; align-items: center; gap: 12px; padding: 4px 0; }

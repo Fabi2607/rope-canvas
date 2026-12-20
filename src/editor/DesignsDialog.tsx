@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Scene } from '../draw/Scene'
-import { zRigExample } from '../examples/z-rig'
 import { stepBox, viewBox } from '../export/render'
 import { FileError, parseFile } from '../model/file-format'
 import { newDesign, newId } from '../model/ops'
 import type { Design } from '../model/types'
 import { deleteDesign, listDesigns, listVersions, saveDesign, type Version } from '../storage/db'
 import { getState, say } from './store'
+
+const ExamplesList = lazy(() => import('./ExamplesList'))
 
 const when = (t: number) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -15,6 +16,7 @@ export function DesignsDialog({ onClose, onOpen }: { onClose: () => void; onOpen
   const file = useRef<HTMLInputElement>(null)
   const [designs, setDesigns] = useState<Design[] | null>(null)
   const [versions, setVersions] = useState<Version[]>([])
+  const [tab, setTab] = useState<'mine' | 'examples'>('mine')
   const [confirming, setConfirming] = useState<string | null>(null)
   const current = getState().history.now.id
 
@@ -41,13 +43,17 @@ export function DesignsDialog({ onClose, onOpen }: { onClose: () => void; onOpen
     <dialog ref={ref} className="designs" aria-label="Designs" onClose={onClose}>
       <div className="dialog-top">
         <h1>Designs</h1>
+        <div className="segments" role="group" aria-label="Show">
+          <button aria-pressed={tab === 'mine'} onClick={() => setTab('mine')}>My designs</button>
+          <button aria-pressed={tab === 'examples'} onClick={() => setTab('examples')}>Examples</button>
+        </div>
         <button className="primary" onClick={() => open(newDesign())}>New design</button>
-        <button onClick={() => open(zRigExample())}>New from example</button>
         <button onClick={() => file.current!.click()}>Import project file</button>
         <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Project file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f) }} />
         <button onClick={() => ref.current!.close()}>Close</button>
       </div>
-      <ul className="design-list">
+      {tab === 'examples' && <Suspense fallback={<p className="hint">Loading examples…</p>}><ExamplesList onOpen={open} /></Suspense>}
+      {tab === 'mine' && <ul className="design-list">
         {designs?.map((d) => (
           <li key={d.id}>
             <button className="design" onClick={() => open(d)} aria-current={d.id === current || undefined}>
@@ -63,8 +69,8 @@ export function DesignsDialog({ onClose, onOpen }: { onClose: () => void; onOpen
             </div>
           </li>
         ))}
-      </ul>
-      {versions.length > 0 && (
+      </ul>}
+      {tab === 'mine' && versions.length > 0 && (
         <details className="versions">
           <summary>Earlier versions of the open design ({versions.length})</summary>
           <ul>{versions.map((v) => <li key={v.key}><span>{when(v.saved)}, {v.design.steps.length} {v.design.steps.length === 1 ? 'step' : 'steps'}</span><button onClick={() => open({ ...v.design, updated: Date.now() })}>Restore</button></li>)}</ul>

@@ -13,7 +13,7 @@
 |---|---|
 | `src/model` | Types, geometry, symbol catalog (size and ports), item and step operations, undo history, file format. Pure functions. |
 | `src/draw` | Symbol artwork and `Scene`, the only figure renderer. Canvas, thumbnails, sheet and exports all use it. |
-| `src/cases` | Reference figures as test cases. Not part of the app. |
+| `src/cases` | Reference figures. They are test cases and, through `examples.ts`, the examples library in the app (loaded on demand). A new case needs a group there. |
 | `src/editor` | Store, canvas interaction, panels. |
 | `src/sheet` | Printable instruction sheet. |
 | `src/export`, `src/storage` | SVG/PNG/project files; IndexedDB designs and versions. |

@@ -53,3 +53,31 @@ test('switches between generic and vendor versions, keeping the rope', async ({ 
   await version.selectOption('Petzl STOP')
   expect(await rope.getAttribute('d')).toBe(before)
 })
+
+test('opens examples as own copies, offline', async ({ page, context }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+  await context.setOffline(true)
+  await page.reload()
+  const dialog = page.getByRole('dialog', { name: 'Designs' })
+  const examples = async () => {
+    await page.getByRole('button', { name: 'Designs' }).click()
+    await dialog.getByRole('button', { name: 'Examples' }).click()
+  }
+  await examples()
+  await expect(dialog.locator('.design')).toHaveCount(CASES.length + 1)
+  await dialog.getByLabel('Find an example').fill('counterweight')
+  await expect(dialog.locator('.design')).toHaveCount(1)
+  await dialog.locator('.design').click()
+  await expect(dialog).toBeHidden()
+  const title = page.getByRole('textbox', { name: 'Design title' })
+  await expect(title).toHaveValue('Opening steps of a counterweight haul')
+  await title.fill('My own haul')
+  await expect(page.getByText('Saved on this device')).toBeVisible()
+
+  // The example is unchanged, and the copy is among the user's designs.
+  await examples()
+  await expect(dialog.getByRole('button', { name: /Opening steps of a counterweight haul/ })).toHaveCount(1)
+  await dialog.getByRole('button', { name: 'My designs' }).click()
+  await expect(dialog.getByRole('button', { name: /My own haul/ })).toHaveCount(1)
+})
