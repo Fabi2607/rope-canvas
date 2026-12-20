@@ -15,6 +15,7 @@
 | `src/draw` | Symbol artwork and `Scene`, the only figure renderer. Canvas, thumbnails, sheet and exports all use it. |
 | `src/cases` | Reference figures. They are test cases and, through `examples.ts`, the examples library in the app (loaded on demand). A new case needs a group there. |
 | `src/editor` | Store, canvas interaction, panels. |
+| `tools/knots` | Ties knots and pulls them tight; runs on the developer's machine, not in the app. |
 | `src/sheet` | Printable instruction sheet. |
 | `src/export`, `src/storage` | SVG/PNG/project files; IndexedDB designs and versions. |
 
@@ -23,7 +24,7 @@
 - Every step owns all its items. Items keep their `id` when a step is copied; the equipment list and "Copy to later steps" rely on that.
 - Attached rope nodes store a gear id and port. Their x/y is only a fallback; always go through `resolveNodes`.
 - A port with a radius is a sheave. `ropeShape` computes the tangents and the arc. Rope ends always go to the port centre.
-- Knots live in `model/knots.ts` as centre lines with depth. `knots.test.ts` checks the crossings, so a new knot needs a test that it is the knot it claims to be. Knots placed as symbols are marked `rope: true` in the catalog: they take a rope colour and stay out of the equipment list.
+- Knots are tied loosely in `tools/knots/loose.ts`, pulled tight by `npm run knots [name…]`, and stored in the generated `model/knot-paths.ts` (never edit it by hand). `model/knots.ts` cuts them into runs in drawing order. Hitches and knots with an eye have parts behind a connector: place them before it in the item list. A knot's line ports have a `lead`, the way the strand points, and rope leaves along it. Rope and eyes pass through connector bars (`Through` in `Scene.tsx`). `knots.test.ts` checks the crossings, so a new knot needs a test that it is the knot it claims to be. Knots placed as symbols are marked `rope: true` in the catalog: they take a rope colour and stay out of the equipment list.
 - Ropes pass between a symbol's back and front. `over` on a rope node draws the section that starts there in front of all gear.
 - Symbols have a `back` part (under ropes) and a `front` part (over ropes).
 - Adding a symbol: an entry in `model/catalog.ts` plus artwork in `draw/symbols.tsx` in the same coordinates. A test checks that both exist.

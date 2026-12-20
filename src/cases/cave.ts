@@ -1,5 +1,5 @@
 import type { Item, Vec } from '../model/types'
-import { arrow, at, cord, design, dimension, gear, inset, legs, on, portOf, rope, seat, step, terrain, text, threePoint, v, type Case } from './kit'
+import { arrow, at, cord, design, dimension, gear, inset, legs, on, portOf, rope, seat, smooth, step, terrain, text, threePoint, v, type Case } from './kit'
 
 /** Cases from the sample pages of the cave rescue handbook. */
 const source = 'Cave rescue handbook' as const
@@ -67,12 +67,15 @@ function loadSharing(): Case {
   const a = threePoint(v(0, 0), M)
   const held = [...a.gear, ...legs(a.clips, M, [GREEN, ORANGE, GREEN]), gear('hand', 'hand', M.x, M.y, { scale: 1.5 })]
   const knot = gear('knot', 'load-sharing-knot', 0, 176)
+  type Points = [number, number][]
+  const bights = (...both: Points[]) => both.map((p, i) => rope(`bight${i}`, smooth(p.map(([x, y]) => at(x, y))), { color: [GREEN, ORANGE][i] }))
+  const mirrored = (p: Points) => p.map(([x, y]): [number, number] => [-x, y])
   return {
     id: 'load-sharing-anchor', source, figure: '51',
     design: design('Tying a load-sharing anchor', [
-      step('Gather the loops', [...held, rope('bight1', [at(0, 165, v(-16, 0)), at(0, 262, v(16, 0)), at(0, 165)], { color: GREEN }), rope('bight2', [at(0, 165, v(-8, 0)), at(0, 246, v(8, 0)), at(0, 165)], { color: ORANGE })], 'Pull the sling down between the three points and hold all strands together.'),
-      step('Pass the bight in front', [...held, rope('bight1', [at(4, 168, v(-34, 16)), at(90, 196, v(10, -24)), at(-8, 168)], { color: GREEN }), rope('bight2', [at(6, 172, v(-18, 12)), at(76, 192, v(6, -14)), at(0, 170)], { color: ORANGE }), arrow('turn', v(80, 226), v(-70, 190), '', { bend: v(0, 26) })], 'Lead the bight across the front of the strands.'),
-      step('Bring it round behind', [...held, rope('bight1', [at(-4, 168, v(34, 16)), at(-90, 196, v(-10, -24)), at(8, 168)], { color: GREEN }), rope('bight2', [at(-6, 172, v(18, 12)), at(-76, 192, v(-6, -14)), at(0, 170)], { color: ORANGE }), arrow('turn', v(-80, 226), v(70, 240), '', { bend: v(0, 22) })], 'Lead it on around the back.'),
+      step('Gather the loops', [...held, ...bights([[-5, 160], [-15, 215], [0, 252], [15, 215], [5, 160]], [[-2, 160], [-7, 212], [0, 238], [7, 212], [2, 160]])], 'Pull the sling down between the three points and hold all strands together.'),
+      step('Pass the bight in front', [...held, ...bights([[6, 160], [34, 176], [72, 178], [96, 198], [72, 216], [26, 208], [-6, 160]], [[4, 160], [34, 185], [68, 188], [82, 198], [68, 206], [32, 200], [-2, 160]]), arrow('turn', v(80, 226), v(-70, 190), '', { bend: v(0, 26) })], 'Lead the bight across the front of the strands.'),
+      step('Bring it round behind', [...held, ...bights(mirrored([[6, 160], [34, 176], [72, 178], [96, 198], [72, 216], [26, 208], [-6, 160]]), mirrored([[4, 160], [34, 185], [68, 188], [82, 198], [68, 206], [32, 200], [-2, 160]])), arrow('turn', v(-80, 226), v(70, 240), '', { bend: v(0, 22) })], 'Lead it on around the back.'),
       step('Knot tied', [...a.gear, ...a.clips.map((c, i) => rope(`leg${i}`, [on(knot, `leg${i + 1}`, v(-4, 0)), on(c, 'bottom', v(4, 0)), on(knot, `leg${i + 1}`)])), knot], 'The knot joins all three loops. Its eye is the master point.'),
     ]),
     shows: [],
@@ -129,7 +132,7 @@ function counterweight(): Case {
   return {
     id: 'counterweight-haul', source, figure: '94',
     design: design('Opening steps of a counterweight haul', [
-      step('Rope down the shaft', [ground, ...base, controller, bag, cowstail, bagCord, rope('main', [at(60, FLOOR - 4), at(22, FLOOR - 4, v(6, 0)), on(top, 'wheel'), on(controller, 'hand')]), gear('n', 'number', -130, 560, { label: '1' }), text('floor-name', -160, FLOOR - 10, 'Shaft floor')], 'The controller hangs at the anchor. The rope runs over the pulley down to the shaft floor.'),
+      step('Rope down the shaft', [ground, ...base, controller, bag, cowstail, bagCord, rope('main', [at(62, FLOOR - 4, v(-10, 7.5)), at(22, FLOOR - 34), on(top, 'wheel'), on(controller, 'hand')]), gear('n', 'number', -130, 560, { label: '1' }), text('floor-name', -160, FLOOR - 10, 'Shaft floor')], 'The controller hangs at the anchor. The rope runs over the pulley down to the shaft floor.'),
       step('Stretcher attached', [ground, ...base, controller, other, cowstail, low, gear('attendant', 'rescuer-standing', -104, FLOOR - 73), down(low), gear('n', 'number', -130, 500, { label: '2' }), inset('detail', v(0, 165), v(-190, 110), 66, 2), arrow('turn', v(-220, 206), v(-160, 206), '90°', { bend: v(0, 12) }), arrow('up', v(80, 470), v(80, 400)), text('state', -40, FLOOR + 44, 'STRETCHER ATTACHED', { bold: true })], 'The stretcher is tied to the rope. The counterweight is tied to the other strand.'),
       step('Stretcher clear', [ground, ...base, controller, { ...other, highlight: true }, cowstail, high, down(high), gear('n', 'number', -130, 500, { label: '3' }), arrow('up', v(90, 480), v(90, 410)), text('state', -40, FLOOR + 44, 'STRETCHER CLEAR', { bold: true })], 'The counterweight goes down, and the stretcher leaves the floor.'),
     ]),

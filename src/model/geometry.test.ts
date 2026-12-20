@@ -73,6 +73,17 @@ describe('slings and corners', () => {
     expect(s.d).toContain('Q100 0')
     expect(Math.min(...s.samples.map((p) => dist(p, { x: 100, y: 0 })))).toBeLessThan(4)
   })
+  it('leaves a knot the way its strand points', () => {
+    const s = ropeShape([n(0, 0, 0, { lead: { x: 0, y: 1 } }), n(100, 0)])
+    const [a, b] = s.samples
+    expect(b.y - a.y).toBeGreaterThan(Math.abs(b.x - a.x))
+    expect(s.samples.at(-1)).toMatchObject({ x: 100, y: 0 })
+  })
+  it('does not flatten a waypoint where the rope is smooth already', () => {
+    // Two halves of one arch, meeting level at the top.
+    const s = ropeShape([n(0, 0, 0, { bend: { x: -12.5, y: -12.5 } }), n(50, -50, 0, { bend: { x: 12.5, y: -12.5 } }), n(100, 0)])
+    expect(Math.min(...s.samples.map((p) => dist(p, { x: 50, y: -50 })))).toBeLessThan(0.01)
+  })
   it('puts a label beside an arrow that is too short for it', () => {
     const arrow = (y: number) => ({ id: 'a', type: 'arrow' as const, style: 'dimension' as const, a: { x: 0, y: 0 }, b: { x: 0, y }, bend: { x: 0, y: 0 }, label: '1.4 m' })
     expect(arrowLabelAt(arrow(200))).toMatchObject({ x: 0, y: 100, beside: false })

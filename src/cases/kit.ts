@@ -1,4 +1,4 @@
-import { gearPoint, gearPorts } from '../model/geometry'
+import { add, dist, gearPoint, gearPorts, mid, mul, sub, unit } from '../model/geometry'
 import { shapeOf } from '../model/products'
 import { newDesign, newGear, newRope } from '../model/ops'
 import type { Arrow, Design, Gear, Inset, Item, Rope, RopeNode, Step, Terrain, Text, Vec } from '../model/types'
@@ -46,6 +46,40 @@ export const arrow = (id: string, a: Vec, b: Vec, label = '', over: Partial<Arro
 export const dimension = (id: string, a: Vec, b: Vec, label: string) => arrow(id, a, b, label, { style: 'dimension' })
 export const inset = (id: string, target: Vec, to: Vec, r: number, zoom: number): Inset => ({ id, type: 'inset', target, x: to.x, y: to.y, r, zoom })
 export const terrain = (id: string, fill: Terrain['fill'], points: [number, number][]): Terrain => ({ id, type: 'terrain', fill, points: points.map(([x, y]) => v(x, y)) })
+/**
+ * A rope that runs smoothly through all points. Each section becomes two curves that meet without a
+ * corner. `before` is where the rope comes from, if it does not begin here.
+ */
+export function smooth(nodes: RopeNode[], before?: Vec): RopeNode[] {
+  // At each point the rope has the direction of the circle through it and its neighbours.
+  const way = nodes.map((n, i) => {
+    const a = nodes[i - 1] ?? before, c = nodes[i + 1]
+    if (!a || !c) return unit(sub(c ?? n, a ?? n))
+    return unit(add(mul(unit(sub(n, a)), dist(n, c)), mul(unit(sub(c, n)), dist(a, n))))
+  })
+  // An open end goes on in the same curve.
+  const mirror = (w: Vec, chord: Vec) => { const u = unit(chord); return sub(mul(u, 2 * (u.x * w.x + u.y * w.y)), w) }
+  const last = nodes.length - 1
+  if (last > 1) {
+    way[last] = mirror(way[last - 1], sub(nodes[last], nodes[last - 1]))
+    if (!before) way[0] = mirror(way[1], sub(nodes[1], nodes[0]))
+  }
+  return nodes.flatMap((b, i) => {
+    const c = nodes[i + 1]
+    if (!c) return [b]
+    const turn = Math.acos(Math.max(-1, Math.min(1, way[i].x * way[i + 1].x + way[i].y * way[i + 1].y)))
+    const h = dist(b, c) / (4 * Math.cos(turn / 4) ** 2)
+    const p = add(b, mul(way[i], h)), q = sub(c, mul(way[i + 1], h)), m = mid(p, q)
+    const via = (from: Vec, by: Vec, to: Vec) => mul(sub(by, mid(from, to)), 0.5)
+    return [{ ...b, bend: via(b, p, m) }, { ...m, ...(b.over ? { over: true } : {}), bend: via(m, q, c) }]
+  })
+}
+/** A rope that leaves a knot the way its strand points, and then bends towards `to`. */
+export const leave = (g: Gear, port: string, to: Vec): RopeNode[] => {
+  const p = gearPorts(g).find((q) => q.id === port)!
+  const by = add(p, mul(p.lead ?? unit(sub(to, p)), dist(p, to) * 0.5))
+  return [on(g, port, mul(sub(by, mid(p, to)), 0.5)), at(to.x, to.y)]
+}
 /** A rope section that passes in front of gear. */
 export const over = (n: RopeNode): RopeNode => ({ ...n, over: true })
 export const step = (title: string, items: Item[], words = ''): Step => ({ id: title, title, text: words, items })
@@ -63,6 +97,11 @@ export function threePoint(top: Vec, master: Vec, spread = 100) {
 }
 /** Both strands of a loop from each carabiner down to a point, or round the top of a master carabiner. */
 export const legs = (clips: Gear[], to: Vec | Gear, colors = ['#a9afb5', '#a9afb5', '#a9afb5']): Rope[] => {
-  const end = (bend?: Vec) => ('kind' in to ? on(to, 'top', bend) : at(to.x, to.y, bend))
-  return clips.map((c, i) => rope(`leg${i}`, [end(v(-4, 0)), on(c, 'bottom', v(4, 0)), end()], { color: colors[i] }))
+  return clips.map((c, i) => {
+    if ('kind' in to) return rope(`leg${i}`, [on(to, 'top', v(-4, 0)), on(c, 'bottom', v(4, 0)), on(to, 'top')], { color: colors[i] })
+    // Nothing holds the loop here: its end is round.
+    const down = unit(sub(to, portOf(c, 'bottom'))), side = v(-down.y * 4.5, down.x * 4.5), top = sub(to, mul(down, 5))
+    const [a, b] = [add(top, side), sub(top, side)]
+    return rope(`leg${i}`, [at(a.x, a.y, v(-2, 0)), on(c, 'bottom', v(2, 0)), at(b.x, b.y, mul(down, 5)), at(a.x, a.y)], { color: colors[i] })
+  })
 }
