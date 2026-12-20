@@ -1,0 +1,33 @@
+# Checks every push. A push to main is then published to https://rope-canvas.pages.dev.
+# Needs two repository secrets: CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (see README.md).
+# Not run for pull requests, so code from a fork never gets near the secrets.
+name: Check and deploy
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+# One run per branch at a time, so an older version is never published over a newer one.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: docker
+    timeout-minutes: 30
+    container:
+      # Has Node and the browsers. Keep the version equal to @playwright/test in package-lock.json.
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
+    steps:
+      - uses: https://data.forgejo.org/actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npm run check
+      - name: Publish dist-public
+        if: github.ref == 'refs/heads/main'
+        run: npm run upload
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
