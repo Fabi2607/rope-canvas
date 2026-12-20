@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { GROUPS, copyOfExample, findExamples, type Example } from '../cases/examples'
+import { copyOfExample, findExamples, type Example } from '../cases/examples'
+import { GROUPS } from '../cases/kit'
 import { Scene } from '../draw/Scene'
 import { stepBox, viewBox } from '../export/render'
 import type { Design } from '../model/types'

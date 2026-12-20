@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:public": "tsc --noEmit && CONTENT=none vite build --outDir dist-public",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
@@ -14,7 +15,7 @@
     "cases": "CASES_OUT=cases-out vitest run src/cases",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run test:e2e"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run build:public && npm run test:e2e"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",

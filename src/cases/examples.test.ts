@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
-import { EXAMPLES, GROUPS, copyOfExample, findExamples } from './examples'
+import { EXAMPLES, copyOfExample, findExamples } from './examples'
 import { CASES } from './index'
+import { GROUPS } from './kit'
 
 it('offers every case, each with a group and its source', () => {
   expect(EXAMPLES).toHaveLength(CASES.length + 1)

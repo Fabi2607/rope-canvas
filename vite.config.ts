@@ -2,6 +2,7 @@ import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
 import { readdirSync } from 'node:fs'
 import { defineConfig, type Plugin } from 'vite'
+import { content } from './content.ts'
 
 /** Emits a service worker that precaches every built file, so the app opens with no network. */
 function offline(): Plugin {
@@ -39,6 +40,6 @@ self.addEventListener('fetch', (e) => {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), offline()],
-  test: { include: ['src/**/*.test.{ts,tsx}'] },
+  plugins: [content(), react(), offline()],
+  test: { include: ['*.test.ts', 'src/**/*.test.{ts,tsx}'] },
 } as Parameters<typeof defineConfig>[0])

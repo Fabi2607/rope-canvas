@@ -14,7 +14,7 @@ it('has artwork, a unique name and ports within reach for every symbol', () => {
 })
 it('filters by discipline and finds alternative names', () => {
   expect(searchCatalog('', 'mountain').some((t) => t.only === 'cave')).toBe(false)
-  expect(searchCatalog('croll', 'all').map((t) => t.kind)).toEqual(['chest-ascender'])
+  expect(searchCatalog('jammer', 'all').map((t) => t.kind)).toEqual(['hand-ascender'])
 })
 it('exports self-contained SVG without invalid numbers', () => {
   const d = zRigExample()

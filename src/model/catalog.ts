@@ -66,7 +66,7 @@ export const CATALOG: GearType[] = [
   { kind: 'swivel', name: 'Swivel', category: 'Connectors', box: [-11, -25, 11, 25], ports: [p('top', 0, -16), p('bottom', 0, 16)] },
   { kind: 'carabiner-pear', name: 'Pear-shaped locking carabiner', category: 'Connectors', ...body('carabiner-pear'), also: 'screwgate hms' },
   { kind: 'carabiner-d', name: 'D-shaped locking carabiner', category: 'Connectors', ...body('carabiner-d'), also: 'screwgate asymmetric' },
-  { kind: 'carabiner-braking', name: 'Braking carabiner', category: 'Connectors', only: 'cave', ...body('carabiner-braking'), also: 'friction spur freino' },
+  { kind: 'carabiner-braking', name: 'Braking carabiner', category: 'Connectors', only: 'cave', ...body('carabiner-braking'), also: 'friction spur' },
 
   { kind: 'load-sharing-knot', name: 'Load-sharing knot', category: 'Knots', rope: true, box: around(sharing), ports: [p('eye', 0, SHARING.eye), ...[1, 2, 3].map((n) => p(`leg${n}`, (n - 2) * 9, sharingTop + 14))], also: 'anchor three-point equalized master sling figure eight' },
   { kind: 'double-eight', name: 'Double figure-eight', category: 'Knots', rope: true, box: around(double), ports: [tip('line1', double.strands[0], 0), tip('line2', double.strands[1], 0), p('leg1', double.strands[1].at(-1)![0], double.strands[1].at(-1)![1] + 2), p('leg2', double.strands[0].at(-1)![0], double.strands[0].at(-1)![1] + 2)], also: 'bunny ears y-knot two loops' },
@@ -79,16 +79,16 @@ export const CATALOG: GearType[] = [
   { kind: 'pulley', name: 'Pulley', category: 'Pulleys', box: [-19, -32, 19, 26], ports: [p('eye', 0, -24), p('wheel', 0, 6, 14)] },
   { kind: 'pulley-double', name: 'Double pulley', category: 'Pulleys', box: [-21, -36, 21, 40], ports: [p('eye', 0, -28), p('outer', 0, 2, 17), p('inner', 0, 2, 10), p('becket', 0, 32)] },
   { kind: 'pulley-capture', name: 'Progress-capture pulley', category: 'Pulleys', box: [-21, -32, 21, 28], ports: [p('eye', 0, -24), p('wheel', 0, 6, 14)], also: 'ratchet self-jamming' },
-  { kind: 'trolley', name: 'Tyrolean trolley', category: 'Pulleys', box: [-34, -20, 34, 26], ports: [p('left', -19, -6, 10), p('right', 19, -6, 10), p('eye', 0, 18)], also: 'tandem carriage' },
+  { kind: 'trolley', name: 'Tyrolean trolley', category: 'Pulleys', box: [-34, -20, 34, 26], ports: [p('left', -19, -6, 10), p('right', 19, -6, 10), p('eye', 0, 18)], also: 'carriage' },
   { kind: 'edge-roller', name: 'Edge roller', category: 'Pulleys', box: [-26, -16, 26, 20], ports: [p('roller', 0, -2, 12)], also: 'protection' },
 
   { kind: 'descender', name: 'Self-braking descender', category: 'Descenders', box: [-20, -32, 24, 32], ports: [p('eye', 0, -24), p('cam', 0, 2, 9)], also: 'lowering device' },
-  { kind: 'bobbin', name: 'Bobbin descender', category: 'Descenders', only: 'cave', box: [-15, -30, 18, 34], ports: [p('upper', 0, -14, 8), p('lower', 0, 8, 8), p('eye', 0, 26)], also: 'simple stop' },
+  { kind: 'bobbin', name: 'Bobbin descender', category: 'Descenders', only: 'cave', box: [-15, -30, 18, 34], ports: [p('upper', 0, -14, 8), p('lower', 0, 8, 8), p('eye', 0, 26)], also: 'abseil rappel' },
   { kind: 'figure-eight', name: 'Figure-eight descender', category: 'Descenders', box: [-19, -33, 19, 31], ports: [p('ring', 0, -14, 16), p('eye', 0, 20)] },
   { kind: 'belay-plate', name: 'Belay plate', category: 'Descenders', only: 'mountain', box: [-17, -14, 17, 26], ports: [p('slot', 0, 0), p('eye', 0, 18)], also: 'tube' },
 
   { kind: 'hand-ascender', name: 'Hand ascender', category: 'Rope grabs', box: [-16, -32, 18, 34], ports: [p('rope', -6, -18), p('eye', 2, 27)], also: 'jammer' },
-  { kind: 'chest-ascender', name: 'Chest ascender', category: 'Rope grabs', only: 'cave', box: [-15, -23, 15, 23], ports: [p('rope', -5, 0), p('eye', 3, 17)], also: 'croll' },
+  { kind: 'chest-ascender', name: 'Chest ascender', category: 'Rope grabs', only: 'cave', box: [-15, -23, 15, 23], ports: [p('rope', -5, 0), p('eye', 3, 17)] },
   { kind: 'rope-clamp', name: 'Rope clamp', category: 'Rope grabs', box: [-16, -14, 16, 25], ports: [p('rope', 0, -5), p('eye', 0, 18)], also: 'rope grab cam' },
   { kind: 'friction-hitch', name: 'Friction hitch', category: 'Rope grabs', rope: true, box: around(prusik), ports: [p('rope', 0, 0), legsOf(prusik)], also: 'prusik knot cord' },
   { kind: 'autoblock', name: 'Autoblock', category: 'Rope grabs', rope: true, box: around(autoblock), ports: [p('rope', 0, 0), legsOf(autoblock)], also: 'friction hitch machard french prusik cord' },

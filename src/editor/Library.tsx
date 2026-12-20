@@ -34,10 +34,11 @@ export function Library() {
         <div className="segments" role="group" aria-label="Symbol set">
           {(['all', 'mountain', 'cave'] as const).map((d) => <button key={d} aria-pressed={discipline === d} onClick={() => setDiscipline(d)}>{d === 'all' ? 'All' : d === 'cave' ? 'Cave' : 'Mountain'}</button>)}
         </div>
-        <select aria-label="Version" value={brand} onChange={(e) => setBrand(e.target.value)}>
+        {/* A build may come without products. */}
+        {BRANDS.length > 0 && <select aria-label="Version" value={brand} onChange={(e) => setBrand(e.target.value)}>
           <option value="">Generic symbols</option>
           {BRANDS.map((b) => <option key={b} value={b}>{b} products</option>)}
-        </select>
+        </select>}
       </div>
       <div className="library-list">
         {CATEGORIES.map((c) => {

@@ -1,5 +1,5 @@
-import { FRAMES, carabiner, type Carabiner, type CarabinerKind } from './carabiners'
 import { gearType, searchCatalog, type Discipline, type GearType, type Port } from './catalog'
+import { PETZL } from './petzl'
 
 /**
  * Real products as versions of a generic symbol. A product has the same port ids as its
@@ -16,40 +16,7 @@ export interface Product {
   spec: string
 }
 
-/** Petzl carabiners, all at the same scale. Two versions of one model differ only in how they lock. */
-const petzl = (id: string, kind: CarabinerKind, name: string, shape: Carabiner, spec: string): Product & { shape: Carabiner } => ({ id: `petzl-${id}`, kind, brand: 'Petzl', name, box: shape.box, ports: shape.ports, spec, shape })
-const { oval, d, wideD, pear, smallPear, smallD, light, bent, braking } = FRAMES
-export const PETZL_CARABINERS = [
-  petzl('ok-screw', 'carabiner-lock', 'OK SCREW-LOCK', carabiner(oval), '25 kN, gate opening 22 mm'),
-  petzl('ok-triact', 'carabiner-lock', 'OK TRIACT-LOCK', carabiner(oval), '25 kN, gate opening 22 mm'),
-  petzl('oxan-screw', 'carabiner-lock', 'OXAN SCREW-LOCK', carabiner(oval), 'steel, 38 kN, gate opening 22 mm'),
-  petzl('oxan-triact', 'carabiner-lock', 'OXAN TRIACT-LOCK', carabiner(oval), 'steel, 38 kN'),
-  petzl('amd-screw', 'carabiner-d', "Am'D SCREW-LOCK", carabiner(d), '27 kN, gate opening 25 mm'),
-  petzl('amd-triact', 'carabiner-d', "Am'D TRIACT-LOCK", carabiner(d), '27 kN, gate opening 24 mm'),
-  petzl('smd-screw', 'carabiner-d', "Sm'D SCREW-LOCK", carabiner(smallD), '23 kN, gate opening 20 mm'),
-  petzl('smd-triact', 'carabiner-d', "Sm'D TRIACT-LOCK", carabiner(smallD), '23 kN, gate opening 19 mm'),
-  petzl('vulcan-screw', 'carabiner-d', 'VULCAN SCREW-LOCK', carabiner(wideD), 'steel, 45 kN, gate opening 29 mm'),
-  petzl('vulcan-triact', 'carabiner-d', 'VULCAN TRIACT-LOCK', carabiner(wideD), 'steel, 45 kN'),
-  petzl('william-screw', 'carabiner-pear', 'WILLIAM SCREW-LOCK', carabiner(pear), '27 kN, gate opening 28 mm'),
-  petzl('william-triact', 'carabiner-pear', 'WILLIAM TRIACT-LOCK', carabiner(pear), '27 kN, gate opening 27 mm'),
-  petzl('attache', 'carabiner-pear', 'ATTACHE', carabiner(smallPear), '21 kN, gate opening 23 mm'),
-  petzl('spirit', 'carabiner', 'SPIRIT', carabiner(light, { noseUp: true }), '23 kN, gate opening 21 mm'),
-  petzl('djinn', 'carabiner', 'DJINN', carabiner(bent, { noseUp: true }), '23 kN, gate opening 24 mm'),
-  petzl('freino-z', 'carabiner-braking', 'FREINO Z', carabiner(braking), '23 kN, gate opening 18 mm'),
-]
-
-export const PRODUCTS: Product[] = [
-  ...PETZL_CARABINERS,
-  { id: 'petzl-stop', kind: 'bobbin', brand: 'Petzl', name: 'STOP', box: [-26, -44, 12, 43], ports: [{ id: 'upper', x: 1, y: -21, r: 8 }, { id: 'lower', x: 1, y: -2, r: 8 }, { id: 'eye', x: 0, y: 34 }], spec: 'rope 8.5–11 mm' },
-  { id: 'petzl-simple', kind: 'bobbin', brand: 'Petzl', name: 'SIMPLE', box: [-11, -43, 13, 43], ports: [{ id: 'upper', x: 2, y: -23, r: 9 }, { id: 'lower', x: 2, y: 0, r: 9 }, { id: 'eye', x: 1, y: 34 }], spec: 'rope 8.5–11 mm' },
-  { id: 'petzl-id-s', kind: 'descender', brand: 'Petzl', name: "I'D S", box: [-25, -39, 15, 57], ports: [{ id: 'eye', x: 0, y: -31 }, { id: 'cam', x: 0, y: 3, r: 10 }], spec: 'rope 10–11.5 mm' },
-  { id: 'petzl-maestro-s', kind: 'descender', brand: 'Petzl', name: 'MAESTRO S', box: [-31, -46, 27, 37], ports: [{ id: 'eye', x: 0, y: -27 }, { id: 'cam', x: -3, y: 2, r: 13 }], spec: 'rope 10.5–11.5 mm' },
-  { id: 'petzl-croll-s', kind: 'chest-ascender', brand: 'Petzl', name: 'CROLL S', box: [-17, -25, 14, 26], ports: [{ id: 'rope', x: -7, y: -3 }, { id: 'eye', x: 6, y: 16 }], spec: 'rope 8–11 mm' },
-  { id: 'petzl-micro-traxion', kind: 'pulley-capture', brand: 'Petzl', name: 'MICRO TRAXION', box: [-21, -37, 19, 17], ports: [{ id: 'eye', x: 0, y: -23 }, { id: 'wheel', x: 0, y: 0, r: 13 }], spec: '' },
-  { id: 'petzl-tandem', kind: 'trolley', brand: 'Petzl', name: 'TANDEM', box: [-36, -17, 36, 36], ports: [{ id: 'left', x: -20.5, y: 0, r: 10 }, { id: 'right', x: 20.5, y: 0, r: 10 }, { id: 'eye', x: 0, y: 25 }], spec: '' },
-  { id: 'petzl-nest', kind: 'stretcher-plain', brand: 'Petzl', name: 'NEST', box: [-98, -24, 88, 24], ports: [{ id: 'head', x: -90, y: 0 }, { id: 'foot', x: 78, y: 0 }], spec: 'load up to 150 kg' },
-  { id: 'petzl-nest-bridle', kind: 'stretcher', brand: 'Petzl', name: 'NEST with bridle', box: [-98, -88, 88, 24], ports: [{ id: 'master', x: 0, y: -82 }, { id: 'head', x: -90, y: 0 }, { id: 'foot', x: 78, y: 0 }], spec: 'load up to 150 kg' },
-]
+export const PRODUCTS: Product[] = [...PETZL]
 
 export const BRANDS = [...new Set(PRODUCTS.map((p) => p.brand))]
 const byId = new Map(PRODUCTS.map((p) => [p.id, p]))
