@@ -15,7 +15,8 @@
     "cases": "CASES_OUT=cases-out vitest run src/cases",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run build:public && npm run test:e2e"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run build:public && npm run test:e2e",
+    "deploy": "npm run check && npx --yes wrangler@4 pages deploy dist-public --project-name rope-canvas --branch main"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",
