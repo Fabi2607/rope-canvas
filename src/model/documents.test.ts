@@ -122,3 +122,21 @@ describe('bundles', () => {
     expect(bundleOf({ designs: [], docs: [a, b], releases: [] }, a).docs).toHaveLength(2)
   })
 })
+
+describe('reading order', async () => {
+  const { readingOrder } = await import('./documents')
+  it('opens included documents in place and numbers figures throughout', () => {
+    const a = design('A')
+    const notice: Doc = { ...newDoc(), blocks: [figure(a), { type: 'compare', id: 'c', figures: [{ ref: { design: a.id, step: '' }, caption: {} }, { ref: { design: a.id, step: '' }, caption: {} }] }] }
+    const book: Doc = { ...newDoc('handbook'), blocks: [newBlock('contents'), figure(a), { type: 'include', id: 'i', doc: notice.id }, { type: 'include', id: 'j', doc: 'gone' }] }
+    const order = readingOrder({ designs: [a], docs: [notice, book], releases: [] }, book)
+    expect(order.map((p) => (p.kind === 'chapter' ? `chapter ${p.doc ? 'found' : 'missing'}` : `${p.block.type} ${p.figures.join(',')}`)))
+      .toEqual(['contents ', 'figure 1', 'chapter found', 'figure 2', 'compare 3,4', 'chapter missing'])
+    expect(new Set(order.map((p) => p.key)).size).toBe(order.length)
+  })
+  it('shows a document that includes itself once', () => {
+    const d = newDoc()
+    const self: Doc = { ...d, blocks: [{ type: 'include', id: 'i', doc: d.id }, newBlock('paragraph')] }
+    expect(readingOrder({ designs: [], docs: [self], releases: [] }, self).map((p) => p.kind)).toEqual(['chapter', 'block'])
+  })
+})

@@ -255,3 +255,45 @@ export function bundleOf(lib: Library, root: Doc): Library {
   walk(root)
   return { docs: [...docs.values()], designs: [...designs.values()], releases: [...releases.values()] }
 }
+
+// ---------------------------------------------------------------- reading order
+
+/** A part of a document as it is read: a block of a document, or the start of an included one (a chapter). */
+export type Placed =
+  /** `figures` holds the figure numbers of a figure (one) or a comparison (one per figure). */
+  | { kind: 'block'; key: string; block: Block; doc: Doc; figures: number[] }
+  | { kind: 'chapter'; key: string; block: Extract<Block, { type: 'include' }>; doc?: Doc; changed: boolean }
+
+/**
+ * A document in reading order, with included documents opened in place and figures numbered throughout.
+ * A document that includes itself, directly or through others, is shown once.
+ */
+export function readingOrder(lib: Library, root: Doc): Placed[] {
+  const out: Placed[] = []
+  let figure = 0
+  const walk = (d: Doc, path: string, open: string[]) => {
+    for (const b of d.blocks) {
+      const key = `${path}${b.id}`
+      if (b.type === 'include') {
+        const { doc, changed } = docFor(lib, b.doc, b.pin)
+        out.push({ kind: 'chapter', key, block: b, doc, changed })
+        if (doc && !open.includes(doc.id)) walk(doc, `${key}/`, [...open, doc.id])
+        continue
+      }
+      const n = b.type === 'figure' ? 1 : b.type === 'compare' ? b.figures.length : 0
+      out.push({ kind: 'block', key, block: b, doc: d, figures: Array.from({ length: n }, () => ++figure) })
+    }
+  }
+  walk(root, '', [root.id])
+  return out
+}
+
+/** The sheet of a design: a document with the design as its one method, and its equipment when the sheet lists it. */
+export function sheetOf(d: Design): Doc {
+  const lang = d.language ?? 'en'
+  return {
+    id: d.id, kind: 'notice', title: d.title ? { [lang]: d.title } : {}, languages: [lang],
+    blocks: [{ type: 'method', id: 'method', design: d.id }, ...(d.sheet.equipment ? [{ type: 'equipment' as const, id: 'equipment' }] : [])],
+    meta: { author: d.author, revision: '', status: 'draft', approvedBy: '', validFrom: '' }, updated: d.updated,
+  }
+}

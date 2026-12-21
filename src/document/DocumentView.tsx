@@ -1,0 +1,203 @@
+import type { CSSProperties, ReactNode } from 'react'
+import { Scene } from '../draw/Scene'
+import { stepBox, viewBox } from '../export/render'
+import { designFor, designRefs, readingOrder, textIn, type Block, type Doc, type FigureRef, type Library, type Placed } from '../model/documents'
+import { union, type Box } from '../model/geometry'
+import { equipment, type PartRow } from '../model/ops'
+import type { Design, Lang, Step, Words } from '../model/types'
+import { dateIn, wordsIn, type Word } from './words'
+
+/*
+ * The one renderer of documents: on screen, in print, and for the sheet, which is a document with one method in it.
+ * Layout is approximate: figures, callouts and tables do not break across pages, and a page break block starts a new page.
+ */
+
+export interface ViewOptions {
+  /** Figures per row in a method. Defaults to the design's own sheet setting. */
+  columns?: 1 | 2
+  /** The "Drawn with RopeCanvas" line at the foot. */
+  branding?: boolean
+  /** Show the date the content was last changed in the header, as the sheet does. */
+  date?: number
+  /** Marks for the author that do not print: figures changed since release, page breaks. */
+  screen?: boolean
+  /** Title and page number at the top of printed pages. */
+  runningHeader?: boolean
+}
+
+interface Ctx { lib: Library; lang: Lang; words: Record<Word, string>; options: ViewOptions }
+
+/** Words in the reading language, else in the language they were written in. */
+const say = (c: Ctx, w: Words, doc: Doc) => textIn(w, c.lang, doc.languages[0])
+/** A word of a design: its translation when there is one. */
+const designWord = (c: Ctx, d: Design, key: string, original: string) =>
+  (c.lang !== (d.language ?? 'en') && d.translations?.[c.lang]?.[key]) || original
+
+export function DocumentView({ doc, lib, lang, options = {}, style }: { doc: Doc; lib: Library; lang: Lang; options?: ViewOptions; style?: CSSProperties }) {
+  const c: Ctx = { lib, lang, words: wordsIn(lang), options }
+  const order = readingOrder(lib, doc)
+  const title = say(c, doc.title, doc) || c.words.untitled
+  const m = doc.meta
+  const about = options.date !== undefined
+    ? [m.author, dateIn(lang, options.date)]
+    : [m.author, m.revision && `${c.words.revision} ${m.revision}`, m.validFrom && `${c.words.validFrom} ${m.validFrom}`, m.status === 'approved' ? m.approvedBy && `${c.words.approvedBy} ${m.approvedBy}` : m.revision && c.words.draft]
+  return (
+    <article className="paper document" lang={lang} style={style}>
+      {options.runningHeader && <style>{`@page { @top-left { content: ${cssString(title)}; } @top-right { content: counter(page); } }`}</style>}
+      <header>
+        <h1>{title}</h1>
+        <p>{about.filter(Boolean).join(', ')}</p>
+      </header>
+      {order.map((p) => <PlacedView key={p.key} p={p} order={order} c={c} />)}
+      {options.branding && <footer>{c.words.drawnWith}</footer>}
+    </article>
+  )
+}
+
+/** A CSS string, for the running header. */
+const cssString = (s: string) => `"${s.replace(/[\\"]/g, '\\$&').replace(/\n/g, ' ')}"`
+
+function PlacedView({ p, order, c }: { p: Placed; order: Placed[]; c: Ctx }) {
+  if (p.kind === 'chapter') {
+    if (!p.doc) return <Missing c={c} what="missingDoc" />
+    return <h2 className="chapter">{say(c, p.doc.title, p.doc) || c.words.untitled}{p.changed && <Changed c={c} />}</h2>
+  }
+  return <BlockView b={p.block} doc={p.doc} figures={p.figures} order={order} c={c} />
+}
+
+function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures: number[]; order: Placed[]; c: Ctx }) {
+  switch (b.type) {
+    case 'heading': {
+      const H = b.level === 1 ? 'h2' : b.level === 2 ? 'h3' : 'h4'
+      return <H className="heading">{say(c, b.text, doc)}</H>
+    }
+    case 'paragraph': return <p className="paragraph">{say(c, b.text, doc)}</p>
+    case 'figure': return <div className="block-figure"><FigureView at={b.ref} crop={b.crop} caption={say(c, b.caption, doc)} number={figures[0]} c={c} /></div>
+    case 'compare': {
+      // Figures of one design share a frame, so that they line up and show the scene at one scale.
+      const shown = b.figures.map((f) => designFor(c.lib, f.ref.design, f.ref.pin).design)
+      const same = shown[0] && shown.every((d) => d?.id === shown[0]!.id)
+      const frame = same ? union(b.figures.map((f) => { const d = shown[0]!; const s = d.steps.find((x) => x.id === f.ref.step) ?? d.steps[0]; return stepBox(d, s) })) ?? undefined : undefined
+      return (
+        <div className={`compare count-${Math.min(3, b.figures.length)}`}>
+          {b.figures.map((f, i) => <FigureView key={i} at={f.ref} crop={frame} caption={say(c, f.caption, doc)} number={figures[i]} c={c} />)}
+        </div>
+      )
+    }
+    case 'method': return <MethodView design={b.design} pin={b.pin} c={c} />
+    case 'callout': return (
+      <aside className={`callout ${b.tone}`}><b>{c.words[b.tone]}</b><p>{say(c, b.text, doc)}</p></aside>
+    )
+    case 'table': {
+      const [head, ...rows] = b.rows
+      return (
+        <table className="doc-table">
+          {head && <thead><tr>{head.map((t, i) => <th key={i} scope="col">{say(c, t, doc)}</th>)}</tr></thead>}
+          <tbody>{rows.map((r, i) => <tr key={i}>{r.map((t, j) => <td key={j}>{say(c, t, doc)}</td>)}</tr>)}</tbody>
+        </table>
+      )
+    }
+    case 'equipment': return <EquipmentView designs={designsIn(order, c)} c={c} />
+    case 'contents': return <ContentsView order={order} c={c} />
+    case 'pageBreak': return <div className="page-break" aria-hidden>{c.options.screen && <span>{c.words.pageBreak}</span>}</div>
+    case 'include': return null
+  }
+}
+
+const Missing = ({ c, what = 'missing' }: { c: Ctx; what?: Word }) => <div className="missing">{c.words[what]}</div>
+const Changed = ({ c }: { c: Ctx }) => (c.options.screen ? <span className="changed">{c.words.changed}</span> : null)
+
+function FigureView({ at, crop, caption, number, c }: { at: FigureRef; crop?: Box; caption: string; number: number; c: Ctx }) {
+  const { design, changed } = designFor(c.lib, at.design, at.pin)
+  const step = design?.steps.find((s) => s.id === at.step) ?? design?.steps[0]
+  if (!design || !step) return <figure><Missing c={c} /><figcaption><b>{c.words.figure} {number}</b> {caption}</figcaption></figure>
+  const text = caption || designWord(c, design, `${step.id}.title`, step.title)
+  return (
+    <figure>
+      <Drawing design={design} step={step} box={crop ?? stepBox(design, step)} label={`${c.words.figureLong} ${number}`} />
+      <figcaption><b>{c.words.figure} {number}</b> {text}{changed && <Changed c={c} />}</figcaption>
+    </figure>
+  )
+}
+
+const Drawing = ({ design, step, box, label }: { design: Design; step: Step; box: Box; label: string }) => (
+  <svg viewBox={viewBox(box)} role="img" aria-label={label}><Scene items={step.items} layers={design.layers} /></svg>
+)
+
+/** A whole design as the sheet shows it: numbered steps in one frame, then its notes. */
+function MethodView({ design: id, pin, c }: { design: string; pin?: number; c: Ctx }) {
+  const { design: d, changed } = designFor(c.lib, id, pin)
+  if (!d) return <Missing c={c} />
+  // One frame for all figures keeps the scene in place from step to step.
+  const frame = union(d.steps.filter((s) => s.items.length).map((s) => stepBox(d, s)))
+  const columns = d.steps.length === 1 ? 1 : (c.options.columns ?? d.sheet.columns)
+  const notes = designWord(c, d, 'notes', d.notes)
+  return (
+    <section className="method">
+      {changed && <Changed c={c} />}
+      <div className={`figures columns-${columns}`}>
+        {d.steps.map((s, i) => {
+          const title = designWord(c, d, `${s.id}.title`, s.title) || `${c.words.step} ${i + 1}`
+          const text = designWord(c, d, `${s.id}.text`, s.text)
+          return (
+            <figure key={s.id}>
+              {frame && <Drawing design={d} step={s} box={frame} label={`${c.words.figureLong} ${i + 1}`} />}
+              <figcaption><b>{i + 1}</b><div><h2>{title}</h2>{text && <p>{text}</p>}</div></figcaption>
+            </figure>
+          )
+        })}
+      </div>
+      {notes && <section className="notes"><h2>{c.words.notes}</h2><p>{notes}</p></section>}
+    </section>
+  )
+}
+
+/** The designs shown anywhere in the document, as shown (pinned or latest). */
+function designsIn(order: Placed[], c: Ctx): Design[] {
+  const out = new Map<string, Design>()
+  for (const p of order) {
+    if (p.kind !== 'block') continue
+    for (const r of designRefs({ ...p.doc, blocks: [p.block] })) {
+      const { design } = designFor(c.lib, r.design, r.pin)
+      if (design) out.set(design.id, design)
+    }
+  }
+  return [...out.values()]
+}
+
+/** What all the document's designs use. A method needs its gear once, so the most any one design uses is listed. */
+function EquipmentView({ designs, c }: { designs: Design[]; c: Ctx }) {
+  const most = (rows: PartRow[][]) => {
+    const all = new Map<string, PartRow>()
+    for (const r of rows.flat()) {
+      const key = `${r.name}\n${r.detail}`
+      if ((all.get(key)?.count ?? 0) < r.count) all.set(key, r)
+    }
+    return [...all.values()].sort((a, b) => a.name.localeCompare(b.name) || a.detail.localeCompare(b.detail))
+  }
+  const lists = designs.map(equipment)
+  return (
+    <section className="parts">
+      <Parts title={c.words.equipment} rows={most(lists.map((l) => l.gear))} />
+      <Parts title={c.words.people} rows={most(lists.map((l) => l.people))} />
+    </section>
+  )
+}
+
+export const Parts = ({ title, rows }: { title: string; rows: PartRow[] }): ReactNode => rows.length > 0 && (
+  <table><caption>{title}</caption><tbody>{rows.map((r) => <tr key={r.name + r.detail}><td>{r.count}</td><th scope="row">{r.name}</th><td>{r.detail}</td></tr>)}</tbody></table>
+)
+
+/** Chapters and the top two heading levels, without page numbers (layout is approximate). */
+function ContentsView({ order, c }: { order: Placed[]; c: Ctx }) {
+  const entries = order.flatMap((p) => {
+    if (p.kind === 'chapter') return p.doc ? [{ key: p.key, level: 1, text: say(c, p.doc.title, p.doc) }] : []
+    return p.block.type === 'heading' && p.block.level < 3 ? [{ key: p.key, level: p.block.level, text: say(c, p.block.text, p.doc) }] : []
+  }).filter((e) => e.text)
+  return (
+    <nav className="contents" aria-label={c.words.contents}>
+      <h2>{c.words.contents}</h2>
+      <ol>{entries.map((e) => <li key={e.key} className={`level-${e.level}`}>{e.text}</li>)}</ol>
+    </nav>
+  )
+}
