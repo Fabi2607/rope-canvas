@@ -8,7 +8,7 @@ import type { Plugin } from 'vite'
  * replaced by one with empty exports, so nothing of it reaches the bundle.
  */
 export const PARTS = {
-  'petzl-products': { about: 'Petzl products in the symbol library', files: { 'src/model/petzl.ts': { PETZL: '[]', PETZL_CARABINERS: '[]' }, 'src/model/petzl-pulleys.ts': { PETZL_PULLEYS: '[]' }, 'src/draw/petzl.tsx': { PETZL_ART: '{}' } } },
+  'petzl-products': { about: 'Petzl products in the symbol library', files: { 'src/model/petzl.ts': { PETZL: '[]', PETZL_CARABINERS: '[]' }, 'src/model/petzl-pulleys.ts': { PETZL_PULLEYS: '[]' }, 'src/model/petzl-rope-grabs.ts': { PETZL_ROPE_GRABS: '[]' }, 'src/draw/petzl.tsx': { PETZL_ART: '{}' } } },
   'petzl-caving-tips': { about: 'examples after Petzl caving tech tips', files: { 'src/cases/caving.ts': { CAVING: '[]' } } },
   'petzl-tyrolean-tips': { about: 'examples after the Petzl tyrolean tech tip', files: { 'src/cases/tyrolean.ts': { TYROLEAN: '[]' } } },
   handbook: { about: 'examples after the Cave Rescue handbook', files: { 'src/cases/cave.ts': { CAVE: '[]' } } },

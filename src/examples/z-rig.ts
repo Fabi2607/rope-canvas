@@ -26,7 +26,7 @@ function system(clampX: number, loadY: number, tail: RopeNode[]): Item[] {
     gear('roller', 'edge-roller', 734, 430, { rot: 12 }),
     gear('stretcher', 'stretcher', 757, loadY, { scale: 0.8 }),
     gear('attendant', 'rescuer-hanging', 864, loadY - 4, { flip: true }),
-    gear('clamp', 'rope-clamp', clampX, 423, { rot: 90 }),
+    gear('clamp', 'rope-clamp', clampX, 423, { rot: 90, flip: true }),
     gear('travel', 'pulley', clampX - 100, 380, { rot: 112 }),
     newRope([on('clamp', 'eye'), on('travel', 'eye')], { id: 'link', weight: 'cord', color: '#f0932b' }),
     newRope([{ ...on('stretcher', 'master'), bend: { x: 6, y: 10 } }, on('attendant', 'harness')], { id: 'cowstail', weight: 'cord', color: '#4caf50' }),
@@ -38,7 +38,7 @@ const held: RopeNode[] = [{ ...on('haul1', 'hand'), bend: { x: -18, y: 26 } }, {
 const arrow = (id: string, a: Vec, b: Vec, label = ''): Arrow => ({ id, type: 'arrow', style: 'arrow', a, b, bend: { x: 0, y: 0 }, label })
 const state = (text: string): Text => ({ id: 'state', type: 'text', x: 690, y: 780, text, size: 15, bold: true })
 const inset: Inset = { id: 'inset', type: 'inset', x: 400, y: 236, r: 92, target: { x: 357, y: 414 }, zoom: 2.2 }
-const ghostClamp: Rope | Gear = gear('clamp-before', 'rope-clamp', 520, 423, { rot: 90, ghost: true })
+const ghostClamp: Rope | Gear = gear('clamp-before', 'rope-clamp', 520, 423, { rot: 90, flip: true, ghost: true })
 
 export function zRigExample(): Design {
   return {

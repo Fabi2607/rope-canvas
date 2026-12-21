@@ -1,5 +1,6 @@
 import { FRAMES, carabiner, type Carabiner, type CarabinerKind, type Frame } from './carabiners'
 import { PETZL_PULLEYS } from './petzl-pulleys'
+import { PETZL_ROPE_GRABS } from './petzl-rope-grabs'
 import type { Product } from './products'
 
 /** Shapes that no generic symbol uses, measured like those in carabiners.ts. */
@@ -40,6 +41,7 @@ export const PETZL_CARABINERS = [
 export const PETZL: Product[] = [
   ...PETZL_CARABINERS,
   ...PETZL_PULLEYS,
+  ...PETZL_ROPE_GRABS,
   { id: 'petzl-stop', kind: 'bobbin', brand: 'Petzl', name: 'STOP', box: [-26, -44, 12, 43], ports: [{ id: 'upper', x: 1, y: -21, r: 8 }, { id: 'lower', x: 1, y: -2, r: 8 }, { id: 'eye', x: 0, y: 34 }], spec: 'rope 8.5–11 mm' },
   { id: 'petzl-simple', kind: 'bobbin', brand: 'Petzl', name: 'SIMPLE', box: [-11, -43, 13, 43], ports: [{ id: 'upper', x: 2, y: -23, r: 9 }, { id: 'lower', x: 2, y: 0, r: 9 }, { id: 'eye', x: 1, y: 34 }], spec: 'rope 8.5–11 mm' },
   { id: 'petzl-id-s', kind: 'descender', brand: 'Petzl', name: "I'D S", box: [-25, -39, 15, 57], ports: [{ id: 'eye', x: 0, y: -31 }, { id: 'cam', x: 0, y: 3, r: 10 }], spec: 'rope 10–11.5 mm' },

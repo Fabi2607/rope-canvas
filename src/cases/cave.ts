@@ -154,7 +154,7 @@ function shaftExit(): Case {
   const boulder = gear('boulder', 'boulder', 270, 372)
   const clip = seat('clip', 'carabiner-lock', 'top', portOf(boulder, 'sling'), { rot: -90 })
   const capture = seat('capture', 'pulley-capture', 'eye', portOf(clip, 'bottom'), { rot: -90 })
-  const clamp = gear('clamp', 'rope-clamp', 540, 381, { rot: 92 })
+  const clamp = gear('clamp', 'rope-clamp', 540, 381, { rot: 92, flip: true })
   const travel = gear('travel', 'pulley', 450, 340, { rot: 112 })
   const team = [seat('haul1', 'rescuer-hauling', 'hand', v(206, 296)), seat('haul2', 'rescuer-hauling', 'hand', v(140, 300))]
   const rubble = [[612, 388], [636, 404], [592, 384], [655, 426], [628, 432], [650, 456]].map(([x, y], i) => gear(`rubble${i}`, 'rock', x, y, { rot: i * 50 }))

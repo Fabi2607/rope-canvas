@@ -264,7 +264,15 @@ export const ART: Record<string, Art> = {
     front: <><path d="M-12 -20H2Q12 -13 12 2L11 17a8 6 0 0 1 -15 1L-6 9H-12Z" fill={AMBER} {...line} /><path d="M-3 -12L8 -4L3 6L-4 2Z" fill={INK} {...line} /><Hole x={3} y={16} r={3.6} /></>,
   },
   'rope-clamp': {
-    front: <><path d="M-14 -12H14V2Q10 5 8 18a8 7 0 0 1 -16 0Q-10 5 -14 2Z" fill={ORANGE} {...line} /><path d="M-8 -4L7 -6L4 5L-4 4Z" fill={INK} {...line} /><Hole y={18} r={3.8} /></>,
+    front: (
+      <>
+        <path fillRule="evenodd" d="M8 -3Q15 -2 19 3.5Q22.5 9 21.2 14.2Q19.5 18.8 14.5 18.4Q10 17.8 8 13ZM15 10m4 0a4 4 0 1 1 -8 0a4 4 0 1 1 8 0Z" fill="#3a3f45" {...line} />
+        <path d="M-7 -22Q-7 -25 -4 -25H2C7 -25 11 -13 11 -3V12Q11 19 3 19H-4Q-7 19 -7 15Z" fill={ORANGE} {...line} />
+        <path d="M7.5 -9Q6 -18 1 -18H-1Q-4 -18 -4 -15V10Q-4 13 -1 13H4.5Q7.5 13 7.5 10Z" fill={STEEL} {...line} />
+        <rect x={-4} y={-10} width={5} height={11} rx={1.5} fill={INK} />
+        <circle cx={3} cy={-13.5} r={1} fill={STEEL_DARK} />
+      </>
+    ),
   },
   'friction-hitch': hitch(TIED['friction-hitch'], CORD),
 

@@ -89,7 +89,7 @@ export const CATALOG: GearType[] = [
 
   { kind: 'hand-ascender', name: 'Hand ascender', category: 'Rope grabs', box: [-16, -32, 18, 34], ports: [p('rope', -6, -18), p('eye', 2, 27)], also: 'jammer' },
   { kind: 'chest-ascender', name: 'Chest ascender', category: 'Rope grabs', only: 'cave', box: [-15, -23, 15, 23], ports: [p('rope', -5, 0), p('eye', 3, 17)] },
-  { kind: 'rope-clamp', name: 'Rope clamp', category: 'Rope grabs', box: [-16, -14, 16, 25], ports: [p('rope', 0, -5), p('eye', 0, 18)], also: 'rope grab cam' },
+  { kind: 'rope-clamp', name: 'Rope clamp', category: 'Rope grabs', box: [-9, -26, 24, 20], ports: [p('rope', 0, -5), p('eye', 15, 10)], also: 'rope grab cam' },
   { kind: 'friction-hitch', name: 'Friction hitch', category: 'Rope grabs', rope: true, box: around(prusik), ports: [p('rope', 0, 0), legsOf(prusik)], also: 'prusik knot cord' },
   { kind: 'autoblock', name: 'Autoblock', category: 'Rope grabs', rope: true, box: around(autoblock), ports: [p('rope', 0, 0), legsOf(autoblock)], also: 'friction hitch machard french prusik cord' },
 
