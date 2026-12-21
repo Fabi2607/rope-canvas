@@ -327,3 +327,9 @@ export function itemBox(item: Item, items: Item[]): Box | null {
 }
 
 export const itemsBox = (items: Item[], all = items): Box | null => union(items.map((i) => itemBox(i, all)))
+
+/** The drawn points of one rope section (between node i and i + 1), joined to the section before it. */
+export function sectionPoints(shape: RopeShape, i: number): Vec[] {
+  const from = shape.segmentOf.indexOf(i), to = shape.segmentOf.lastIndexOf(i)
+  return from < 0 ? [] : shape.samples.slice(Math.max(0, from - 1), to + 1)
+}

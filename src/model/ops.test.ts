@@ -87,3 +87,16 @@ describe('history', () => {
     expect(undo(undo(h)).now).toBe('a')
   })
 })
+
+describe('rope sections', () => {
+  it('puts one section in front of gear, behind it or back to normal', async () => {
+    const { sectionLayer, setSectionLayer, nextSectionLayer } = await import('./ops')
+    const r = newRope([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }])
+    const front = { ...r, nodes: setSectionLayer(r, 1, 'front') }
+    expect(front.nodes[1]).toMatchObject({ over: true })
+    expect(sectionLayer(front, 0)).toBe('auto')
+    const behind = { ...front, nodes: setSectionLayer(front, 1, nextSectionLayer('front')) }
+    expect(behind.nodes[1]).toEqual({ x: 10, y: 0, under: true })
+    expect(setSectionLayer(behind, 1, 'auto')[1]).toEqual({ x: 10, y: 0 })
+  })
+})

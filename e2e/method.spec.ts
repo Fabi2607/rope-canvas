@@ -163,3 +163,25 @@ test('draws terrain, arrows, text and a magnifier, and drops symbols', async ({ 
   await symbol(page, 'Boulder').dragTo(page.locator('#figure'), { targetPosition: { x: 600, y: 420 } })
   await expect(hits(page, 'boulder')).toHaveCount(1)
 })
+
+test('puts a rope section in front of gear from the canvas or the list', async ({ page }) => {
+  const at = await blank(page)
+  await drawHaul(page, at)
+  // The rope is selected after drawing: each section has a numbered tag on the canvas and a row in the list.
+  const props = page.getByRole('complementary', { name: 'Properties' })
+  const first = props.getByRole('radiogroup', { name: /^Section 1, Load to Pulley/ })
+  await expect(first.getByRole('radio', { name: 'Auto' })).toHaveAttribute('aria-checked', 'true')
+  const tag = page.locator('[data-section="0"]')
+  await tag.click()
+  await expect(first.getByRole('radio', { name: 'Front' })).toHaveAttribute('aria-checked', 'true')
+  await tag.click()
+  await expect(first.getByRole('radio', { name: 'Behind' })).toHaveAttribute('aria-checked', 'true')
+
+  // Pointing at a row lights its section on the canvas; the list sets it directly.
+  await first.getByRole('radio', { name: 'Auto' }).hover()
+  await expect(page.locator('.section-lit')).toHaveCount(1)
+  await first.getByRole('radio', { name: 'Auto' }).click()
+  await expect(page.locator('.section-tag.auto')).toHaveCount(2)
+  await page.keyboard.press('Control+z')
+  await expect(page.locator('.section-tag.behind')).toHaveCount(1)
+})
