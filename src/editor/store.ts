@@ -22,13 +22,15 @@ export interface State {
   view: { x: number; y: number; z: number }
   saving: 'saved' | 'saving' | 'failed'
   message: string | null
+  /** The rope section the pointer or focus is on in the properties panel, highlighted on the canvas. */
+  section: { rope: string; index: number } | null
 }
 
 const NONE: ReadonlySet<string> = new Set()
 const first = newDesign()
 let state: State = {
   history: startHistory(first), draft: null, stepId: first.steps[0].id, selected: NONE, tool: 'select', placing: null,
-  mode: 'draw', panel: null, grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null,
+  mode: 'draw', panel: null, grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null, section: null,
 }
 const listeners = new Set<() => void>()
 

@@ -3,10 +3,10 @@ import { gearType } from '../model/catalog'
 import { findPort } from '../model/geometry'
 import { KNOTS } from '../model/knots'
 import { gearName, productOf, productsFor } from '../model/products'
-import { ROPE_COLORS, applyToLaterSteps, updateStep } from '../model/ops'
+import { ROPE_COLORS, applyToLaterSteps, sectionLayer, setSectionLayer, updateStep, type SectionLayer } from '../model/ops'
 import type { Arrow, Gear, Inset, Item, LayerId, Rope, RopeEnd, Terrain, Text } from '../model/types'
 import { groupSelected, selectConnected, sendTo, ungroupSelected } from './shortcuts'
-import { deleteSelected, designOf, duplicateSelected, edit, editItem, editItems, say, stepOf, useStore } from './store'
+import { deleteSelected, designOf, duplicateSelected, edit, editItem, editItems, say, set, stepOf, useStore } from './store'
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}</label>
 
@@ -135,15 +135,47 @@ function RopePanel({ r }: { r: Rope }) {
         const g = items.find((x): x is Gear => x.id === n.attach!.gear)
         return <Check key={i} label={`Other side of ${gearType(g?.kind ?? '')?.name.toLowerCase() ?? 'sheave'}`} on={!!n.flip} onChange={(flip) => editItem<Rope>(r.id, { nodes: r.nodes.map((q, k) => (k === i ? { ...q, flip } : q)) })} />
       })}
-      {([['over', 'In front of gear'], ['under', 'Behind gear']] as const).map(([side, name]) => (
-        <div key={side} className="field"><span>{name}, section by section</span>
-          <div className="buttons">
-            {r.nodes.slice(0, -1).map((n, i) => <button key={i} aria-pressed={!!n[side]} aria-label={`Section ${i + 1} ${name.toLowerCase()}`} onClick={() => editItem<Rope>(r.id, { nodes: r.nodes.map((q, k) => (k === i ? { ...q, over: undefined, under: undefined, [side]: !q[side] || undefined } : q)) })}>{i + 1}</button>)}
-          </div>
-        </div>
-      ))}
+      <Sections r={r} items={items} />
       <p className="hint">Drag a diamond to add slack. Double-click the rope to add a point, double-click a point to remove it.</p>
     </>
+  )
+}
+
+const LAYERS: [SectionLayer, string, string][] = [
+  ['auto', 'Auto', 'Between the back and front of each symbol'],
+  ['front', 'Front', 'In front of all gear'],
+  ['behind', 'Behind', 'Behind all gear'],
+]
+
+/** One row per rope section, named by what it runs between, to put it in front of or behind gear. */
+function Sections({ r, items }: { r: Rope; items: Item[] }) {
+  const s = useStore()
+  const end = (i: number) => {
+    const n = r.nodes[i], g = n.attach && items.find((x): x is Gear => x.id === n.attach!.gear)
+    return g ? (g.label || gearName(g)) : i === 0 || i === r.nodes.length - 1 ? 'Free end' : 'Point'
+  }
+  const show = (index: number | null) => set({ section: index === null ? null : { rope: r.id, index } })
+  useEffect(() => () => set({ section: null }), [])
+  return (
+    <div className="field sections" role="group" aria-label="Sections in front of or behind gear">
+      <span>In front of or behind gear</span>
+      <ol onPointerLeave={() => show(null)}>
+        {r.nodes.slice(0, -1).map((_, i) => {
+          const on = sectionLayer(r, i)
+          return (
+            <li key={i} className={s.section?.rope === r.id && s.section.index === i ? 'lit' : ''} onPointerEnter={() => show(i)} onFocus={() => show(i)} onBlur={() => show(null)}>
+              <span className={`tag ${on}`} aria-hidden>{i + 1}</span>
+              <span className="ends" title={`${end(i)} to ${end(i + 1)}`}>{end(i)} → {end(i + 1)}</span>
+              <span className="segmented" role="radiogroup" aria-label={`Section ${i + 1}, ${end(i)} to ${end(i + 1)}`}>
+                {LAYERS.map(([layer, name, hint]) => (
+                  <button key={layer} role="radio" aria-checked={on === layer} title={hint} onClick={() => editItem<Rope>(r.id, { nodes: setSectionLayer(r, i, layer) })}>{name}</button>
+                ))}
+              </span>
+            </li>
+          )
+        })}
+      </ol>
+    </div>
   )
 }
 

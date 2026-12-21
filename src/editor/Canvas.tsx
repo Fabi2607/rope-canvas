@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from 'react'
 import { Scene, terrainPath } from '../draw/Scene'
 import {
-  add, arrowCtrl, boxOf, dist, findPort, gearBox, gearPoint, gearPorts, itemBox, itemsBox, mid, overlaps, resolveNodes, ropeShape, sub, type Box,
+  add, arrowCtrl, boxOf, dist, findPort, gearBox, gearPoint, gearPorts, itemBox, itemsBox, mid, overlaps, resolveNodes, ropeShape, sectionPoints, sub, type Box,
 } from '../model/geometry'
 import { defaultEnd } from '../model/knots'
-import { moveItems, nearestPort, newGear, newId, newRope, snapMove, connectedGear, type MoveSnap } from '../model/ops'
+import { moveItems, nearestPort, newGear, newId, newRope, nextSectionLayer, sectionLayer, setSectionLayer, snapMove, connectedGear, type MoveSnap } from '../model/ops'
 import { choiceOf } from '../model/products'
 import type { Arrow, Gear, Item, Rope, RopeNode, Vec } from '../model/types'
 import { onKey } from './shortcuts'
 import {
-  addItem, commitDraft, designOf, dropDraft, editItems, editable, getState, previewItems, select, set, setTool, stepOf, useStore,
+  addItem, commitDraft, designOf, dropDraft, editItem, editItems, editable, getState, previewItems, select, set, setTool, stepOf, useStore,
 } from './store'
 import { useCoarse, useCompact } from './device'
 import { CANVAS_ID, clampZoom, fitView, zoomBy } from './view'
@@ -198,6 +198,14 @@ export function Canvas() {
     svg.current!.setPointerCapture(e.pointerId)
     if (tool !== 'select') { drag.current = { kind: 'create', from: toGrid(p, e.altKey) }; return }
 
+    const tag = (e.target as Element).closest<SVGElement>('[data-section]')
+    const rope = tag && items.find((i): i is Rope => i.id === [...selected][0] && i.type === 'rope')
+    if (rope) {
+      // A section's tag puts it in front of gear, then behind, then back to normal.
+      const i = Number(tag.dataset.section)
+      editItem<Rope>(rope.id, { nodes: setSectionLayer(rope, i, nextSectionLayer(sectionLayer(rope, i))) })
+      return
+    }
     const el = (e.target as Element).closest<SVGElement>('[data-handle], [data-item]')
     if (el?.dataset.handle) {
       drag.current = { kind: 'handle', name: el.dataset.handle, index: Number(el.dataset.index ?? 0), id: [...selected][0], from: p }
@@ -406,7 +414,7 @@ export function Canvas() {
           {snap?.port && <circle cx={snap.port.x} cy={snap.port.y} r={8 * px} className="joined" strokeWidth={2.5 * px} />}
           {marquee && <rect {...rect(marquee)} className="marquee" strokeWidth={px} />}
         </g>
-        {single && canEdit.has(single.id) && <Handles item={single} items={items} px={hpx} />}
+        {single && canEdit.has(single.id) && <Handles item={single} items={items} px={hpx} lit={s.section?.rope === single.id ? s.section.index : null} />}
       </g>
     </svg>
     {drawing && (
@@ -437,7 +445,7 @@ function Hit({ item, items, px }: { item: Item; items: Item[]; px: number }) {
   }
 }
 
-function Handles({ item, items, px }: { item: Item; items: Item[]; px: number }) {
+function Handles({ item, items, px, lit }: { item: Item; items: Item[]; px: number; lit: number | null }) {
   const dot = (name: string, p: Vec, index = 0, extra = '') => <circle key={name + index} cx={p.x} cy={p.y} r={5.5 * px} strokeWidth={2 * px} className={`handle ${extra}`} data-handle={name} data-index={index} />
   const diamond = (name: string, p: Vec, index = 0) => <rect key={name + index} x={p.x - 4.5 * px} y={p.y - 4.5 * px} width={9 * px} height={9 * px} strokeWidth={1.8 * px} transform={`rotate(45 ${p.x} ${p.y})`} className="handle bend" data-handle={name} data-index={index}><title>Drag to bend</title></rect>
   switch (item.type) {
@@ -459,11 +467,41 @@ function Handles({ item, items, px }: { item: Item; items: Item[]; px: number })
     case 'rope': {
       const nodes = resolveNodes(item, items)
       const shape = ropeShape(nodes)
-      return <g><path d={shape.d} className="outline strong" strokeWidth={1.5 * px} pointerEvents="none" />{shape.mids.map((m, i) => diamond('bend', m, i))}{nodes.map((n, i) => dot('node', n, i, item.nodes[i].attach ? 'on' : ''))}</g>
+      const litPoints = lit === null ? [] : sectionPoints(shape, lit)
+      return (
+        <g>
+          <path d={shape.d} className="outline strong" strokeWidth={1.5 * px} pointerEvents="none" />
+          {litPoints.length > 1 && <path d={`M${litPoints.map((p) => `${p.x} ${p.y}`).join('L')}`} className="section-lit" strokeWidth={10 * px} pointerEvents="none" />}
+          {shape.mids.map((m, i) => diamond('bend', m, i))}
+          {nodes.map((n, i) => dot('node', n, i, item.nodes[i].attach ? 'on' : ''))}
+          {shape.mids.map((m, i) => <SectionTag key={`s${i}`} at={tagAt(shape, i, m, 16 * px)} index={i} layer={sectionLayer(item, i)} px={px} />)}
+        </g>
+      )
     }
     case 'terrain': return <g><path d={terrainPath(item)} className="outline strong" strokeWidth={1.5 * px} pointerEvents="none" />{item.points.map((p, i) => dot('corner', p, i))}</g>
     case 'arrow': return <g>{diamond('arrow-bend', add(mid(item.a, item.b), item.bend))}{dot('a', item.a)}{dot('b', item.b)}</g>
     case 'inset': return <g>{dot('target', item.target)}{dot('radius', { x: item.x + item.r, y: item.y })}</g>
     case 'text': return <rect {...rect(itemBox(item, items)!, 4 * px)} className="outline strong" strokeWidth={1.5 * px} pointerEvents="none" />
   }
+}
+
+/** Beside the middle of a section, off to one side of the rope. */
+function tagAt(shape: ReturnType<typeof ropeShape>, i: number, m: Vec, off: number): Vec {
+  const pts = sectionPoints(shape, i)
+  const k = Math.floor(pts.length / 2), a = pts[Math.max(0, k - 1)] ?? m, b = pts[Math.min(pts.length - 1, k + 1)] ?? m
+  const d = dist(a, b) || 1
+  return { x: m.x - ((b.y - a.y) / d) * off, y: m.y + ((b.x - a.x) / d) * off }
+}
+
+const TAG_NAMES = { auto: 'normal', front: 'in front of gear', behind: 'behind gear' }
+/** A section's number, with its layer: tap to put it in front of gear, behind it, or back to normal. */
+function SectionTag({ at, index, layer, px }: { at: Vec; index: number; layer: ReturnType<typeof sectionLayer>; px: number }) {
+  const r = 8 * px
+  return (
+    <g className={`section-tag ${layer}`} data-section={index} transform={`translate(${at.x} ${at.y})`}>
+      <title>{`Section ${index + 1}: ${TAG_NAMES[layer]}. Click to change.`}</title>
+      <circle r={r} strokeWidth={1.5 * px} />
+      <text fontSize={9 * px} dy={3.2 * px} textAnchor="middle">{index + 1}</text>
+    </g>
+  )
 }

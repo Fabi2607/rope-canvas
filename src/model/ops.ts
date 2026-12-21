@@ -250,3 +250,18 @@ export function equipment(d: Design): { gear: PartRow[]; people: PartRow[] } {
   const rows = (m: Map<string, PartRow>) => [...m.values()].sort((a, b) => a.name.localeCompare(b.name) || a.detail.localeCompare(b.detail))
   return { gear: rows(gear), people: rows(people) }
 }
+
+/** Where a rope section is drawn: as usual between a symbol's back and front, in front of all gear, or behind it. */
+export type SectionLayer = 'auto' | 'front' | 'behind'
+export const sectionLayer = (r: Rope, i: number): SectionLayer => (r.nodes[i]?.over ? 'front' : r.nodes[i]?.under ? 'behind' : 'auto')
+export function setSectionLayer(r: Rope, i: number, layer: SectionLayer): Rope['nodes'] {
+  return r.nodes.map((n, k) => {
+    if (k !== i) return n
+    const rest = { ...n }
+    delete rest.over
+    delete rest.under
+    return layer === 'front' ? { ...rest, over: true } : layer === 'behind' ? { ...rest, under: true } : rest
+  })
+}
+const LAYER_CYCLE: Record<SectionLayer, SectionLayer> = { auto: 'front', front: 'behind', behind: 'auto' }
+export const nextSectionLayer = (l: SectionLayer): SectionLayer => LAYER_CYCLE[l]

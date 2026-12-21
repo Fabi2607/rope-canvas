@@ -67,6 +67,13 @@ h2:first-child { margin-top: 0; }
 .handle.size { cursor: nwse-resize; }
 .handle.bend { fill: #cfe4fa; }
 .port { fill: #0b6bcb22; stroke: var(--select); }
+.section-lit { fill: none; stroke: #0b6bcb40; stroke-linecap: round; stroke-linejoin: round; }
+.section-tag { cursor: pointer; }
+.section-tag circle { fill: #fff; stroke: var(--select); }
+.section-tag text { fill: var(--select); font-weight: 700; font-family: inherit; pointer-events: none; }
+.section-tag.front circle { fill: var(--select); }
+.section-tag.behind circle { fill: #5b6670; stroke: #5b6670; }
+.section-tag.front text, .section-tag.behind text { fill: #fff; }
 .cursor { fill: #7c8791; }
 .cursor.on { fill: var(--select); }
 .pending { fill: none; stroke: var(--select); }
@@ -98,6 +105,16 @@ h2:first-child { margin-top: 0; }
 .swatches button[aria-pressed='true'] { box-shadow: 0 0 0 2px var(--ink); }
 .swatches input { border-radius: 5px; background: none; margin-left: auto; }
 .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.sections ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sections li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 6px; padding: 4px; border-radius: 6px; }
+.sections li.lit { background: #e3effb; }
+.sections .tag.front { background: var(--select); color: #fff; }
+.sections .tag.behind { background: #5b6670; border-color: #5b6670; color: #fff; }
+.sections .tag { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--select); color: var(--select); font-size: 11px; font-weight: 700; }
+.sections .ends { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sections .segmented { grid-column: 1 / -1; display: flex; border: 1px solid #b9c1c8; border-radius: 6px; overflow: hidden; background: #fff; }
+.sections .segmented button { flex: 1; border: 0; border-radius: 0; background: transparent; padding: 3px 6px; font-size: 13px; }
+.sections .segmented button[aria-checked='true'] { background: var(--ink); color: #fff; }
 .layers { list-style: none; margin: 0; padding: 0; }
 .layers li { display: flex; align-items: center; gap: 4px; padding: 3px 0; }
 .layers span { flex: 1; }
