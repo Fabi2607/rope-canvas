@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from 'react'
 import { Scene, terrainPath } from '../draw/Scene'
 import {
-  add, arrowCtrl, boxOf, dist, findPort, gearBox, gearPoint, gearPorts, itemBox, itemsBox, mid, overlaps, resolveNodes, ropeShape, sectionPoints, sub, type Box,
+  add, arrowCtrl, boxOf, dist, findPort, gearBox, gearPoint, gearPorts, itemBox, itemsBox, mid, overlaps, resolveNodes, ropePorts, ropeShape, sectionPoints, sub, type Box,
 } from '../model/geometry'
 import { defaultEnd } from '../model/knots'
 import { moveItems, nearestPort, newGear, newId, newRope, nextSectionLayer, sectionLayer, setSectionLayer, snapMove, connectedGear, type MoveSnap } from '../model/ops'
@@ -71,8 +71,9 @@ export function Canvas() {
   const reach = (coarse ? 22 : 12) / view.z
 
   /** A rope point: on a port if one is near, else on the grid. Alt turns snapping off. */
-  const ropePoint = (p: Vec, free: boolean): RopeNode => {
-    const hit = free ? null : nearestPort(getState().history.now.steps.find((x) => x.id === stepOf(getState()).id)!.items.filter((i) => layers.gear.visible || i.type !== 'gear'), p, reach)
+  const ropePoint = (p: Vec, free: boolean, own?: string): RopeNode => {
+    // A rope does not snap to the tail of its own knots.
+    const hit = free ? null : nearestPort(getState().history.now.steps.find((x) => x.id === stepOf(getState()).id)!.items.filter((i) => layers.gear.visible || i.type !== 'gear'), p, reach, own ? new Set([own]) : undefined)
     return hit ? { ...hit.at, attach: hit.attach } : toGrid(p, free)
   }
 
@@ -234,7 +235,7 @@ export function Canvas() {
         ...r, nodes: r.nodes.map((n, i) => {
           if (i !== d.index) return n
           const { bend, flip } = n
-          return { ...ropePoint(p, free), ...(bend ? { bend } : {}), ...(flip ? { flip } : {}) }
+          return { ...ropePoint(p, free, d.id), ...(bend ? { bend } : {}), ...(flip ? { flip } : {}) }
         }),
       })))
       case 'bend': return previewItems(patch<Rope>(d.id, (r) => {
@@ -349,7 +350,7 @@ export function Canvas() {
       const at = shape.segmentOf[best]
       editItems(patch<Rope>(one.id, (r) => {
         const nodes = r.nodes.map((n, i) => (i === at ? { ...n, bend: undefined } : n))
-        return { ...r, nodes: [...nodes.slice(0, at + 1), ropePoint(p, e.altKey), ...nodes.slice(at + 1)] }
+        return { ...r, nodes: [...nodes.slice(0, at + 1), ropePoint(p, e.altKey, r.id), ...nodes.slice(at + 1)] }
       }))
     } else if (one.type === 'terrain') {
       const n = one.points.length
@@ -404,6 +405,7 @@ export function Canvas() {
           {picked.length > 0 && !single && picked.map((i) => { const b = itemBox(i, items); return b && <rect key={i.id} {...rect(b)} className="outline" strokeWidth={px} /> })}
           {picked.length > 1 && (() => { const b = itemsBox(picked, items); return b && <rect {...rect(b, 6 * px)} className="outline strong" strokeWidth={1.5 * px} /> })()}
           {showPorts && items.map((i) => i.type === 'gear' && layers.gear.visible && gearPorts(i).map((p) => <circle key={i.id + p.id} cx={p.x} cy={p.y} r={p.r || 5 * px} className="port" strokeWidth={1.5 * px} />))}
+          {showPorts && items.map((i) => i.type === 'rope' && ropePorts(i, items).map((p) => <circle key={i.id + p.id} cx={p.x} cy={p.y} r={5 * px} className="port tail" data-tail={p.id} strokeWidth={1.5 * px} />))}
           {tool === 'rope' && cursor && <circle cx={cursor.x} cy={cursor.y} r={4 * px} className={(cursor as RopeNode).attach ? 'cursor on' : 'cursor'} />}
           {pending && <path d={pending} className="pending" strokeWidth={2.5 * px} />}
           {tool === 'terrain' && path.length > 0 && <path d={`M${[...path, ...(cursor ? [cursor] : [])].map((p) => `${p.x} ${p.y}`).join('L')}`} className="pending" strokeWidth={2 * px} />}

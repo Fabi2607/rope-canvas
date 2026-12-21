@@ -1,6 +1,6 @@
 import { gearType } from './catalog'
 import { gearName, productOf } from './products'
-import { add, dist, findPort, gearPorts, rotate, sub, type WorldPort } from './geometry'
+import { add, dist, findPort, gearPorts, ropePorts, rotate, sub, type WorldPort } from './geometry'
 import type { Attach, Design, Gear, Item, LayerId, Rope, Step, Vec } from './types'
 
 let counter = 0
@@ -140,8 +140,8 @@ export function nearestPort(items: Item[], p: Vec, reach: number, skip?: Readonl
   let best: Snap | null = null
   let bestD = Infinity
   for (const i of items) {
-    if (i.type !== 'gear' || skip?.has(i.id)) continue
-    for (const port of gearPorts(i)) {
+    if ((i.type !== 'gear' && i.type !== 'rope') || skip?.has(i.id)) continue
+    for (const port of i.type === 'gear' ? gearPorts(i) : ropePorts(i, items)) {
       const d = dist(port, p)
       if (d <= Math.max(reach, port.r) && d < bestD) {
         bestD = d

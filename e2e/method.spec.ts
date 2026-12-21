@@ -185,3 +185,32 @@ test('puts a rope section in front of gear from the canvas or the list', async (
   await page.keyboard.press('Control+z')
   await expect(page.locator('.section-tag.behind')).toHaveCount(1)
 })
+
+test('ties a rope on to the tail of a knot', async ({ page }) => {
+  const at = await blank(page)
+  await drawHaul(page, at)
+  await page.keyboard.press('Escape')
+  const first = await hits(page, 'rope').getAttribute('d')
+  // The haul line starts with a knot at the load: its tail is a port while drawing a rope.
+  await page.keyboard.press('r')
+  const tail = page.locator('[data-tail="start-tail"]')
+  await expect(tail).toHaveCount(1)
+  const t = (await tail.boundingBox())!
+  await page.mouse.click(t.x + t.width / 2, t.y + t.height / 2)
+  await page.mouse.click(...at(600, 500))
+  await page.keyboard.press('Enter')
+  await expect(hits(page, 'rope')).toHaveCount(2)
+  await expect(page.getByRole('complementary', { name: 'Properties' }).getByText(/Rope, knot tail → Free end/)).toBeVisible()
+
+  // The tied-on rope follows the knot when the load moves.
+  await page.keyboard.press('Escape')
+  const second = () => hits(page, 'rope').nth(1).getAttribute('d')
+  const before = await second()
+  const l = (await hits(page, 'load').boundingBox())!
+  await page.mouse.move(l.x + l.width / 2, l.y + l.height * 0.7)
+  await page.mouse.down()
+  await page.mouse.move(l.x + l.width / 2 + 60, l.y + l.height * 0.7 + 20, { steps: 5 })
+  await page.mouse.up()
+  expect(await second()).not.toBe(before)
+  expect(await hits(page, 'rope').first().getAttribute('d')).not.toBe(first)
+})

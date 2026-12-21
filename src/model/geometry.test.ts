@@ -97,3 +97,41 @@ it('scales sheaves with the gear and includes labels in bounds', () => {
   expect(gearPorts(g).find((p) => p.id === 'wheel')?.r).toBe(28)
   expect(itemBox({ ...g, label: 'A long label' }, [])!.w).toBeGreaterThan(itemBox(g, [])!.w)
 })
+
+describe('knot tails', async () => {
+  const { knotTail, findPort: find, resolveNodes: resolve } = await import('./geometry')
+  const { nearestPort } = await import('./ops')
+  const { KNOTS, defaultEnd } = await import('./knots')
+  const { newRope } = await import('./ops')
+  const knotted = newRope([{ x: 0, y: 0 }, { x: 300, y: 0 }], { id: 'a', start: 'eight-stopper', end: 'none' })
+
+  it('puts a port at the end of the tail, pointing away from the knot', () => {
+    const t = knotTail(knotted, [knotted], 'start')!
+    const k = KNOTS['eight-stopper']!, [x, y] = k.path[0]
+    // The rope runs along +x from its start, so the knot is drawn as stored, at the rope's scale.
+    expect(t.x).toBeCloseTo(x, 0)
+    expect(t.y).toBeCloseTo(y, 0)
+    expect(t.id).toBe('start-tail')
+    expect(knotTail(knotted, [knotted], 'end')).toBeUndefined()
+    const [px, py] = k.path[3]
+    expect(t.lead!.x * (x - px) + t.lead!.y * (y - py)).toBeGreaterThan(0)
+  })
+
+  it('lets another rope snap to it and follow it, untied', () => {
+    const t = knotTail(knotted, [knotted], 'start')!
+    const snap = nearestPort([knotted], { x: t.x + 3, y: t.y }, 8)!
+    expect(snap.attach).toEqual({ gear: 'a', port: 'start-tail' })
+    expect(defaultEnd(find([knotted], snap.attach!))).toBe('none')
+    const tied = newRope([{ x: 0, y: 0, attach: snap.attach }, { x: -100, y: 50 }], { id: 'b' })
+    const moved = { ...knotted, nodes: [{ x: 40, y: 20 }, { x: 340, y: 20 }] }
+    const [n] = resolve(tied, [moved, tied])
+    expect(n.x).toBeCloseTo(t.x + 40, 5)
+    expect(n.y).toBeCloseTo(t.y + 20, 5)
+  })
+
+  it('has no port when two ropes hang off each other', () => {
+    const a = newRope([{ x: 0, y: 0, attach: { gear: 'b', port: 'start-tail' } }, { x: 100, y: 0 }], { id: 'a', start: 'eight-stopper' })
+    const b = newRope([{ x: 0, y: 50, attach: { gear: 'a', port: 'start-tail' } }, { x: 100, y: 50 }], { id: 'b', start: 'eight-stopper' })
+    expect(() => resolve(a, [a, b])).not.toThrow()
+  })
+})

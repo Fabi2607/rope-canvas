@@ -1,3 +1,4 @@
+import { KNOTS } from './knots'
 import { shapeOf } from './products'
 import type { Arrow, Attach, Gear, Item, Rope, RopeEnd, Vec } from './types'
 
@@ -26,8 +27,39 @@ export const gearPorts = (g: Gear): WorldPort[] =>
   (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar, ...(p.lead && { lead: unit(sub(gearPoint(g, add(p, p.lead)), gearPoint(g, p))) }) }))
 
 export function findPort(items: Item[], at: Attach): WorldPort | undefined {
-  const g = items.find((i): i is Gear => i.id === at.gear && i.type === 'gear')
-  return g && gearPorts(g).find((p) => p.id === at.port)
+  const it = items.find((i) => i.id === at.gear)
+  if (it?.type === 'rope') return at.port === TAIL.start || at.port === TAIL.end ? knotTail(it, items, at.port === TAIL.start ? 'start' : 'end') : undefined
+  return it?.type === 'gear' ? gearPorts(it).find((p) => p.id === at.port) : undefined
+}
+
+/** Ports on a rope: the tail of a knot at either end, for another rope to tie on. */
+export const TAIL = { start: 'start-tail', end: 'end-tail' } as const
+export const ropePorts = (rope: Rope, items: Item[]): WorldPort[] =>
+  (['start', 'end'] as const).flatMap((tip) => knotTail(rope, items, tip) ?? [])
+
+const resolving = new Set<string>()
+/**
+ * Where the tail of the knot at one end of a rope ends, drawn as `Scene` draws the knot; rope tied on leaves along it.
+ * A rope that hangs off its own tail, directly or through others, has none.
+ */
+export function knotTail(rope: Rope, items: Item[], tip: 'start' | 'end'): WorldPort | undefined {
+  const knot = KNOTS[rope[tip]]
+  if (!knot || rope.nodes.length < 2 || resolving.has(rope.id)) return undefined
+  resolving.add(rope.id)
+  try {
+    const nodes = resolveNodes(rope, items), w = strandWidth(rope)
+    const room = (end: RopeEnd) => ((KNOTS[end]?.length ?? 0) * w) / 6
+    const shape = ropeShape(nodes, { start: room(rope.start), end: room(rope.end) })
+    const at = tip === 'start' ? nodes[0] : nodes[nodes.length - 1], cut = tip === 'start' ? shape.startCut : shape.endCut
+    const scale = dist(at, cut) / knot.length
+    if (scale < 0.05) return undefined
+    const turn = (Math.atan2(cut.y - at.y, cut.x - at.x) * 180) / Math.PI
+    const point = ([x, y]: [number, number, number]) => add(at, rotate({ x: x * scale, y: y * scale }, turn))
+    const end = point(knot.path[0])
+    return { ...end, id: TAIL[tip], r: 0, gear: rope.id, lead: unit(sub(end, point(knot.path[3]))) }
+  } finally {
+    resolving.delete(rope.id)
+  }
 }
 
 // ---------------------------------------------------------------- rope path

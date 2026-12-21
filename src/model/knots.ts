@@ -199,6 +199,6 @@ export const TIED = {
 }
 
 /** Ports that rope runs through or that hold it without a knot. */
-const UNTIED = new Set(['hand', 'rope', 'slot', 'leg1', 'leg2', 'leg3', 'line1', 'line2', 'tail1', 'tail2'])
+const UNTIED = new Set(['hand', 'rope', 'slot', 'leg1', 'leg2', 'leg3', 'line1', 'line2', 'tail1', 'tail2', 'start-tail', 'end-tail'])
 export const defaultEnd = (port: { id: string; r: number } | undefined): RopeEnd =>
   port && !port.r && !UNTIED.has(port.id) ? 'eight-loop' : 'none'
