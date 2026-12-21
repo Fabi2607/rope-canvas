@@ -34,6 +34,7 @@ export interface Gear extends Base {
   spec: string
 }
 
+/** A port on gear, or the tail of the knot at one end of a rope: then `gear` is the rope's id and `port` 'start-tail' or 'end-tail'. */
 export interface Attach { gear: string; port: string }
 
 export interface RopeNode extends Vec {

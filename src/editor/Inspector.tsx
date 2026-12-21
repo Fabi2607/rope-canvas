@@ -151,8 +151,10 @@ const LAYERS: [SectionLayer, string, string][] = [
 function Sections({ r, items }: { r: Rope; items: Item[] }) {
   const s = useStore()
   const end = (i: number) => {
-    const n = r.nodes[i], g = n.attach && items.find((x): x is Gear => x.id === n.attach!.gear)
-    return g ? (g.label || gearName(g)) : i === 0 || i === r.nodes.length - 1 ? 'Free end' : 'Point'
+    const n = r.nodes[i], it = n.attach && items.find((x) => x.id === n.attach!.gear)
+    if (it?.type === 'gear') return it.label || gearName(it)
+    if (it?.type === 'rope') return `${it.label || 'Rope'}, knot tail`
+    return i === 0 || i === r.nodes.length - 1 ? 'Free end' : 'Point'
   }
   const show = (index: number | null) => set({ section: index === null ? null : { rope: r.id, index } })
   useEffect(() => () => set({ section: null }), [])
