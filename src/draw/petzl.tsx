@@ -1,5 +1,6 @@
 import { PETZL_CARABINERS } from '../model/petzl'
 import { PETZL_PULLEYS, type PulleyLook } from '../model/petzl-pulleys'
+import { PETZL_ROPE_GRABS, type GrabLook } from '../model/petzl-rope-grabs'
 import { CarabinerArt, type Looks } from './carabiners'
 import type { Art } from './symbols'
 
@@ -95,8 +96,24 @@ function pulleyArt({ tone, back, front, frontDark, metal, wheels, pins }: Pulley
   }
 }
 
+/** A rope grab from its traced outline, all over the rope: the body in its colour, then black parts and bare metal. */
+function grabArt({ tone, body, parts }: GrabLook): Art {
+  const [fill, shade] = TONES[tone]
+  const colour = { dark: BLACK, metal: SILVER, tone: fill }
+  return {
+    front: (
+      <>
+        <path d={body} fillRule="evenodd" fill={fill} {...line} strokeWidth={1} />
+        <path d={body} fillRule="evenodd" fill="none" stroke={shade} strokeWidth={0.6} transform="translate(0.5 0.6)" opacity={0.5} />
+        {parts.map(([c, d], i) => <path key={i} d={d} fillRule="evenodd" fill={colour[c]} {...line} strokeWidth={0.8} />)}
+      </>
+    ),
+  }
+}
+
 export const PETZL_ART: Record<string, Art> = {
   ...Object.fromEntries(PETZL_PULLEYS.map((p) => [p.id, pulleyArt(p.look, p.kind === 'pulley-double')])),
+  ...Object.fromEntries(PETZL_ROPE_GRABS.map((p) => [p.id, grabArt(p.look)])),
   ...Object.fromEntries(carabinerArt),
   'petzl-stop': {
     back: (
