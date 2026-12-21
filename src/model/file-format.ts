@@ -1,11 +1,19 @@
+import type { Block, Doc, Library, Release } from './documents'
 import { newDesign, newId } from './ops'
-import type { Design, Item, LayerId, RopeEnd, RopeNode, Step, Vec } from './types'
+import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, type RopeNode, type Step, type Vec, type Words } from './types'
 
-/** Raise when the file shape changes, and convert older versions in `parseFile`. */
-export const FILE_VERSION = 2
+/**
+ * Raise when the file shape changes, and convert older versions in `parseFile`.
+ * 3: designs may carry a language and translations; files may hold documents (a bundle).
+ */
+export const FILE_VERSION = 3
 
 export const toFile = (design: Design): string =>
   JSON.stringify({ format: 'ropecanvas', version: FILE_VERSION, design }, null, 1)
+
+/** A document with everything it uses: see `bundleOf`. */
+export const toBundle = (lib: Library): string =>
+  JSON.stringify({ format: 'ropecanvas', version: FILE_VERSION, documents: lib.docs, designs: lib.designs, releases: lib.releases }, null, 1)
 
 /** Version 1 had two generic end marks; they become the matching figure-eight knots. */
 const currentEnd = (end: unknown): unknown => (end === 'loop' ? 'eight-loop' : end === 'stopper' ? 'eight-stopper' : end)
@@ -75,13 +83,52 @@ function parseStep(v: unknown): Step {
   return { id: str(v.id) || newId(), title: str(v.title), text: str(v.text), items: v.items.map(parseItem) }
 }
 
-/** Reads a project file. Throws FileError with a message meant for the user. */
-export function parseFile(text: string): Design {
+function readRaw(text: string): Obj {
   let raw: unknown
   try { raw = JSON.parse(text) } catch { throw new FileError('This is not a RopeCanvas project file.') }
-  if (!isObj(raw) || raw.format !== 'ropecanvas' || !isObj(raw.design)) throw new FileError('This is not a RopeCanvas project file.')
+  if (!isObj(raw) || raw.format !== 'ropecanvas') throw new FileError('This is not a RopeCanvas project file.')
   if (num(raw.version, 0) > FILE_VERSION) throw new FileError('This file was made with a newer version of RopeCanvas. Update the app to open it.')
-  const d = raw.design
+  return raw
+}
+
+/** Reads a project file holding one design. Throws FileError with a message meant for the user. */
+export function parseFile(text: string): Design {
+  const raw = readRaw(text)
+  if (Array.isArray(raw.documents)) throw new FileError('This file holds documents. Open it from the documents list.')
+  if (!isObj(raw.design)) throw new FileError('This is not a RopeCanvas project file.')
+  return parseDesign(raw.design)
+}
+
+/** Reads any project file: a bundle with documents, or a single design. */
+export function parseLibrary(text: string): Library {
+  const raw = readRaw(text)
+  if (isObj(raw.design)) return { designs: [parseDesign(raw.design)], docs: [], releases: [] }
+  if (!Array.isArray(raw.documents)) throw new FileError('This is not a RopeCanvas project file.')
+  return {
+    docs: raw.documents.map(parseDoc),
+    designs: Array.isArray(raw.designs) ? raw.designs.map(parseDesign) : [],
+    releases: Array.isArray(raw.releases) ? raw.releases.map(parseRelease) : [],
+  }
+}
+
+const lang = (v: unknown, or: Lang): Lang => oneOf(v, LANGS, or)
+function words(v: unknown): Words {
+  const w: Words = {}
+  if (isObj(v)) for (const l of LANGS) if (typeof v[l] === 'string' && v[l]) w[l] = v[l]
+  return w
+}
+function translations(v: unknown): Design['translations'] {
+  if (!isObj(v)) return undefined
+  const out: NonNullable<Design['translations']> = {}
+  for (const l of LANGS) {
+    const t = v[l]
+    if (!isObj(t)) continue
+    out[l] = Object.fromEntries(Object.entries(t).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1] !== ''))
+  }
+  return out
+}
+
+function parseDesign(d: Obj): Design {
   if (!Array.isArray(d.steps) || !d.steps.length) throw new FileError('This project file contains no steps.')
   const blank = newDesign()
   const layer = (id: LayerId) => {
@@ -94,5 +141,55 @@ export function parseFile(text: string): Design {
     layers: { terrain: layer('terrain'), rope: layer('rope'), gear: layer('gear'), notes: layer('notes') },
     sheet: { columns: oneOf(sheet.columns, [1, 2] as const, 2), equipment: sheet.equipment !== false, branding: sheet.branding !== false },
     steps: d.steps.map(parseStep),
+    ...(LANGS.includes(d.language as Lang) ? { language: d.language as Lang } : {}),
+    ...(isObj(d.translations) ? { translations: translations(d.translations) } : {}),
   }
+}
+
+const figureRef = (v: unknown) => {
+  const r = isObj(v) ? v : {}
+  return { design: str(r.design), step: str(r.step), ...(typeof r.pin === 'number' && r.pin > 0 ? { pin: Math.floor(r.pin) } : {}) }
+}
+const pin = (v: Obj) => (typeof v.pin === 'number' && v.pin > 0 ? { pin: Math.floor(v.pin) } : {})
+
+function parseBlock(v: unknown): Block {
+  if (!isObj(v)) throw new FileError('The file contains a document part that cannot be read.')
+  const id = str(v.id) || newId()
+  switch (v.type) {
+    case 'heading': return { type: 'heading', id, level: oneOf(v.level, [1, 2, 3] as const, 2), text: words(v.text) }
+    case 'paragraph': return { type: 'paragraph', id, text: words(v.text) }
+    case 'figure': {
+      const c = v.crop
+      const crop = isObj(c) && [c.x, c.y, c.w, c.h].every((n) => typeof n === 'number' && Number.isFinite(n)) && (c.w as number) > 0 && (c.h as number) > 0
+        ? { crop: { x: c.x as number, y: c.y as number, w: c.w as number, h: c.h as number } } : {}
+      return { type: 'figure', id, ref: figureRef(v.ref), caption: words(v.caption), ...crop }
+    }
+    case 'compare': return { type: 'compare', id, figures: (Array.isArray(v.figures) ? v.figures : []).map((f: unknown) => ({ ref: figureRef(isObj(f) ? f.ref : {}), caption: words(isObj(f) ? f.caption : {}) })) }
+    case 'method': return { type: 'method', id, design: str(v.design), ...pin(v) }
+    case 'callout': return { type: 'callout', id, tone: oneOf(v.tone, ['warning', 'note', 'tip'] as const, 'note'), text: words(v.text) }
+    case 'table': return { type: 'table', id, rows: (Array.isArray(v.rows) ? v.rows : []).map((r: unknown) => (Array.isArray(r) ? r.map(words) : [])) }
+    case 'include': return { type: 'include', id, doc: str(v.doc), ...pin(v) }
+    case 'equipment': case 'contents': case 'pageBreak': return { type: v.type, id }
+    default: throw new FileError(`The file contains an unknown document part (${String(v.type)}).`)
+  }
+}
+
+function parseDoc(v: unknown): Doc {
+  if (!isObj(v) || !Array.isArray(v.blocks)) throw new FileError('The file contains a document that cannot be read.')
+  const languages = [...new Set((Array.isArray(v.languages) ? v.languages : []).filter((l): l is Lang => LANGS.includes(l as Lang)))]
+  const m = isObj(v.meta) ? v.meta : {}
+  return {
+    id: str(v.id) || newId(), kind: oneOf(v.kind, ['notice', 'handbook'] as const, 'notice'), title: words(v.title),
+    languages: languages.length ? languages : [lang(undefined, 'en')], blocks: v.blocks.map(parseBlock),
+    meta: { author: str(m.author), revision: str(m.revision), status: oneOf(m.status, ['draft', 'approved'] as const, 'draft'), approvedBy: str(m.approvedBy), validFrom: str(m.validFrom) },
+    updated: num(v.updated, Date.now()),
+  }
+}
+
+function parseRelease(v: unknown): Release {
+  if (!isObj(v)) throw new FileError('The file contains a release that cannot be read.')
+  const base = { id: str(v.id), number: Math.max(1, Math.floor(num(v.number, 1))), saved: num(v.saved, 0), note: str(v.note) }
+  if (v.of === 'design' && isObj(v.design)) return { ...base, of: 'design', design: parseDesign(v.design) }
+  if (v.of === 'doc') return { ...base, of: 'doc', doc: parseDoc(v.doc) }
+  throw new FileError('The file contains a release that cannot be read.')
 }

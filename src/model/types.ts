@@ -1,5 +1,11 @@
 export interface Vec { x: number; y: number }
 
+/** Languages that authors write in. The app's own interface stays English. */
+export const LANGS = ['en', 'de'] as const
+export type Lang = (typeof LANGS)[number]
+/** Text written by an author, in each language it has been written in. */
+export type Words = Partial<Record<Lang, string>>
+
 export type LayerId = 'terrain' | 'rope' | 'gear' | 'notes'
 export interface LayerState { visible: boolean; locked: boolean }
 
@@ -99,4 +105,11 @@ export interface Design {
   sheet: SheetOptions
   /** Never empty. */
   steps: Step[]
+  /** The language its words are written in; English when not set. */
+  language?: Lang
+  /**
+   * Its words in other languages, keyed by where they appear: `<stepId>.title`, `<stepId>.text`, `<itemId>.label`,
+   * `<itemId>.text`, `<itemId>.spec`, `title`, `notes`. Missing ones fall back to the original.
+   */
+  translations?: Partial<Record<Lang, Record<string, string>>>
 }

@@ -1,0 +1,257 @@
+import type { Box } from './geometry'
+import { newId } from './ops'
+import type { Design, Lang, Words } from './types'
+
+/*
+ * Documents assemble designs: technical notices, and handbooks made of notices.
+ * They refer to designs instead of copying them. A reference follows the latest drawing unless it is pinned to a
+ * release: a numbered snapshot made on purpose. Approving a document releases what it uses and pins it.
+ * See docs/documents-plan.md.
+ */
+
+/** One step of a design. `pin` is a release number; without it the figure follows the latest drawing. */
+export interface FigureRef { design: string; step: string; pin?: number }
+
+export type CalloutTone = 'warning' | 'note' | 'tip'
+
+export type Block =
+  | { type: 'heading'; id: string; level: 1 | 2 | 3; text: Words }
+  | { type: 'paragraph'; id: string; text: Words }
+  | { type: 'figure'; id: string; ref: FigureRef; caption: Words; crop?: Box }
+  | { type: 'compare'; id: string; figures: { ref: FigureRef; caption: Words }[] }
+  /** A whole design, laid out as the sheet lays it out. */
+  | { type: 'method'; id: string; design: string; pin?: number }
+  | { type: 'callout'; id: string; tone: CalloutTone; text: Words }
+  | { type: 'table'; id: string; rows: Words[][] }
+  /** A notice as a chapter of a handbook. */
+  | { type: 'include'; id: string; doc: string; pin?: number }
+  | { type: 'equipment' | 'contents' | 'pageBreak'; id: string }
+
+export type BlockType = Block['type']
+
+export interface DocMeta {
+  author: string
+  /** The author's own revision mark, e.g. "3" or "2025-1". */
+  revision: string
+  status: 'draft' | 'approved'
+  approvedBy: string
+  /** A date as the author writes it. */
+  validFrom: string
+}
+
+export interface Doc {
+  id: string
+  kind: 'notice' | 'handbook'
+  title: Words
+  /** Never empty. The first is the original; the others are translations. */
+  languages: Lang[]
+  blocks: Block[]
+  meta: DocMeta
+  updated: number
+}
+
+/** A numbered snapshot of a design or a document, made on purpose. Numbers count up from 1 for each design or document. */
+export type Release =
+  | { of: 'design'; id: string; number: number; saved: number; note: string; design: Design }
+  | { of: 'doc'; id: string; number: number; saved: number; note: string; doc: Doc }
+
+// ---------------------------------------------------------------- making and changing
+
+export function newDoc(kind: Doc['kind'] = 'notice', language: Lang = 'en'): Doc {
+  return {
+    id: newId(), kind, title: { [language]: kind === 'notice' ? 'Untitled notice' : 'Untitled handbook' }, languages: [language], blocks: [],
+    meta: { author: '', revision: '', status: 'draft', approvedBy: '', validFrom: '' }, updated: Date.now(),
+  }
+}
+
+export function newBlock(type: BlockType, at: { design?: string; step?: string; doc?: string } = {}): Block {
+  const id = newId()
+  const ref = (): FigureRef => ({ design: at.design ?? '', step: at.step ?? '' })
+  switch (type) {
+    case 'heading': return { type, id, level: 2, text: {} }
+    case 'paragraph': return { type, id, text: {} }
+    case 'figure': return { type, id, ref: ref(), caption: {} }
+    case 'compare': return { type, id, figures: [{ ref: ref(), caption: {} }, { ref: ref(), caption: {} }] }
+    case 'method': return { type, id, design: at.design ?? '' }
+    case 'callout': return { type, id, tone: 'warning', text: {} }
+    case 'table': return { type, id, rows: [[{}, {}], [{}, {}]] }
+    case 'include': return { type, id, doc: at.doc ?? '' }
+    default: return { type, id }
+  }
+}
+
+/** Puts a block after the one with id `after`, or at the end. */
+export function addBlock(d: Doc, block: Block, after?: string): Doc {
+  const at = after ? d.blocks.findIndex((b) => b.id === after) : -1
+  const blocks = at < 0 ? [...d.blocks, block] : [...d.blocks.slice(0, at + 1), block, ...d.blocks.slice(at + 1)]
+  return { ...d, blocks }
+}
+export const updateBlock = (d: Doc, id: string, fn: (b: Block) => Block): Doc => ({ ...d, blocks: d.blocks.map((b) => (b.id === id ? fn(b) : b)) })
+export const removeBlock = (d: Doc, id: string): Doc => ({ ...d, blocks: d.blocks.filter((b) => b.id !== id) })
+export function moveBlock(d: Doc, id: string, by: -1 | 1): Doc {
+  const i = d.blocks.findIndex((b) => b.id === id), j = i + by
+  if (i < 0 || j < 0 || j >= d.blocks.length) return d
+  const blocks = [...d.blocks]
+  ;[blocks[i], blocks[j]] = [blocks[j], blocks[i]]
+  return { ...d, blocks }
+}
+
+// ---------------------------------------------------------------- languages
+
+/** Words in a language, else in the original, else in any language it has. */
+export function textIn(t: Words, lang: Lang, original: Lang): string {
+  return t[lang] || t[original] || Object.values(t).find(Boolean) || ''
+}
+/** Sets one language of a text. An empty string removes it, so that the text falls back again. */
+export function withText(t: Words, lang: Lang, value: string): Words {
+  const next = { ...t }
+  if (value) next[lang] = value
+  else delete next[lang]
+  return next
+}
+
+/** Every text a block holds. */
+export function textsOf(b: Block): Words[] {
+  switch (b.type) {
+    case 'heading': case 'paragraph': case 'callout': return [b.text]
+    case 'figure': return [b.caption]
+    case 'compare': return b.figures.map((f) => f.caption)
+    case 'table': return b.rows.flat()
+    default: return []
+  }
+}
+
+/** Blocks with text written in the original but not yet in `lang`. */
+export const untranslated = (d: Doc, lang: Lang): Block[] =>
+  d.blocks.filter((b) => textsOf(b).some((t) => t[d.languages[0]] && !t[lang]))
+
+/** A word of a design in a language: its translation, else the original. Keys are described on `Design.translations`. */
+export function designText(d: Design, lang: Lang, key: string, original: string): string {
+  return (lang !== (d.language ?? 'en') && d.translations?.[lang]?.[key]) || original
+}
+export function withDesignText(d: Design, lang: Lang, key: string, value: string): Design {
+  const words = { ...d.translations?.[lang] }
+  if (value) words[key] = value
+  else delete words[key]
+  return { ...d, translations: { ...d.translations, [lang]: words } }
+}
+
+// ---------------------------------------------------------------- references and releases
+
+/** The designs a document uses directly, each with the release it is pinned to (undefined: the latest). */
+export function designRefs(d: Doc): { design: string; pin?: number }[] {
+  return d.blocks.flatMap((b) => {
+    switch (b.type) {
+      case 'figure': return [{ design: b.ref.design, pin: b.ref.pin }]
+      case 'compare': return b.figures.map((f) => ({ design: f.ref.design, pin: f.ref.pin }))
+      case 'method': return [{ design: b.design, pin: b.pin }]
+      default: return []
+    }
+  }).filter((r) => r.design)
+}
+export const docRefs = (d: Doc): { doc: string; pin?: number }[] =>
+  d.blocks.flatMap((b) => (b.type === 'include' && b.doc ? [{ doc: b.doc, pin: b.pin }] : []))
+
+/** What a document can look up: designs and documents as they are now, and their releases. */
+export interface Library { designs: Design[]; docs: Doc[]; releases: Release[] }
+
+const releaseOf = (lib: Library, of: Release['of'], id: string, n: number) => lib.releases.find((r) => r.of === of && r.id === id && r.number === n)
+export const latestRelease = (lib: Library, of: Release['of'], id: string): number =>
+  Math.max(0, ...lib.releases.filter((r) => r.of === of && r.id === id).map((r) => r.number))
+
+/**
+ * The design a reference shows. `changed` is set when it is pinned and the design was edited after that release,
+ * so the author can bring it up to date.
+ */
+export function designFor(lib: Library, id: string, pin?: number): { design?: Design; changed: boolean } {
+  const now = lib.designs.find((d) => d.id === id)
+  if (pin === undefined) return { design: now, changed: false }
+  const r = releaseOf(lib, 'design', id, pin)
+  const pinned = r?.of === 'design' ? r.design : undefined
+  return { design: pinned ?? now, changed: !!pinned && !!now && now.updated !== pinned.updated }
+}
+export function docFor(lib: Library, id: string, pin?: number): { doc?: Doc; changed: boolean } {
+  const now = lib.docs.find((d) => d.id === id)
+  if (pin === undefined) return { doc: now, changed: false }
+  const r = releaseOf(lib, 'doc', id, pin)
+  const pinned = r?.of === 'doc' ? r.doc : undefined
+  return { doc: pinned ?? now, changed: !!pinned && !!now && now.updated !== pinned.updated }
+}
+
+/** A new release of a design, unless its latest release already holds this very drawing. */
+export function releaseDesign(lib: Library, design: Design, note = '', saved = Date.now()): Release | null {
+  const last = releaseOf(lib, 'design', design.id, latestRelease(lib, 'design', design.id))
+  if (last?.of === 'design' && last.design.updated === design.updated) return null
+  return { of: 'design', id: design.id, number: latestRelease(lib, 'design', design.id) + 1, saved, note, design }
+}
+
+/** Points every reference of a document at a release; `pinOf` says which, by design or document id. */
+export function pinAll(d: Doc, pinOf: (of: Release['of'], id: string) => number | undefined): Doc {
+  const ref = (r: FigureRef): FigureRef => ({ ...r, pin: pinOf('design', r.design) })
+  return {
+    ...d,
+    blocks: d.blocks.map((b): Block => {
+      switch (b.type) {
+        case 'figure': return { ...b, ref: ref(b.ref) }
+        case 'compare': return { ...b, figures: b.figures.map((f) => ({ ...f, ref: ref(f.ref) })) }
+        case 'method': return { ...b, pin: pinOf('design', b.design) }
+        case 'include': return { ...b, pin: pinOf('doc', b.doc) }
+        default: return b
+      }
+    }),
+  }
+}
+
+/**
+ * Approves a document: releases every design it uses that changed since its last release, pins all references,
+ * and releases the approved document itself. Included documents are pinned to their latest release, so approve
+ * notices before the handbook that holds them. Returns the approved document and the new releases to store.
+ */
+export function approve(lib: Library, d: Doc, approvedBy: string, note = '', saved = Date.now()): { doc: Doc; releases: Release[] } {
+  const made: Release[] = []
+  const seen = new Set<string>()
+  for (const { design: id } of designRefs(d)) {
+    const design = lib.designs.find((x) => x.id === id)
+    if (!design || seen.has(id)) continue
+    seen.add(id)
+    const r = releaseDesign(lib, design, note, saved)
+    if (r) made.push(r)
+  }
+  const all: Library = { ...lib, releases: [...lib.releases, ...made] }
+  const pinned = pinAll(d, (of, id) => latestRelease(all, of, id) || undefined)
+  const doc: Doc = { ...pinned, meta: { ...pinned.meta, status: 'approved', approvedBy }, updated: saved }
+  made.push({ of: 'doc', id: doc.id, number: latestRelease(lib, 'doc', doc.id) + 1, saved, note, doc })
+  return { doc, releases: made }
+}
+
+/** Editing an approved document makes it a draft again; its references stay pinned until the author updates them. */
+export const reopen = (d: Doc): Doc => (d.meta.status === 'approved' ? { ...d, meta: { ...d.meta, status: 'draft' } } : d)
+
+/**
+ * Everything a document needs, to put in one file: itself, the documents it includes, the designs they use as they are
+ * now, and the releases they are pinned to.
+ */
+export function bundleOf(lib: Library, root: Doc): Library {
+  const docs = new Map<string, Doc>(), designs = new Map<string, Design>(), releases = new Map<string, Release>()
+  const keep = (r: Release | undefined) => { if (r) releases.set(`${r.of} ${r.id} ${r.number}`, r) }
+  const walk = (d: Doc) => {
+    if (docs.has(d.id)) return
+    docs.set(d.id, d)
+    for (const { design, pin } of designRefs(d)) {
+      const now = lib.designs.find((x) => x.id === design)
+      if (now) designs.set(now.id, now)
+      if (pin !== undefined) keep(releaseOf(lib, 'design', design, pin))
+    }
+    for (const { doc, pin } of docRefs(d)) {
+      const now = lib.docs.find((x) => x.id === doc)
+      if (pin !== undefined) {
+        const r = releaseOf(lib, 'doc', doc, pin)
+        keep(r)
+        if (r?.of === 'doc') walk(r.doc)
+      }
+      if (now) walk(now)
+    }
+  }
+  walk(root)
+  return { docs: [...docs.values()], designs: [...designs.values()], releases: [...releases.values()] }
+}

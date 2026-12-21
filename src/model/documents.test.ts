@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest'
+import {
+  addBlock, approve, bundleOf, designFor, designRefs, designText, docFor, latestRelease, moveBlock, newBlock, newDoc, releaseDesign, removeBlock,
+  reopen, textIn, untranslated, updateBlock, withDesignText, withText, type Block, type Doc, type Library,
+} from './documents'
+import { newDesign } from './ops'
+import type { Design } from './types'
+
+const design = (title: string, updated = 1): Design => ({ ...newDesign(title), updated })
+const figure = (d: Design): Block => ({ ...newBlock('figure', { design: d.id, step: d.steps[0].id }) })
+
+describe('blocks', () => {
+  it('adds after a block or at the end, moves, changes and removes', () => {
+    const a = newBlock('heading'), b = newBlock('paragraph'), c = newBlock('callout')
+    let d = addBlock(addBlock(newDoc(), a), b)
+    d = addBlock(d, c, a.id)
+    expect(d.blocks.map((x) => x.type)).toEqual(['heading', 'callout', 'paragraph'])
+    d = moveBlock(d, b.id, -1)
+    expect(d.blocks.map((x) => x.id)).toEqual([a.id, b.id, c.id])
+    expect(moveBlock(d, a.id, -1)).toBe(d)
+    d = updateBlock(d, c.id, (x) => (x.type === 'callout' ? { ...x, tone: 'tip' } : x))
+    expect(d.blocks[2]).toMatchObject({ tone: 'tip' })
+    expect(removeBlock(d, b.id).blocks.map((x) => x.id)).toEqual([a.id, c.id])
+  })
+  it('starts each kind of block empty but complete', () => {
+    for (const type of ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'include', 'equipment', 'contents', 'pageBreak'] as const) {
+      expect(newBlock(type).type).toBe(type)
+    }
+    expect(newBlock('compare')).toMatchObject({ figures: [{ caption: {} }, { caption: {} }] })
+  })
+})
+
+describe('languages', () => {
+  it('falls back to the original, then to any language written', () => {
+    expect(textIn({ en: 'Rope', de: 'Seil' }, 'de', 'en')).toBe('Seil')
+    expect(textIn({ en: 'Rope' }, 'de', 'en')).toBe('Rope')
+    expect(textIn({ de: 'Seil' }, 'en', 'en')).toBe('Seil')
+    expect(textIn({}, 'de', 'en')).toBe('')
+  })
+  it('removes a language when its text is emptied', () => {
+    expect(withText({ en: 'Rope', de: 'Seil' }, 'de', '')).toEqual({ en: 'Rope' })
+    expect(withText({ en: 'Rope' }, 'de', 'Seil')).toEqual({ en: 'Rope', de: 'Seil' })
+  })
+  it('lists blocks still to translate', () => {
+    const done: Block = { type: 'paragraph', id: 'a', text: { en: 'Hi', de: 'Hallo' } }
+    const todo: Block = { type: 'callout', id: 'b', tone: 'warning', text: { en: 'Check the gate' } }
+    const empty: Block = { type: 'paragraph', id: 'c', text: {} }
+    const d: Doc = { ...newDoc(), languages: ['en', 'de'], blocks: [done, todo, empty, newBlock('pageBreak')] }
+    expect(untranslated(d, 'de').map((b) => b.id)).toEqual(['b'])
+  })
+  it('translates the words of a design, keeping the original when there is none', () => {
+    const d = design('Z-rig')
+    const key = `${d.steps[0].id}.title`
+    const de = withDesignText(d, 'de', key, 'Flaschenzug')
+    expect(designText(de, 'de', key, 'Haul')).toBe('Flaschenzug')
+    expect(designText(de, 'en', key, 'Haul')).toBe('Haul')
+    expect(designText(withDesignText(de, 'de', key, ''), 'de', key, 'Haul')).toBe('Haul')
+    // A design written in German shows its own words in German.
+    expect(designText({ ...de, language: 'de' }, 'de', key, 'Original')).toBe('Original')
+  })
+})
+
+describe('releases', () => {
+  const a = design('A', 1), b = design('B', 1)
+  const notice: Doc = { ...newDoc(), blocks: [figure(a), { type: 'compare', id: 'c', figures: [{ ref: { design: a.id, step: a.steps[0].id }, caption: {} }, { ref: { design: b.id, step: b.steps[0].id }, caption: {} }] }] }
+
+  it('follows the latest drawing until pinned', () => {
+    const lib: Library = { designs: [a], docs: [], releases: [] }
+    expect(designFor(lib, a.id)).toEqual({ design: a, changed: false })
+  })
+  it('releases only what changed since its last release', () => {
+    const lib: Library = { designs: [a], docs: [], releases: [] }
+    const r = releaseDesign(lib, a)!
+    expect(r).toMatchObject({ of: 'design', id: a.id, number: 1 })
+    expect(releaseDesign({ ...lib, releases: [r] }, a)).toBeNull()
+    expect(releaseDesign({ ...lib, releases: [r] }, { ...a, updated: 2 })).toMatchObject({ number: 2 })
+  })
+  it('approves a document: releases its designs, pins every reference and releases itself', () => {
+    const lib: Library = { designs: [a, b], docs: [notice], releases: [] }
+    const { doc, releases } = approve(lib, notice, 'Team lead', 'First issue', 100)
+    expect(doc.meta).toMatchObject({ status: 'approved', approvedBy: 'Team lead' })
+    expect(releases.map((r) => `${r.of} ${r.number}`)).toEqual(['design 1', 'design 1', 'doc 1'])
+    expect(designRefs(doc)).toEqual([{ design: a.id, pin: 1 }, { design: a.id, pin: 1 }, { design: b.id, pin: 1 }])
+
+    // Editing the design afterwards leaves the approved figure as it was, and says it changed.
+    const edited = { ...a, updated: 5, title: 'A, edited' }
+    const after: Library = { designs: [edited, b], docs: [doc], releases }
+    expect(designFor(after, a.id, 1)).toMatchObject({ design: { title: 'A' }, changed: true })
+    expect(designFor(after, b.id, 1).changed).toBe(false)
+
+    // Approving again releases only the edited design.
+    const again = approve(after, reopen(doc), 'Team lead', '', 200)
+    expect(again.releases.map((r) => `${r.of} ${r.id === a.id ? 'A' : r.id === b.id ? 'B' : 'doc'} ${r.number}`)).toEqual(['design A 2', 'doc doc 2'])
+    expect(latestRelease({ ...after, releases: [...releases, ...again.releases] }, 'doc', doc.id)).toBe(2)
+  })
+  it('makes an edited approved document a draft again', () => {
+    const d: Doc = { ...newDoc(), meta: { ...newDoc().meta, status: 'approved' } }
+    expect(reopen(d).meta.status).toBe('draft')
+  })
+  it('falls back to the latest drawing when a pinned release is missing', () => {
+    expect(designFor({ designs: [a], docs: [], releases: [] }, a.id, 3)).toEqual({ design: a, changed: false })
+  })
+})
+
+describe('bundles', () => {
+  it('holds a handbook, its notices, the designs they use and their pinned releases', () => {
+    const a = design('A'), b = design('B'), unused = design('Unused')
+    const notice: Doc = { ...newDoc(), blocks: [figure(a)] }
+    const lib0: Library = { designs: [a, b, unused], docs: [notice], releases: [] }
+    const { doc: approved, releases } = approve(lib0, notice, 'Lead')
+    const handbook: Doc = { ...newDoc('handbook'), blocks: [{ type: 'include', id: 'i', doc: notice.id, pin: 1 }, { type: 'method', id: 'm', design: b.id }] }
+    const lib: Library = { designs: [{ ...a, updated: 9 }, b, unused], docs: [approved, handbook], releases }
+    const out = bundleOf(lib, handbook)
+    expect(out.docs.map((d) => d.id).sort()).toEqual([handbook.id, notice.id].sort())
+    expect(out.designs.map((d) => d.title).sort()).toEqual(['A', 'B'])
+    expect(out.releases.map((r) => r.of).sort()).toEqual(['design', 'doc'])
+    expect(docFor(out, notice.id, 1).doc?.meta.status).toBe('approved')
+  })
+  it('survives documents that include each other', () => {
+    const x = newDoc(), y = newDoc()
+    const a: Doc = { ...x, blocks: [{ type: 'include', id: '1', doc: y.id }] }, b: Doc = { ...y, blocks: [{ type: 'include', id: '2', doc: x.id }] }
+    expect(bundleOf({ designs: [], docs: [a, b], releases: [] }, a).docs).toHaveLength(2)
+  })
+})
