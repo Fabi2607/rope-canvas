@@ -1,8 +1,8 @@
-import { PETZL_CARABINERS } from '../model/petzl'
-import { PETZL_PULLEYS, type PulleyLook } from '../model/petzl-pulleys'
-import { PETZL_ROPE_GRABS, type GrabLook } from '../model/petzl-rope-grabs'
-import { CarabinerArt, type Looks } from './carabiners'
-import type { Art } from './symbols'
+import { PETZL_CARABINERS } from './devices'
+import { PETZL_PULLEYS, type PulleyLook } from './pulleys'
+import { PETZL_ROPE_GRABS, type GrabLook } from './rope-grabs'
+import { CarabinerArt, type Looks } from '../../src/draw/carabiners'
+import type { Art } from '../../src/draw/symbols'
 
 /*
  * Our own drawings of real products: proportions, colours and working parts, simplified.

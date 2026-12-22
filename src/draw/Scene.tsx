@@ -8,12 +8,12 @@ import { layerOf } from '../model/ops'
 import { productOf } from '../model/products'
 import { knotAt, passesOf, type Pass } from '../model/through'
 import type { Arrow, Design, Gear, Inset, Item, Rope, RopeEnd, Terrain, Vec } from '../model/types'
-import { PRODUCT_ART } from './products'
+import { productArt, useProductArt } from './products'
 import { ART, type Art } from './symbols'
 
 const INK = '#22262b'
 /** A known product's own drawing, else the generic symbol. */
-const artOf = (g: Gear): Art | undefined => PRODUCT_ART[productOf(g)?.id ?? ''] ?? ART[g.kind]
+const artOf = (g: Gear): Art | undefined => productArt(productOf(g)?.id ?? '') ?? ART[g.kind]
 export const FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif"
 /** Rope symbols draw in `currentColor`. */
 const ROPE_GREY = '#a9afb5'
@@ -244,6 +244,7 @@ function Defs({ uid }: { uid: string }) {
  * this component, so what is drawn is what gets printed.
  */
 export const Scene = memo(function Scene({ items, layers }: { items: Item[]; layers?: Design['layers'] }) {
+  useProductArt()
   const uid = `s${useId().replace(/[^a-zA-Z0-9]/g, '')}`
   const shown = layers ? items.filter((i) => layers[layerOf(i)].visible) : items
   const of = <T extends Item['type']>(type: T) => shown.filter((i): i is Extract<Item, { type: T }> => i.type === type)

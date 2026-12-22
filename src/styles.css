@@ -156,8 +156,8 @@ h2:first-child { margin-top: 0; }
 .sheet-options { border-left: 0; border-right: 1px solid var(--line); }
 .desk { overflow: auto; padding: 28px; }
 /* An A4 page. Documents lay their blocks out on pages themselves (document/pages.ts), on screen as in print. */
-.paper { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 14mm; background: #fff; box-shadow: 0 3px 18px #1d232933; font-size: 10.5pt; display: flex; flex-direction: column; gap: 5mm; }
-.paper .doc-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1mm 10mm; padding-bottom: 3mm; margin-bottom: 1mm; border-bottom: 0.8mm solid var(--red); }
+.paper { position: relative; isolation: isolate; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 14mm; background: #fff; box-shadow: 0 3px 18px #1d232933; font-size: 10.5pt; display: flex; flex-direction: column; gap: 5mm; }
+.paper .doc-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1mm 10mm; padding-bottom: 3mm; margin-bottom: 1mm; border-bottom: 0.8mm solid var(--doc-accent); }
 .paper h1 { margin: 0; font-size: 21pt; font-weight: 600; line-height: 1.1; }
 .paper .doc-head p { margin: 0; color: var(--soft); text-align: right; flex: 0 1 auto; }
 .figures { display: grid; gap: 7mm 8mm; }
@@ -165,7 +165,7 @@ h2:first-child { margin-top: 0; }
 .figures figure { margin: 0; break-inside: avoid; min-width: 0; }
 .figures svg { display: block; width: 100%; max-height: 150mm; border: 0.25mm solid var(--line); }
 .figures figcaption { display: flex; gap: 3mm; margin-top: 2.5mm; }
-.figures figcaption b { flex: none; display: grid; place-items: center; width: 7mm; height: 7mm; border-radius: 50%; background: var(--red); color: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.figures figcaption b { flex: none; display: grid; place-items: center; width: 7mm; height: 7mm; border-radius: 50%; background: var(--doc-accent); color: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .paper h2 { margin: 0.6mm 0 1mm; font-size: 12pt; font-weight: 600; }
 .paper p { margin: 0; white-space: pre-line; }
 .notes, .parts { margin-top: 7mm; break-inside: avoid; }
@@ -179,8 +179,23 @@ h2:first-child { margin-top: 0; }
 .running { position: absolute; top: 6mm; left: 14mm; right: 14mm; display: flex; justify-content: space-between; gap: 10mm; color: var(--soft); font-size: 8.5pt; }
 .running span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Documents: notices and handbooks. The sheet uses the same paper. */
-.document { display: grid; gap: 8mm; justify-content: center; }
+/* Documents: notices and handbooks. The sheet uses the same paper. A style (document/styles.ts) sets the variables. */
+.document { --doc-accent: var(--red); --doc-warn: var(--red); display: grid; gap: 8mm; justify-content: center; }
+.paper .doc-logo-row { display: flex; }
+.paper .doc-logo-row.right { justify-content: flex-end; }
+.paper .doc-logo { display: block; width: auto; max-width: 90mm; object-fit: contain; object-position: left center; }
+.paper .doc-logo-row.right .doc-logo { object-position: right center; }
+.backdrop { position: absolute; inset: 0; z-index: -1; pointer-events: none; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+.backdrop svg { display: block; width: 100%; height: 100%; }
+/* Classic: serif type, black and grey only. */
+.document.style-classic { --doc-accent: #1d2329; --doc-warn: #1d2329; }
+.style-classic .paper { font-family: Georgia, 'Times New Roman', serif; }
+.style-classic .paper h1 { font-size: 24pt; font-weight: 400; }
+.style-classic .paper .doc-head { border-bottom-width: 0.3mm; }
+.style-classic .paper h2, .style-classic .paper caption, .style-classic .document .heading { font-weight: 700; }
+.style-classic .callout, .style-classic .callout.warning, .style-classic .callout.tip { border: 0.3mm solid #1d2329; border-left-width: 1.2mm; background: #fff; }
+.style-classic .callout > b, .style-classic .callout.warning > b, .style-classic .callout.tip > b { color: #1d2329; }
+.style-classic .figures figcaption b { background: #fff; color: #1d2329; border: 0.3mm solid #1d2329; }
 .piece, .head-wrap { display: flow-root; }
 .piece > .notes { margin-top: 0; }
 .piece > .parts { margin-top: 2mm; }
@@ -199,8 +214,8 @@ h2:first-child { margin-top: 0; }
 .compare.count-3 { grid-template-columns: 1fr 1fr 1fr; }
 .callout { display: flex; gap: 3mm; padding: 3mm 4mm; border-left: 1.4mm solid; border-radius: 1mm; break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 .callout > b { flex: none; text-transform: uppercase; font-size: 9pt; letter-spacing: 0.04em; padding-top: 0.4mm; }
-.callout.warning { border-color: var(--red); background: #fdecec; }
-.callout.warning > b { color: var(--red); }
+.callout.warning { border-color: var(--doc-warn); background: #fdecec; }
+.callout.warning > b { color: var(--doc-warn); }
 .callout.note { border-color: #59636d; background: #f1f3f5; }
 .callout.tip { border-color: #1f8a4c; background: #e9f6ee; }
 .callout.tip > b { color: #1f8a4c; }
@@ -208,7 +223,7 @@ h2:first-child { margin-top: 0; }
 .paper .doc-table th { text-align: left; font-weight: 600; padding: 1mm 2mm 1mm 0; border-bottom: 0.3mm solid var(--ink); }
 .paper .doc-table td, .paper .doc-table td:first-child, .paper .doc-table td:last-child { width: auto; font-weight: 400; color: inherit; }
 .paper .revisions h2 { margin-bottom: 2mm; }
-.chapter-no { display: inline-block; min-width: 9mm; margin-right: 2mm; color: var(--red); }
+.chapter-no { display: inline-block; min-width: 9mm; margin-right: 2mm; color: var(--doc-accent); }
 .contents .chapter-no { min-width: 7mm; margin-right: 1mm; font-weight: 600; }
 .xref { white-space: nowrap; }
 .xref.broken { color: var(--red); font-style: italic; }
@@ -272,6 +287,15 @@ h2:first-child { margin-top: 0; }
 .approval .status { font-size: 13px; }
 .approval .status.approved { padding: 7px 9px; border-radius: 6px; background: #e9f6ee; }
 .hint.warn { color: var(--red); }
+.content-packs { display: grid; gap: 12px; max-width: 860px; }
+.pack-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.pack-list > li { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.pack-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.pack-list p.hint { margin: 0; }
+.pack-style { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
+.logo-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.logo-row img { height: 36px; max-width: 160px; object-fit: contain; border: 1px solid var(--line); border-radius: 4px; padding: 2px; background: #fff; }
+.logo-row label { display: flex; gap: 6px; align-items: center; }
 .ref-picker select { color: var(--soft); }
 .translate-flag { background: #e3effb; color: #0b4f96; }
 .field .original { display: block; margin-bottom: 4px; padding: 5px 8px; border-left: 3px solid var(--line); background: #fff; color: var(--soft); font-size: 13px; white-space: pre-line; }

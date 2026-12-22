@@ -1,7 +1,7 @@
 // Our own face-on drawings of Petzl pulleys, made by tools outside the repository: outlines and holes traced from Petzl's
 // straight-on product views (no markings), working parts drawn over them, sheave sizes from Petzl's specifications. Do not edit by hand. Kept apart from petzl.ts, in the same content part.
-import type { Port } from './catalog'
-import type { Product } from './products'
+import type { Port } from '../../src/model/catalog'
+import type { Product } from '../../src/model/products'
 
 /** The parts of a pulley seen from the front, in symbol units with the sheave axle (or, for a trolley, the middle of the axles) at 0 0. */
 export interface PulleyLook {

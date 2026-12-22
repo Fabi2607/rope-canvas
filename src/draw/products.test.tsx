@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { PRODUCT_ART } from './products'
+import { productArt } from './products'
 import { gearType } from '../model/catalog'
 import { parseFile, toFile } from '../model/file-format'
 import { resolveNodes } from '../model/geometry'
 import { equipment, newDesign, newGear, newRope } from '../model/ops'
-import { PRODUCTS, choiceOf, library, shapeOf } from '../model/products'
+import { choiceOf, library, products, shapeOf } from '../model/products'
 
-describe.each(PRODUCTS)('$brand $name', (p) => {
+describe.each([...products()])('$brand $name', (p) => {
   it('has a drawing and can replace its generic symbol without losing a rope', () => {
-    expect(PRODUCT_ART[p.id]).toBeDefined()
+    expect(productArt(p.id)?.back ?? productArt(p.id)?.front).toBeDefined()
     const generic = gearType(p.kind)!
     expect(p.ports.map((q) => [q.id, !!q.r]).sort()).toEqual(generic.ports.map((q) => [q.id, !!q.r]).sort())
     for (const q of p.ports) expect(q.x >= p.box[0] && q.x <= p.box[2] && q.y >= p.box[1] && q.y <= p.box[3], q.id).toBe(true)

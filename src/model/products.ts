@@ -1,5 +1,4 @@
 import { gearType, searchCatalog, type Discipline, type GearType, type Port } from './catalog'
-import { PETZL } from './petzl'
 
 /**
  * Real products as versions of a generic symbol. A product has the same port ids as its
@@ -16,10 +15,18 @@ export interface Product {
   spec: string
 }
 
-export const PRODUCTS: Product[] = [...PETZL]
-
-export const BRANDS = [...new Set(PRODUCTS.map((p) => p.brand))]
-const byId = new Map(PRODUCTS.map((p) => [p.id, p]))
+/**
+ * The products this app knows: those of the installed content packs (see `packs.ts`), none by default. Installing
+ * replaces the list; an item whose product is not installed shows as its generic symbol, so nothing is lost.
+ */
+let PRODUCTS: Product[] = []
+let byId = new Map<string, Product>()
+export function installProducts(list: Product[]): void {
+  PRODUCTS = list
+  byId = new Map(list.map((p) => [p.id, p]))
+}
+export const products = (): readonly Product[] => PRODUCTS
+export const brands = (): string[] => [...new Set(PRODUCTS.map((p) => p.brand))]
 
 interface Versioned { kind: string; model?: string }
 /** The product of an item, or undefined for generic and unknown ones. */

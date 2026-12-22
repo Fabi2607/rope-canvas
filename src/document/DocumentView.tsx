@@ -7,6 +7,7 @@ import { equipment, type PartRow } from '../model/ops'
 import type { Design, Lang, Step, Words } from '../model/types'
 import { gearIn } from './gear-words'
 import { GAP, PAGE, pagesOf, paginate, type Piece } from './pages'
+import { styleOf } from './styles'
 import { dateIn, wordsIn, type Word } from './words'
 
 /*
@@ -92,6 +93,7 @@ export function DocumentView({ doc, lib, lang, options = {}, style }: { doc: Doc
   useEffect(() => { void document.fonts?.ready.then(() => setFonts((n) => n + 1)) }, [])
 
   const order = readingOrder(lib, doc)
+  const look = styleOf(doc.style)
   const base: Ctx = { lib, lang, words: wordsIn(lang), options, targets: targetsOf(order) }
   const pieces = piecesOf(order, base)
   const pages = pagesOf(pieces, starts ?? [])
@@ -117,18 +119,26 @@ export function DocumentView({ doc, lib, lang, options = {}, style }: { doc: Doc
     const heights: Record<string, number> = {}
     for (const el of root.querySelectorAll<HTMLElement>('[data-piece]')) heights[el.dataset.piece!] = el.getBoundingClientRect().height / mm
     const head = root.querySelector('.head-wrap')!.getBoundingClientRect().height / mm + GAP
-    const next = paginate(pieces, heights, head)
+    const margins = look.page ?? { top: PAGE.margin, bottom: PAGE.margin }
+    const next = paginate(pieces, heights, head, PAGE.height - margins.top - margins.bottom)
     if (!starts || next.join('\n') !== starts.join('\n')) setStarts(next)
   })
   void fonts
 
   return (
-    <article className="document" lang={lang} style={style} ref={ref}>
+    <article className={`document style-${look.className}`} lang={lang} style={style} ref={ref}>
       {pages.map((ps, i) => (
         <div className="page paper" key={i} data-page={i + 1}>
+          {look.backdrop && <div className="backdrop" aria-hidden>{look.backdrop(i, pages.length)}</div>}
           {options.runningHeader && <div className="running" aria-hidden><span>{title}</span><span>{i + 1} / {pages.length}</span></div>}
           {i === 0 && (
             <div className="head-wrap">
+              {look.logo && (
+                // The clear zone below the logo keeps the title off it; above and to the side are the page margins.
+                <div className={`doc-logo-row ${look.logo.place}`} style={{ marginBottom: `${Math.max(5, look.logo.clear * look.logo.height)}mm` }}>
+                  <img className="doc-logo" src={look.logo.src} alt="" style={{ height: `${look.logo.height}mm` }} />
+                </div>
+              )}
               <header className="doc-head"><h1>{title}</h1><p>{about.filter(Boolean).join(', ')}</p></header>
             </div>
           )}

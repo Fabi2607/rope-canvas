@@ -1,16 +1,16 @@
 import { memo, useState } from 'react'
 import { ART } from '../draw/symbols'
-import { PRODUCT_ART } from '../draw/products'
+import { productArt } from '../draw/products'
 import { CATEGORIES, type Discipline } from '../model/catalog'
 import { ROPE_COLORS, newGear } from '../model/ops'
-import { BRANDS, choiceOf, library, type Choice } from '../model/products'
+import { brands, choiceOf, library, type Choice } from '../model/products'
 import { DRAG_TYPE } from './Canvas'
 import { addItem, set, setTool, useStore } from './store'
 import { viewCenter } from './view'
 
 const Picture = memo(function Picture({ c }: { c: Choice }) {
   const [l, top, r, b] = (c.product ?? c.type).box
-  const art = c.product ? PRODUCT_ART[c.product.id] : ART[c.type.kind]
+  const art = c.product ? productArt(c.product.id) : ART[c.type.kind]
   // Small hardware keeps a common scale; only large symbols are shrunk to fit.
   const size = Math.max(62, r - l, b - top) + 4
   return (
@@ -35,9 +35,9 @@ export function Library() {
           {(['all', 'mountain', 'cave'] as const).map((d) => <button key={d} aria-pressed={discipline === d} onClick={() => setDiscipline(d)}>{d === 'all' ? 'All' : d === 'cave' ? 'Cave' : 'Mountain'}</button>)}
         </div>
         {/* A build may come without products. */}
-        {BRANDS.length > 0 && <select aria-label="Version" value={brand} onChange={(e) => setBrand(e.target.value)}>
+        {brands().length > 0 && <select aria-label="Version" value={brand} onChange={(e) => setBrand(e.target.value)}>
           <option value="">Generic symbols</option>
-          {BRANDS.map((b) => <option key={b} value={b}>{b} products</option>)}
+          {brands().map((b) => <option key={b} value={b}>{b} products</option>)}
         </select>}
       </div>
       <div className="library-list">

@@ -7,8 +7,9 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 3: designs may carry a language and translations; files may hold documents (a bundle).
  * 4: documents may hold a revisions block.
  * 5: documents may hold a glossary, and text may hold cross-references.
+ * 6: documents may name the style they are laid out in.
  */
-export const FILE_VERSION = 5
+export const FILE_VERSION = 6
 
 export const toFile = (design: Design): string =>
   JSON.stringify({ format: 'ropecanvas', version: FILE_VERSION, design }, null, 1)
@@ -186,6 +187,7 @@ function parseDoc(v: unknown): Doc {
     languages: languages.length ? languages : [lang(undefined, 'en')], blocks: v.blocks.map(parseBlock),
     meta: { author: str(m.author), revision: str(m.revision), status: oneOf(m.status, ['draft', 'approved'] as const, 'draft'), approvedBy: str(m.approvedBy), validFrom: str(m.validFrom) },
     updated: num(v.updated, Date.now()),
+    ...(typeof v.style === 'string' && v.style ? { style: v.style } : {}),
   }
 }
 

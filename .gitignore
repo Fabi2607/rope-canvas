@@ -11,3 +11,6 @@ cases-out
 playwright-report
 .DS_Store
 *.swp
+
+# Content packs from other repositories (npm run pack), private to this machine
+packs/local/

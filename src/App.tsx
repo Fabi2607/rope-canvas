@@ -18,6 +18,7 @@ import type { Doc } from './model/documents'
 import type { Design, Lang } from './model/types'
 import { Sheet } from './sheet/Sheet'
 import { listDesigns, loadDesign, loadDoc, loadLibrary, saveDesign, saveDoc, saveVersion } from './storage/db'
+import { usePacks } from './packs/content'
 
 const LAST = 'rope-canvas-last-design'
 /** Set while a document is open, so the app opens it again. */
@@ -67,6 +68,8 @@ async function start(): Promise<Design> {
 }
 
 export function App() {
+  // Installing or removing a content pack changes what devices and styles look like: everything renders again.
+  usePacks()
   const store = useStore()
   const { history, mode, message, stepId } = store
   const compact = useCompact()

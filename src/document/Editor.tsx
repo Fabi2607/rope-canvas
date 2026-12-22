@@ -11,6 +11,7 @@ import { LANGS, type Design, type Lang, type Words } from '../model/types'
 import { LANG_NAMES } from '../editor/Translate'
 import { useFit } from '../sheet/Sheet'
 import { DocumentView } from './DocumentView'
+import { styleOf, styles } from './styles'
 import { wordsIn } from './words'
 import {
   approveDoc, deleteBlock, showLanguage, editBlock, editDoc, insertBlock, libraryNow, redoDoc, selectBlock, setDocState, shiftBlock, showCurrentDrawings, undoDoc, useDocStore,
@@ -215,6 +216,12 @@ function DocPanel({ doc, s }: { doc: Doc; s: DocState }) {
       {meta('author', 'Author or team')}
       {meta('revision', 'Revision', 'e.g. 3')}
       {meta('validFrom', 'Valid from', 'e.g. 1 March 2027')}
+      <Field label="Style">
+        <select value={styleOf(doc.style).id} onChange={(e) => editDoc((d) => ({ ...d, style: e.target.value }))}>
+          {styles().map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+        </select>
+      </Field>
+      <p className="hint">{styleOf(doc.style).about}{doc.kind === 'handbook' ? ' Its chapters take the handbook’s style.' : ''}</p>
       <p className="hint">Pick a block on the page or in the outline to change it.</p>
       <Approval doc={doc} s={s} />
     </>

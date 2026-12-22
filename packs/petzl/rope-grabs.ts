@@ -1,7 +1,7 @@
 // Our own face-on drawings of Petzl ascenders and rope clamps, made by tools outside the repository: outlines, holes, black parts and bare
 // metal traced from Petzl's product views (no markings). Do not edit by hand. Kept apart from petzl.ts, in the same content part.
-import type { Port } from './catalog'
-import type { Product } from './products'
+import type { Port } from '../../src/model/catalog'
+import type { Product } from '../../src/model/products'
 
 /** A rope grab seen from the front, in symbol units with 0 0 in the middle of its outline's box. It is drawn over the rope. */
 export interface GrabLook {

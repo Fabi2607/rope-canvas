@@ -388,6 +388,55 @@ test('saves a document and a sheet as web pages that stand alone', async ({ page
   await other.context.close()
 })
 
+test('lays a handbook out in another style, one from a content pack among them', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('Saved on this device')).toBeAttached()
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await page.getByRole('button', { name: 'Content' }).click()
+  await page.getByLabel('Content pack file').setInputFiles('e2e/fixtures/team-style.ropecanvas-pack.json')
+  await expect(page.getByRole('listitem', { name: 'Team test style' })).toBeVisible()
+  await page.getByRole('button', { name: 'Examples' }).click()
+  await page.getByRole('region', { name: 'Notices and handbooks' }).getByRole('button', { name: /^Hauling and lowering\s*Handbook/ }).click()
+  const style = panel(page).getByLabel('Style')
+  await expect(style.locator('option')).toContainText(['RopeCanvas', 'Classic', 'Team'])
+
+  await style.selectOption('Classic')
+  await expect(paper(page)).toHaveClass(/style-classic/)
+  await expect(paper(page).locator('h1')).toHaveCSS('font-family', /Georgia/)
+
+  await style.selectOption('Team')
+  await expect(paper(page)).toHaveClass(/style-team-test--team/)
+  const h1 = paper(page).locator('h1')
+  await expect(h1).toHaveCSS('color', 'rgb(42, 111, 151)')
+  const px = async (l: import('@playwright/test').Locator, prop: string) => parseFloat(await l.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop))
+  expect(await px(h1, 'font-size')).toBeCloseTo((22 * 96) / 72, 2)
+  await expect(paper(page).locator('.paragraph').first()).toHaveCSS('font-family', /Arial/)
+  await expect(paper(page).locator('.doc-head')).toHaveCSS('border-bottom-style', 'none')
+  await expect(paper(page).locator('.chapter-no').first()).toHaveCSS('color', 'rgb(42, 111, 151)')
+  await expect(paper(page).locator('.block-figure figcaption').first()).toHaveCSS('color', 'rgb(42, 111, 151)')
+  // The pack's margins: 20 mm at the top, 15 mm at the right.
+  const first = paper(page).locator('.paper').first()
+  expect(await px(first, 'padding-top')).toBeCloseTo((20 * 96) / 25.4, 1)
+  expect(await px(first, 'padding-right')).toBeCloseTo((15 * 96) / 25.4, 1)
+  // The logo at the top right, with its clear zone below.
+  const row = first.locator('.doc-logo-row.right')
+  expect(await px(row.locator('img'), 'height')).toBeCloseTo((15 * 96) / 25.4, 1)
+  const pages = await paper(page).locator('.paper').count()
+  await expect(paper(page).locator('.backdrop svg')).toHaveCount(pages)
+  // Every page still fits: nothing runs past the bottom margin.
+  for (const p of await paper(page).locator('.paper').all()) {
+    const box = (await p.boundingBox())!
+    const last = await p.evaluate((el) => Math.max(...[...el.querySelectorAll('[data-piece]')].map((x) => x.getBoundingClientRect().bottom)))
+    expect(last).toBeLessThanOrEqual(box.y + box.height - (20 * 96) / 25.4 + 1)
+  }
+  await saved(page)
+  await shot(page, 'style-team')
+
+  // The style is kept with the document.
+  await page.reload()
+  await expect(paper(page)).toHaveClass(/style-team-test--team/)
+})
+
 test.describe('on a phone', () => {
   const d: Partial<(typeof devices)[string]> = { ...devices['Pixel 7'] }
   delete d.defaultBrowserType

@@ -1,4 +1,5 @@
 import type { Doc, Library, Release } from '../model/documents'
+import type { Pack } from '../model/packs'
 import { upgrade } from '../model/file-format'
 import type { Design } from '../model/types'
 
@@ -11,7 +12,7 @@ let opening: Promise<IDBDatabase> | null = null
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('rope-canvas-studio', 2)
+    const req = indexedDB.open('rope-canvas-studio', 3)
     req.onupgradeneeded = (e) => {
       const db = req.result
       if (e.oldVersion < 1) {
@@ -22,6 +23,7 @@ function open(): Promise<IDBDatabase> {
         db.createObjectStore('documents', { keyPath: 'id' })
         db.createObjectStore('releases', { keyPath: ['of', 'id', 'number'] }).createIndex('item', ['of', 'id'])
       }
+      if (e.oldVersion < 3) db.createObjectStore('packs', { keyPath: 'id' })
     }
     req.onsuccess = () => {
       // A newer version of the app in another tab needs to upgrade: step aside, and open again when next needed.
@@ -138,4 +140,19 @@ export async function importLibrary(lib: Library): Promise<void> {
   for (const d of lib.docs) if (newer(docs, d)) tx.objectStore('documents').put(d)
   await finished(tx)
   await saveReleases(lib.releases)
+}
+
+/** Content packs imported on this device, checked again when read (see `parsePack`). */
+export async function listPacks(): Promise<Pack[]> {
+  return result((await open()).transaction('packs').objectStore('packs').getAll())
+}
+export async function savePack(p: Pack): Promise<void> {
+  const tx = (await open()).transaction('packs', 'readwrite')
+  tx.objectStore('packs').put(p)
+  await finished(tx)
+}
+export async function deletePack(id: string): Promise<void> {
+  const tx = (await open()).transaction('packs', 'readwrite')
+  tx.objectStore('packs').delete(id)
+  await finished(tx)
 }
