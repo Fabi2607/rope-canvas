@@ -22,7 +22,7 @@ export interface DesignsProps {
 }
 type Tab = 'mine' | 'docs' | 'examples'
 
-const docTitle = (d: Doc) => textIn(d.title, d.languages[0], d.languages[0]) || 'Untitled notice'
+const docTitle = (d: Doc) => textIn(d.title, d.languages[0], d.languages[0]) || (d.kind === 'handbook' ? 'Untitled handbook' : 'Untitled notice')
 
 export function DesignsDialog({ onClose, onOpen, onOpenDoc, currentDoc, tab: first = 'mine' }: DesignsProps) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -76,7 +76,7 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, currentDoc, tab: fir
           <button aria-pressed={tab === 'examples'} onClick={() => setTab('examples')}>Examples</button>
         </div>
         {tab === 'docs'
-          ? <button className="primary" onClick={() => openDoc(newDoc())}>New notice</button>
+          ? <><button className="primary" onClick={() => openDoc(newDoc())}>New notice</button><button onClick={() => openDoc(newDoc('handbook'))}>New handbook</button></>
           : <button className="primary" onClick={() => open(newDesign())}>New design</button>}
         <button onClick={() => file.current!.click()}>Import project file</button>
         <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Project file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f) }} />
@@ -106,7 +106,7 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, currentDoc, tab: fir
           <li key={d.id}>
             <button className="design" onClick={() => openDoc(d)} aria-current={d.id === currentDoc || undefined}>
               <b>{docTitle(d)}</b>
-              <span>{d.blocks.length} {d.blocks.length === 1 ? 'block' : 'blocks'}, {d.meta.status === 'approved' ? 'approved' : 'draft'}, {when(d.updated)}</span>
+              <span>{d.kind === 'handbook' ? `Handbook, ${d.blocks.filter((b) => b.type === 'include').length} chapters` : `${d.blocks.length} ${d.blocks.length === 1 ? 'block' : 'blocks'}`}, {d.meta.status === 'approved' ? 'approved' : 'draft'}, {when(d.updated)}</span>
             </button>
             <div className="buttons">
               {d.id !== currentDoc && (confirming === d.id

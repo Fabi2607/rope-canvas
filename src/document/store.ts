@@ -59,7 +59,7 @@ export function insertBlock(type: BlockType): void {
   if (!state) return
   const b = newBlock(type)
   editDoc((d) => addBlock(d, b, state!.selected ?? undefined))
-  set({ selected: b.id, panel: null, picking: type === 'figure' || type === 'compare' || type === 'method' ? { block: b.id, slot: 0 } : null })
+  set({ selected: b.id, panel: null, picking: type === 'figure' || type === 'compare' || type === 'method' || type === 'include' ? { block: b.id, slot: 0 } : null })
 }
 export const deleteBlock = (id: string) => { editDoc((d) => removeBlock(d, id)); set({ selected: null }) }
 export const shiftBlock = (id: string, by: -1 | 1) => editDoc((d) => moveBlock(d, id, by))

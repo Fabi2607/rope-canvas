@@ -23,7 +23,7 @@ describe('blocks', () => {
     expect(removeBlock(d, b.id).blocks.map((x) => x.id)).toEqual([a.id, c.id])
   })
   it('starts each kind of block empty but complete', () => {
-    for (const type of ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'include', 'equipment', 'contents', 'pageBreak', 'revisions'] as const) {
+    for (const type of ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'include', 'equipment', 'contents', 'pageBreak', 'revisions', 'glossary'] as const) {
       expect(newBlock(type).type).toBe(type)
     }
     expect(newBlock('compare')).toMatchObject({ figures: [{ caption: {} }, { caption: {} }] })
@@ -169,14 +169,31 @@ describe('bundles', () => {
 
 describe('reading order', async () => {
   const { readingOrder } = await import('./documents')
-  it('opens included documents in place and numbers figures throughout', () => {
+  it('opens included documents in place as numbered chapters, with figures numbered within them', () => {
     const a = design('A')
     const notice: Doc = { ...newDoc(), blocks: [figure(a), { type: 'compare', id: 'c', figures: [{ ref: { design: a.id, step: '' }, caption: {} }, { ref: { design: a.id, step: '' }, caption: {} }] }] }
     const book: Doc = { ...newDoc('handbook'), blocks: [newBlock('contents'), figure(a), { type: 'include', id: 'i', doc: notice.id }, { type: 'include', id: 'j', doc: 'gone' }] }
     const order = readingOrder({ designs: [a], docs: [notice, book], releases: [] }, book)
-    expect(order.map((p) => (p.kind === 'chapter' ? `chapter ${p.doc ? 'found' : 'missing'}` : `${p.block.type} ${p.figures.join(',')}`)))
-      .toEqual(['contents ', 'figure 1', 'chapter found', 'figure 2', 'compare 3,4', 'chapter missing'])
+    expect(order.map((p) => (p.kind === 'chapter' ? `chapter ${p.number} ${p.doc ? 'found' : 'missing'}` : `${p.block.type} ${p.figures.join(',')}`)))
+      .toEqual(['contents ', 'figure 1', 'chapter 1 found', 'figure 1.1', 'compare 1.2,1.3', 'chapter 2 missing'])
+    // A notice on its own numbers its figures plainly.
+    expect(readingOrder({ designs: [a], docs: [notice], releases: [] }, notice).flatMap((p) => (p.kind === 'block' ? p.figures : []))).toEqual(['1', '2', '3'])
     expect(new Set(order.map((p) => p.key)).size).toBe(order.length)
+  })
+  it('keeps cross-references pointing at their block when chapters move', async () => {
+    const { brokenRefs, refToken, targetsOf } = await import('./documents')
+    const a = design('A')
+    const one: Doc = { ...newDoc(), blocks: [figure(a)] }
+    const two: Doc = { ...newDoc(), blocks: [{ type: 'heading', id: 'h', level: 1, text: { en: 'Reset' } }, figure(a)] }
+    const fig = two.blocks[1].id
+    const book: Doc = { ...newDoc('handbook'), blocks: [{ type: 'paragraph', id: 'p', text: { en: `See ${refToken(fig)} and ${refToken('nowhere')}.` } }, { type: 'include', id: 'i1', doc: one.id }, { type: 'include', id: 'i2', doc: two.id }] }
+    const lib: Library = { designs: [a], docs: [one, two], releases: [] }
+    expect(targetsOf(readingOrder(lib, book)).get(fig)).toMatchObject({ kind: 'figure', numbers: ['2.1'] })
+    const moved = { ...book, blocks: [book.blocks[0], book.blocks[2], book.blocks[1]] }
+    expect(targetsOf(readingOrder(lib, moved)).get(fig)).toMatchObject({ numbers: ['1.1'] })
+    expect(targetsOf(readingOrder(lib, moved)).get('i2')).toMatchObject({ kind: 'chapter', number: '1' })
+    expect(targetsOf(readingOrder(lib, moved)).get('h')).toMatchObject({ kind: 'heading' })
+    expect(brokenRefs(lib, book)).toEqual(['nowhere'])
   })
   it('shows a document that includes itself once', () => {
     const d = newDoc()

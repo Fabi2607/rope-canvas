@@ -4,12 +4,13 @@ import { useCompact } from '../editor/device'
 import { Label, Menu } from '../editor/TopBar'
 import { download } from '../export/files'
 import { stepBox, viewBox } from '../export/render'
-import { bundleOf, changedRefs, designFor, designText, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef } from '../model/documents'
+import { REF, bundleOf, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef } from '../model/documents'
 import { toBundle } from '../model/file-format'
 import { LANGS, type Design, type Lang, type Words } from '../model/types'
 import { LANG_NAMES } from '../editor/Translate'
 import { useFit } from '../sheet/Sheet'
 import { DocumentView } from './DocumentView'
+import { wordsIn } from './words'
 import {
   approveDoc, deleteBlock, showLanguage, editBlock, editDoc, insertBlock, libraryNow, redoDoc, selectBlock, setDocState, shiftBlock, showCurrentDrawings, undoDoc, useDocStore,
   type DocState,
@@ -23,17 +24,22 @@ import {
 
 const NAMES: Record<BlockType, string> = {
   heading: 'Heading', paragraph: 'Paragraph', figure: 'Figure', compare: 'Comparison', method: 'Method', callout: 'Callout',
-  table: 'Table', include: 'Included document', equipment: 'Equipment list', contents: 'Contents', pageBreak: 'Page break',
-  revisions: 'Revisions',
+  table: 'Table', include: 'Chapter', equipment: 'Equipment list', contents: 'Contents', pageBreak: 'Page break',
+  revisions: 'Revisions', glossary: 'Glossary',
 }
-/** What the add menu offers. Including documents belongs to handbooks, which come later. */
-const ADDABLE: BlockType[] = ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'equipment', 'contents', 'revisions', 'pageBreak']
+/** What the add menu offers. A handbook is made of chapters: notices it includes. */
+const ADDABLE: Record<Doc['kind'], BlockType[]> = {
+  notice: ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'equipment', 'contents', 'glossary', 'revisions', 'pageBreak'],
+  handbook: ['include', 'heading', 'paragraph', 'callout', 'figure', 'table', 'contents', 'equipment', 'glossary', 'revisions', 'pageBreak'],
+}
 
 export interface EditorProps {
   /** Opens the drawing editor on a design, at a step, shown in a language. */
   onEditDrawing: (design: string, step?: string, lang?: Lang) => void
   /** Opens the list of designs and documents. */
   onDesigns: () => void
+  /** Opens another document, such as a chapter's notice. */
+  onOpenDoc: (id: string) => void
 }
 
 export function DocumentEditor(props: EditorProps) {
@@ -135,7 +141,9 @@ function summary(b: Block, doc: Doc, s: DocState): string {
   const t = (w: Words) => textIn(w, s.lang, doc.languages[0])
   const design = (id: string, pin?: number) => { const d = designFor(s.lib, id, pin).design; return d && { ...d, title: designText(d, s.lang, 'title', d.title) } }
   switch (b.type) {
-    case 'heading': case 'paragraph': case 'callout': return t(b.text)
+    case 'heading': case 'paragraph': case 'callout': return t(b.text).replace(REF, '↗')
+    case 'include': { const d = docFor(s.lib, b.doc, b.pin).doc; return d ? textIn(d.title, s.lang, d.languages[0]) : 'No notice yet' }
+    case 'glossary': return b.entries.map((e) => t(e.term)).filter(Boolean).join(', ')
     case 'figure': { const d = design(b.ref.design, b.ref.pin); return t(b.caption) || (d ? `${d.title}${stepTitle(d, b.ref)}` : 'No drawing yet') }
     case 'compare': return b.figures.map((f) => t(f.caption) || design(f.ref.design, f.ref.pin)?.title || '…').join(' | ')
     case 'method': return design(b.design, b.pin)?.title ?? 'No drawing yet'
@@ -177,7 +185,7 @@ function Outline({ s }: { s: DocState }) {
         <button className="primary wide" aria-expanded={adding} onClick={() => setAdding(!adding)}>{i >= 0 ? 'Add block after this' : 'Add block'}</button>
         {adding && (
           <div className="add-list" role="group" aria-label="Block types">
-            {ADDABLE.map((t) => <button key={t} onClick={() => { insertBlock(t); setAdding(false) }}>{NAMES[t]}</button>)}
+            {ADDABLE[doc.kind].map((t) => <button key={t} onClick={() => { insertBlock(t); setAdding(false) }}>{NAMES[t]}</button>)}
           </div>
         )}
       </div>
@@ -187,10 +195,10 @@ function Outline({ s }: { s: DocState }) {
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}</label>
 
-function Panel({ s, onEditDrawing }: { s: DocState } & EditorProps) {
+function Panel({ s, onEditDrawing, onOpenDoc }: { s: DocState } & EditorProps) {
   const doc = s.history.now
   const b = doc.blocks.find((x) => x.id === s.selected)
-  return b ? <BlockPanel key={b.id} b={b} s={s} onEditDrawing={onEditDrawing} /> : <DocPanel doc={doc} s={s} />
+  return b ? <BlockPanel key={b.id} b={b} s={s} onEditDrawing={onEditDrawing} onOpenDoc={onOpenDoc} /> : <DocPanel doc={doc} s={s} />
 }
 
 function DocPanel({ doc, s }: { doc: Doc; s: DocState }) {
@@ -210,24 +218,86 @@ function DocPanel({ doc, s }: { doc: Doc; s: DocState }) {
 }
 
 /** One text of a block, in the document's original language. */
-function WordsField({ label, value, doc, onChange, area, keyName }: { label: string; value: Words; doc: Doc; onChange: (w: Words) => void; area?: boolean; keyName: string }) {
-  const lang = useDocStore()?.lang ?? doc.languages[0]
+function WordsField({ label, value, doc, onChange, area, keyName, refs }: { label: string; value: Words; doc: Doc; onChange: (w: Words) => void; area?: boolean; keyName: string; refs?: boolean }) {
+  const s = useDocStore()
+  const lang = s?.lang ?? doc.languages[0]
   const original = doc.languages[0]
+  const box = useRef<HTMLInputElement & HTMLTextAreaElement>(null)
   const v = value[lang] ?? ''
   const change = (text: string) => onChange(withText(value, lang, text))
+  // A cross-reference goes where the cursor is.
+  const insert = (token: string) => {
+    const at = box.current?.selectionStart ?? v.length
+    change(`${v.slice(0, at)}${token}${v.slice(at)}`)
+    requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(at + token.length, at + token.length) })
+  }
   const field = area
-    ? <textarea rows={5} lang={lang} value={v} onChange={(e) => change(e.target.value)} data-key={keyName} />
-    : <input lang={lang} value={v} onChange={(e) => change(e.target.value)} data-key={keyName} />
-  if (lang === original) return <Field label={label}>{field}</Field>
+    ? <textarea ref={box} rows={5} lang={lang} value={v} onChange={(e) => change(e.target.value)} data-key={keyName} />
+    : <input ref={box} lang={lang} value={v} onChange={(e) => change(e.target.value)} data-key={keyName} />
+  const more = refs && s && <RefPicker s={s} onInsert={insert} />
+  if (lang === original) return <><Field label={label}>{field}</Field>{more}</>
   return (
-    <Field label={`${label}, ${LANG_NAMES[lang]}`}>
-      <span className={`original${value[original] ? '' : ' empty'}`} lang={original}>{value[original] || `Empty in ${LANG_NAMES[original]}`}</span>
-      {field}
-    </Field>
+    <>
+      <Field label={`${label}, ${LANG_NAMES[lang]}`}>
+        <span className={`original${value[original] ? '' : ' empty'}`} lang={original}>{value[original] || `Empty in ${LANG_NAMES[original]}`}</span>
+        {field}
+      </Field>
+      {more}
+    </>
   )
 }
 
-function BlockPanel({ b, s, onEditDrawing }: { b: Block; s: DocState; onEditDrawing: EditorProps['onEditDrawing'] }) {
+/** Inserts a cross-reference to a figure, chapter or heading. It shows the number, which follows when things move. */
+function RefPicker({ s, onInsert }: { s: DocState; onInsert: (token: string) => void }) {
+  const doc = s.history.now
+  const w = wordsIn(s.lang)
+  const lib = libraryNow(s)
+  const order = readingOrder(lib, doc)
+  const options = [...targetsOf(order)].map(([id, t]) => {
+    const text = (x: Words, d: Doc) => textIn(x, s.lang, d.languages[0]).replace(REF, '…')
+    if (t.kind === 'chapter') return { id, label: `${w.chapter} ${t.number}${t.doc ? `: ${text(t.doc.title, t.doc)}` : ''}` }
+    if (t.kind === 'heading') return { id, label: `${w.quoteOpen}${text(t.text, t.doc)}${w.quoteClose}` }
+    const b = t.block
+    const caption = b.type === 'figure' ? text(b.caption, t.doc) || stepName(lib, b.ref, s.lang) : b.type === 'compare' ? b.figures.map((f) => text(f.caption, t.doc)).filter(Boolean).join(' | ') : ''
+    return { id, label: `${w.figure} ${t.numbers.join(', ')}${caption ? `: ${caption}` : ''}` }
+  })
+  if (!options.length) return null
+  return (
+    <label className="field ref-picker">
+      <span>Cross-reference</span>
+      <select value="" onChange={(e) => { if (e.target.value) onInsert(refToken(e.target.value)) }}>
+        <option value="">Insert a reference to…</option>
+        {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+      </select>
+    </label>
+  )
+}
+const stepName = (lib: ReturnType<typeof libraryNow>, ref: FigureRef, lang: Lang) => {
+  const d = designFor(lib, ref.design, ref.pin).design
+  const st = d?.steps.find((x) => x.id === ref.step)
+  return d && st ? designText(d, lang, `${st.id}.title`, st.title) : ''
+}
+
+function GlossaryEditor({ b, doc, put }: { b: Extract<Block, { type: 'glossary' }>; doc: Doc; put: (fn: (x: Block) => Block, key?: string | null) => void }) {
+  const entries = (fn: (e: Extract<Block, { type: 'glossary' }>['entries']) => Extract<Block, { type: 'glossary' }>['entries'], key: string | null = null) =>
+    put((x) => (x.type === 'glossary' ? { ...x, entries: fn(x.entries) } : x), key)
+  return (
+    <>
+      {b.entries.map((e, i) => (
+        <fieldset key={i} className="slot">
+          <legend>Term {i + 1}</legend>
+          <WordsField label="Term" value={e.term} doc={doc} keyName={`term ${i}`} onChange={(term) => entries((all) => all.map((x, k) => (k === i ? { ...x, term } : x)), `${b.id} term ${i}`)} />
+          <WordsField label="Meaning" area value={e.text} doc={doc} keyName={`meaning ${i}`} onChange={(text) => entries((all) => all.map((x, k) => (k === i ? { ...x, text } : x)), `${b.id} text ${i}`)} />
+          {b.entries.length > 1 && <button onClick={() => entries((all) => all.filter((_, k) => k !== i))}>Remove this term</button>}
+        </fieldset>
+      ))}
+      <button className="wide" onClick={() => entries((all) => [...all, { term: {}, text: {} }])}>Add a term</button>
+      <p className="hint">Terms are listed alphabetically in the language the document is read in.</p>
+    </>
+  )
+}
+
+function BlockPanel({ b, s, onEditDrawing, onOpenDoc }: { b: Block; s: DocState; onEditDrawing: EditorProps['onEditDrawing']; onOpenDoc: EditorProps['onOpenDoc'] }) {
   const doc = s.history.now
   const put = (fn: (x: Block) => Block, key: string | null = null) => editBlock(b.id, fn, key)
   const typed = (field: string) => `${b.id} ${field}`
@@ -243,7 +313,7 @@ function BlockPanel({ b, s, onEditDrawing }: { b: Block; s: DocState; onEditDraw
           </Field>
         </>
       )
-      case 'paragraph': return <WordsField label="Text" area value={b.text} doc={doc} keyName="text" onChange={(text) => put((x) => ({ ...x, text }) as Block, typed('text'))} />
+      case 'paragraph': return <WordsField label="Text" area refs value={b.text} doc={doc} keyName="text" onChange={(text) => put((x) => ({ ...x, text }) as Block, typed('text'))} />
       case 'callout': return (
         <>
           <Field label="Kind">
@@ -251,7 +321,7 @@ function BlockPanel({ b, s, onEditDrawing }: { b: Block; s: DocState; onEditDraw
               <option value="warning">Warning</option><option value="note">Note</option><option value="tip">Tip</option>
             </select>
           </Field>
-          <WordsField label="Text" area value={b.text} doc={doc} keyName="text" onChange={(text) => put((x) => ({ ...x, text }) as Block, typed('text'))} />
+          <WordsField label="Text" area refs value={b.text} doc={doc} keyName="text" onChange={(text) => put((x) => ({ ...x, text }) as Block, typed('text'))} />
           <p className="hint">The words are yours: RopeCanvas does not rate methods.</p>
         </>
       )
@@ -296,7 +366,21 @@ function BlockPanel({ b, s, onEditDrawing }: { b: Block; s: DocState; onEditDraw
       case 'contents': return <p className="hint">Lists the sections and subsections, in order.</p>
       case 'revisions': return <p className="hint">Lists the document's releases: number, date, who approved it and what changed. Approve the document to add one.</p>
       case 'pageBreak': return <p className="hint">The next block starts on a new page when printed.</p>
-      case 'include': return <p className="hint">Handbooks come later.</p>
+      case 'include': {
+        const { doc: d, changed } = docFor(s.lib, b.doc, b.pin)
+        return (
+          <>
+            <p>{d ? <b>{textIn(d.title, s.lang, d.languages[0]) || 'Untitled notice'}</b> : b.doc ? 'This notice is no longer stored.' : 'No notice yet.'}</p>
+            <Pinned block={b.id} pin={b.pin} changed={changed} what="notice" />
+            <div className="buttons">
+              <button onClick={() => setDocState({ picking: { block: b.id, slot: 0 } })}>{d ? 'Choose another notice' : 'Choose a notice'}</button>
+              {d && <button onClick={() => onOpenDoc(d.id)}>Open the notice</button>}
+            </div>
+            <p className="hint">The notice is the chapter: its figures are numbered by chapter, and changes to it show here. Approve a notice before the handbook, so the handbook holds its approved release.</p>
+          </>
+        )
+      }
+      case 'glossary': return <GlossaryEditor b={b} doc={doc} put={put} />
     }
   })()
   return (
@@ -337,12 +421,12 @@ function DrawingWords({ d, s, step, onEditDrawing }: { d: Design; s: DocState; s
 }
 
 /** A figure shown as released: which release, and a way to the current drawing when it changed since. */
-function Pinned({ block, pin, changed }: { block: string; pin?: number; changed: boolean }) {
+function Pinned({ block, pin, changed, what = 'drawing' }: { block: string; pin?: number; changed: boolean; what?: 'drawing' | 'notice' }) {
   if (pin === undefined) return null
   return (
     <div className={`pinned${changed ? ' is-changed' : ''}`}>
-      <p>Shows release {pin} of the drawing{changed ? ', which has changed since.' : '.'}</p>
-      {changed && <button onClick={() => showCurrentDrawings(block)}>Use the current drawing</button>}
+      <p>Shows release {pin} of the {what}{changed ? ', which has changed since.' : '.'}</p>
+      {changed && <button onClick={() => showCurrentDrawings(block)}>Use the current {what}</button>}
     </div>
   )
 }
@@ -358,6 +442,12 @@ function Approval({ doc, s }: { doc: Doc; s: DocState }) {
   const releases = releasesOf(lib, 'doc', doc.id)
   const changed = changedRefs(lib, doc)
   const missing = missingRefs(lib, doc)
+  const broken = brokenRefs(lib, doc)
+  const unapproved = doc.blocks.flatMap((b) => {
+    if (b.type !== 'include') return []
+    const d = lib.docs.find((x) => x.id === b.doc)
+    return d && d.meta.status !== 'approved' ? [`“${textIn(d.title, s.lang, d.languages[0]) || 'Untitled notice'}”`] : []
+  })
   const approved = doc.meta.status === 'approved'
   const go = async () => { setBusy(true); if (await approveDoc(by, note)) setNote(''); setBusy(false) }
   return (
@@ -376,6 +466,8 @@ function Approval({ doc, s }: { doc: Doc; s: DocState }) {
         <>
           <Field label="Approved by"><input value={by} onChange={(e) => setBy(e.target.value)} placeholder="Name or role" /></Field>
           <Field label="What changed"><input value={note} onChange={(e) => setNote(e.target.value)} placeholder={releases.length ? 'e.g. New anchor figure' : 'e.g. First issue'} /></Field>
+          {unapproved.length > 0 && <p className="hint warn">Not approved yet: {unapproved.join(', ')}. Approve {unapproved.length === 1 ? 'it' : 'them'} first, or the handbook holds {unapproved.length === 1 ? 'its' : 'their'} draft.</p>}
+          {broken.length > 0 && <p className="hint warn">{broken.length === 1 ? 'One cross-reference points' : `${broken.length} cross-references point`} to something no longer in the document.</p>}
           {missing.length > 0 && <p className="hint warn">{missing.length === 1 ? 'One block has' : `${missing.length} blocks have`} no drawing.</p>}
           {doc.languages.slice(1).map((l) => { const n = untranslated(doc, l).length; return n > 0 && <p key={l} className="hint warn">{n === 1 ? 'One block is' : `${n} blocks are`} not translated into {LANG_NAMES[l]}.</p> })}
           <button className="primary wide" disabled={!by.trim() || busy} onClick={go}>Approve and release</button>
@@ -454,6 +546,26 @@ function FigurePicker({ s }: { s: DocState }) {
       return x
     })
     ref.current?.close()
+  }
+  if (b.type === 'include') {
+    const notices = s.lib.docs.filter((x) => x.kind === 'notice' && x.id !== doc.id)
+    const chosen = (id: string) => { editBlock(b.id, (x) => (x.type === 'include' ? { type: 'include', id: x.id, doc: id } : x)); ref.current?.close() }
+    return (
+      <dialog ref={ref} className="designs picker" aria-label="Choose a notice" onClose={() => setDocState({ picking: null })}>
+        <div className="dialog-top"><h1>Choose a notice for the chapter</h1><button onClick={() => ref.current!.close()}>Cancel</button></div>
+        {notices.length === 0 && <p className="hint">There are no notices yet. Write one first, then add it here as a chapter.</p>}
+        <ul className="design-list doc-list">
+          {notices.map((x) => (
+            <li key={x.id}>
+              <button className="design" onClick={() => chosen(x.id)}>
+                <b>{textIn(x.title, s.lang, x.languages[0]) || 'Untitled notice'}</b>
+                <span>{x.blocks.length} {x.blocks.length === 1 ? 'block' : 'blocks'}, {x.meta.status === 'approved' ? 'approved' : 'draft'}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </dialog>
+    )
   }
   const whole = b.type === 'method'
   return (

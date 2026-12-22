@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Scene } from '../draw/Scene'
 import { stepBox, viewBox } from '../export/render'
-import { designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, textIn, type Block, type Doc, type FigureRef, type Library, type Placed } from '../model/documents'
+import { REF, designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, targetsOf, type Target, textIn, type Block, type Doc, type FigureRef, type Library, type Placed } from '../model/documents'
 import { union, type Box } from '../model/geometry'
 import { equipment, type PartRow } from '../model/ops'
 import type { Design, Lang, Step, Words } from '../model/types'
@@ -36,6 +36,8 @@ interface Ctx {
   lib: Library; lang: Lang; words: Record<Word, string>; options: ViewOptions
   /** The page each placed block starts on, once the pages are laid out. */
   pageOf?: Map<string, number>
+  /** What cross-references point to, by block id. */
+  targets: Map<string, Target>
 }
 
 /** Words in the reading language, else in the language they were written in. */
@@ -46,7 +48,38 @@ const shown = (c: Ctx, w: Words, doc: Doc, empty: string): ReactNode => marked(c
 const designWord = (c: Ctx, d: Design, key: string, original: string) => designText(d, c.lang, key, original)
 /** While translating, words still in the original stand out. */
 const fallback = (c: Ctx, translated: boolean, text: string): ReactNode =>
-  c.options.markUntranslated && !translated && text ? <span className="untranslated" title="Not translated yet">{text}</span> : text
+  c.options.markUntranslated && !translated && text ? <span className="untranslated" title="Not translated yet">{inline(c, text)}</span> : inline(c, text)
+
+/** What a cross-reference reads: "Fig. 3.2", "Chapter 3", or a heading's title and page. */
+function refLabel(c: Ctx, id: string): string | null {
+  const t = c.targets.get(id)
+  if (!t) return null
+  const w = c.words
+  switch (t.kind) {
+    case 'figure': return `${w.figure} ${t.numbers.length > 1 ? `${t.numbers[0]}–${t.numbers[t.numbers.length - 1]}` : t.numbers[0]}`
+    case 'chapter': return `${w.chapter} ${t.number}`
+    case 'heading': {
+      const page = c.pageOf?.get(t.key)
+      return `${w.quoteOpen}${say(c, t.text, t.doc).replace(REF, '')}${w.quoteClose}${page ? ` (${w.page} ${page})` : ''}`
+    }
+  }
+}
+/** Text with its cross-references shown as what they point to. */
+function inline(c: Ctx, text: string): ReactNode {
+  if (!text.includes('[[ref:')) return text
+  const parts: ReactNode[] = []
+  let at = 0
+  for (const m of text.matchAll(REF)) {
+    parts.push(text.slice(at, m.index))
+    const label = refLabel(c, m[1])
+    parts.push(label ? <span key={m.index} className="xref">{label}</span> : <span key={m.index} className="xref broken">[{c.words.brokenRef}]</span>)
+    at = m.index! + m[0].length
+  }
+  parts.push(text.slice(at))
+  return parts
+}
+/** Text with cross-references, as plain words. */
+const plain = (c: Ctx, text: string) => text.replace(REF, (_, id: string) => refLabel(c, id) ?? `[${c.words.brokenRef}]`)
 const marked = (c: Ctx, w: Words, doc: Doc) => fallback(c, c.lang === doc.languages[0] || !!w[c.lang], say(c, w, doc))
 const designMarked = (c: Ctx, d: Design, key: string, original: string) =>
   fallback(c, c.lang === (d.language ?? 'en') || !!d.translations?.[c.lang]?.[key], designWord(c, d, key, original))
@@ -59,7 +92,7 @@ export function DocumentView({ doc, lib, lang, options = {}, style }: { doc: Doc
   useEffect(() => { void document.fonts?.ready.then(() => setFonts((n) => n + 1)) }, [])
 
   const order = readingOrder(lib, doc)
-  const base: Ctx = { lib, lang, words: wordsIn(lang), options }
+  const base: Ctx = { lib, lang, words: wordsIn(lang), options, targets: targetsOf(order) }
   const pieces = piecesOf(order, base)
   const pages = pagesOf(pieces, starts ?? [])
   const pageOf = new Map<string, number>()
@@ -114,7 +147,8 @@ interface DocPiece extends Piece { placed: Placed; part?: { row: Step[]; first: 
 /** The document as pieces. A method becomes its rows of steps and its notes, so that it can run over pages. */
 function piecesOf(order: Placed[], c: Ctx): DocPiece[] {
   return order.flatMap((p): DocPiece[] => {
-    if (p.kind === 'chapter') return [{ key: p.key, placed: p, keep: true }]
+    // In a handbook each chapter starts a new page.
+    if (p.kind === 'chapter') return [{ key: p.key, placed: p, keep: true, breakBefore: !p.key.includes('/') }]
     const b = p.block
     if (b.type === 'method') {
       const d = designFor(c.lib, b.design, b.pin).design
@@ -149,13 +183,13 @@ function PieceView({ p, c, order }: { p: DocPiece; c: Ctx; order: Placed[] }) {
 
 function PlacedView({ p, order, c }: { p: Placed; order: Placed[]; c: Ctx }) {
   if (p.kind === 'chapter') {
-    if (!p.doc) return <Missing c={c} what="missingDoc" />
-    return <h2 className="chapter">{say(c, p.doc.title, p.doc) || c.words.untitled}{p.changed && <Changed c={c} />}</h2>
+    if (!p.doc) return <Missing c={c} what={p.block.doc ? 'missingDoc' : 'unchosenDoc'} />
+    return <h2 className="chapter"><span className="chapter-no">{p.number}</span>{say(c, p.doc.title, p.doc) || c.words.untitled}{p.changed && <Changed c={c} />}</h2>
   }
   return <BlockView b={p.block} doc={p.doc} figures={p.figures} order={order} c={c} />
 }
 
-function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures: number[]; order: Placed[]; c: Ctx }) {
+function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures: string[]; order: Placed[]; c: Ctx }) {
   switch (b.type) {
     case 'heading': {
       const H = b.level === 1 ? 'h2' : b.level === 2 ? 'h3' : 'h4'
@@ -187,9 +221,10 @@ function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures:
         </table>
       )
     }
-    case 'equipment': return <EquipmentView designs={designsIn(order, c)} c={c} />
+    case 'equipment': return <EquipmentView order={order} c={c} />
     case 'contents': return <ContentsView order={order} c={c} />
     case 'revisions': return <RevisionsView doc={doc} c={c} />
+    case 'glossary': return <GlossaryView b={b} doc={doc} c={c} />
     // The page itself shows the break; while editing, a mark at the foot of the page can be picked.
     case 'pageBreak': return c.options.pick ? <div className="page-break" aria-hidden><span>{c.words.pageBreak}</span></div> : null
     case 'include': return null
@@ -199,7 +234,7 @@ function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures:
 const Missing = ({ c, what = 'missing' }: { c: Ctx; what?: Word }) => <div className="missing">{c.words[what]}</div>
 const Changed = ({ c }: { c: Ctx }) => (c.options.screen ? <span className="changed">{c.words.changed}</span> : null)
 
-function FigureView({ at, crop, caption, number, c }: { at: FigureRef; crop?: Box; caption: ReactNode; number: number; c: Ctx }) {
+function FigureView({ at, crop, caption, number, c }: { at: FigureRef; crop?: Box; caption: ReactNode; number: string; c: Ctx }) {
   const { design, changed } = designFor(c.lib, at.design, at.pin)
   const step = design?.steps.find((s) => s.id === at.step) ?? design?.steps[0]
   if (!design || !step) return <figure><Missing c={c} what={at.design ? 'missing' : 'unchosen'} /><figcaption><b>{c.words.figure} {number}</b> {caption}</figcaption></figure>
@@ -244,46 +279,75 @@ function MethodPart({ design: id, pin, part, c }: { design: string; pin?: number
   )
 }
 
-/** The designs shown anywhere in the document, as shown (pinned or latest). */
-function designsIn(order: Placed[], c: Ctx): Design[] {
-  const out = new Map<string, Design>()
+/** The designs shown anywhere in the document, as shown (pinned or latest), with the chapters that show them. */
+function designsIn(order: Placed[], c: Ctx): { design: Design; chapters: Set<string> }[] {
+  const out = new Map<string, { design: Design; chapters: Set<string> }>()
   for (const p of order) {
     if (p.kind !== 'block') continue
     for (const r of designRefs({ ...p.doc, blocks: [p.block] })) {
       const { design } = designFor(c.lib, r.design, r.pin)
-      if (design) out.set(design.id, design)
+      if (!design) continue
+      const at = out.get(design.id) ?? { design, chapters: new Set<string>() }
+      if (p.chapter) at.chapters.add(p.chapter)
+      out.set(design.id, at)
     }
   }
   return [...out.values()]
 }
 
-/** What all the document's designs use. A method needs its gear once, so the most any one design uses is listed. */
-function EquipmentView({ designs, c }: { designs: Design[]; c: Ctx }) {
-  const most = (rows: PartRow[][]) => {
-    const all = new Map<string, PartRow>()
-    for (const r of rows.flat()) {
-      const key = `${r.name}\n${r.detail}`
-      if ((all.get(key)?.count ?? 0) < r.count) all.set(key, r)
+interface IndexRow extends PartRow { chapters: string[] }
+
+/**
+ * What all the document's designs use. A method needs its gear once, so the most any one design uses is listed.
+ * In a handbook it is an index: each row says which chapters use it.
+ */
+function EquipmentView({ order, c }: { order: Placed[]; c: Ctx }) {
+  const used = designsIn(order, c)
+  const index = used.some((u) => u.chapters.size > 0)
+  const most = (rows: { row: PartRow; chapters: Set<string> }[]): IndexRow[] => {
+    const all = new Map<string, IndexRow>()
+    for (const { row, chapters } of rows) {
+      const key = `${row.name}\n${row.detail}`
+      const had = all.get(key)
+      const where = [...new Set([...(had?.chapters ?? []), ...chapters])].sort((a, b) => Number(a) - Number(b))
+      all.set(key, { ...(had && had.count >= row.count ? had : row), chapters: where })
     }
-    return [...all.values()].sort((a, b) => a.name.localeCompare(b.name) || a.detail.localeCompare(b.detail))
+    return [...all.values()].sort((a, b) => a.name.localeCompare(b.name, c.lang) || a.detail.localeCompare(b.detail, c.lang))
   }
   // Names in the reading language; a rope's label is a word of its design.
-  const lists = designs.map((d) => {
+  const lists = used.map(({ design: d, chapters }) => {
     const { gear, people } = equipment(d)
-    const say = (r: PartRow): PartRow => ({ ...r, name: gearIn(c.lang, r.name), detail: r.detail && designWord(c, d, itemKey(r.detail), r.detail) })
+    const say = (r: PartRow) => ({ row: { ...r, name: gearIn(c.lang, r.name), detail: r.detail && designWord(c, d, itemKey(r.detail), r.detail) }, chapters })
     return { gear: gear.map(say), people: people.map(say) }
   })
   return (
-    <section className="parts">
-      <Parts title={c.words.equipment} rows={most(lists.map((l) => l.gear))} />
-      <Parts title={c.words.people} rows={most(lists.map((l) => l.people))} />
+    <section className={`parts${index ? ' index' : ''}`}>
+      <Parts title={c.words.equipment} rows={most(lists.flatMap((l) => l.gear))} where={index ? c.words.chapters : undefined} />
+      <Parts title={c.words.people} rows={most(lists.flatMap((l) => l.people))} where={index ? c.words.chapters : undefined} />
     </section>
   )
 }
 
-export const Parts = ({ title, rows }: { title: string; rows: PartRow[] }): ReactNode => rows.length > 0 && (
-  <table><caption>{title}</caption><tbody>{rows.map((r) => <tr key={r.name + r.detail}><td>{r.count}</td><th scope="row">{r.name}</th><td>{r.detail}</td></tr>)}</tbody></table>
+export const Parts = ({ title, rows, where }: { title: string; rows: (PartRow & { chapters?: string[] })[]; where?: string }): ReactNode => rows.length > 0 && (
+  <table>
+    <caption>{title}</caption>
+    {where && <thead><tr><td /><td /><td /><th scope="col" className="where">{where}</th></tr></thead>}
+    <tbody>{rows.map((r) => (
+      <tr key={r.name + r.detail}><td>{r.count}</td><th scope="row">{r.name}</th><td>{r.detail}</td>{where && <td className="where">{r.chapters?.join(', ')}</td>}</tr>
+    ))}</tbody>
+  </table>
 )
+
+/** Terms and what they mean, in the reading language's alphabetical order. */
+function GlossaryView({ b, doc, c }: { b: Extract<Block, { type: 'glossary' }>; doc: Doc; c: Ctx }) {
+  const entries = b.entries.filter((e) => say(c, e.term, doc)).sort((x, y) => say(c, x.term, doc).localeCompare(say(c, y.term, doc), c.lang))
+  return (
+    <section className="glossary">
+      <h2>{c.words.glossary}</h2>
+      {entries.length ? <dl>{entries.map((e, i) => <div key={i}><dt>{marked(c, e.term, doc)}</dt><dd>{marked(c, e.text, doc)}</dd></div>)}</dl> : c.options.pick && <p className="placeholder">Empty glossary</p>}
+    </section>
+  )
+}
 
 /** The document's releases, oldest first: number, date, who approved it and what changed. */
 function RevisionsView({ doc, c }: { doc: Doc; c: Ctx }) {
@@ -306,13 +370,15 @@ function RevisionsView({ doc, c }: { doc: Doc; c: Ctx }) {
 /** Chapters and the top two heading levels, with the page they start on. */
 function ContentsView({ order, c }: { order: Placed[]; c: Ctx }) {
   const entries = order.flatMap((p) => {
-    if (p.kind === 'chapter') return p.doc ? [{ key: p.key, level: 1, text: say(c, p.doc.title, p.doc) }] : []
-    return p.block.type === 'heading' && p.block.level < 3 ? [{ key: p.key, level: p.block.level, text: say(c, p.block.text, p.doc) }] : []
+    if (p.kind === 'chapter') return p.doc && !p.key.includes('/') ? [{ key: p.key, level: 1, no: p.number, text: say(c, p.doc.title, p.doc) }] : []
+    // In a handbook, the contents list chapters and the sections in them.
+    const chaptered = order.some((x) => x.kind === 'chapter')
+    return p.block.type === 'heading' && p.block.level < (chaptered ? 2 : 3) ? [{ key: p.key, level: chaptered ? 2 : p.block.level, no: '', text: plain(c, say(c, p.block.text, p.doc)) }] : []
   }).filter((e) => e.text)
   return (
     <nav className="contents" aria-label={c.words.contents}>
       <h2>{c.words.contents}</h2>
-      <ol>{entries.map((e) => <li key={e.key} className={`level-${e.level}`}><span>{e.text}</span>{c.pageOf?.has(e.key) && <span className="page-no">{c.pageOf.get(e.key)}</span>}</li>)}</ol>
+      <ol>{entries.map((e) => <li key={e.key} className={`level-${e.level}`}><span>{e.no && <b className="chapter-no">{e.no}</b>}{e.text}</span>{c.pageOf?.has(e.key) && <span className="page-no">{c.pageOf.get(e.key)}</span>}</li>)}</ol>
     </nav>
   )
 }

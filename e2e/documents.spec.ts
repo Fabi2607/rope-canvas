@@ -245,6 +245,63 @@ test('translates a notice beside its original', async ({ page }) => {
   await expect(paper(page).locator('.block-figure figcaption')).toContainText('Rig the system')
 })
 
+test('puts notices together as the chapters of a handbook', async ({ page }) => {
+  await withExample(page)
+  const picker = page.getByRole('dialog', { name: 'Choose a drawing' })
+  // Two notices, each with a figure.
+  for (const [title, step] of [['Rigging', '1'], ['Hauling', '2']]) {
+    await newNotice(page)
+    await page.getByRole('textbox', { name: 'Document title' }).fill(title)
+    await add(page, 'Figure')
+    await picker.getByRole('button', { name: /3:1 haul over an edge/ }).click()
+    await picker.getByRole('button', { name: new RegExp(`^${step}\\.`) }).click()
+    await saved(page)
+  }
+
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await page.getByRole('button', { name: 'Documents' }).click()
+  await page.getByRole('button', { name: 'New handbook' }).click()
+  await page.getByRole('textbox', { name: 'Document title' }).fill('Rescue handbook')
+  await add(page, 'Contents')
+  const notices = page.getByRole('dialog', { name: 'Choose a notice' })
+  for (const title of ['Rigging', 'Hauling']) {
+    await add(page, 'Chapter')
+    await notices.getByRole('button', { name: new RegExp(`^${title}`) }).click()
+  }
+  await add(page, 'Paragraph')
+  await panel(page).getByLabel('Text').fill('Haul as shown in ')
+  await panel(page).getByLabel('Cross-reference').selectOption({ label: 'Fig. 2.1: Haul' })
+  await add(page, 'Equipment list')
+  await add(page, 'Glossary')
+  await panel(page).getByLabel('Term').fill('Progress capture')
+  await panel(page).getByLabel('Meaning').fill('Holds the load while the haul resets.')
+  await panel(page).getByRole('button', { name: 'Done' }).click()
+
+  await expect(paper(page).locator('h2.chapter')).toHaveText(['1Rigging', '2Hauling'])
+  await expect(paper(page).locator('.block-figure figcaption b')).toHaveText(['Fig. 1.1', 'Fig. 2.1'])
+  await expect(paper(page).locator('.paragraph .xref')).toHaveText('Fig. 2.1')
+  await expect(paper(page).locator('.contents')).toContainText('Hauling')
+  await expect(paper(page).locator('.parts th.where').first()).toHaveText('Chapters')
+  await expect(paper(page).getByRole('table', { name: 'Equipment' })).toContainText('1, 2')
+  await expect(paper(page).locator('.glossary dt')).toHaveText('Progress capture')
+  // Each chapter starts a page.
+  await expect.poll(() => paper(page).locator('.paper').count()).toBeGreaterThanOrEqual(3)
+  await expect(panel(page).getByRole('region', { name: 'Approval' })).toContainText('Not approved yet: “Rigging”, “Hauling”')
+  await saved(page)
+  await shot(page, 'handbook')
+  if (SHOTS) { await page.emulateMedia({ media: 'print' }); await page.pdf({ path: `${SHOTS}/handbook.pdf`, preferCSSPageSize: true, printBackground: true }); await page.emulateMedia({ media: 'screen' }) }
+
+  // Moving a chapter renumbers it, and the cross-reference follows.
+  await outline(page).locator('.outline-item').nth(2).click()
+  await outline(page).getByRole('button', { name: 'Move block up' }).click()
+  await expect(paper(page).locator('h2.chapter')).toHaveText(['1Hauling', '2Rigging'])
+  await expect(paper(page).locator('.paragraph .xref')).toHaveText('Fig. 1.1')
+
+  // A chapter opens its notice.
+  await panel(page).getByRole('button', { name: 'Open the notice' }).click()
+  await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Hauling')
+})
+
 test.describe('on a phone', () => {
   const d: Partial<(typeof devices)[string]> = { ...devices['Pixel 7'] }
   delete d.defaultBrowserType

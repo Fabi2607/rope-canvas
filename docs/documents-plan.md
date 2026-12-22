@@ -82,7 +82,8 @@ Each phase is its own branch, merged when it works and `npm run check` passes.
 5. **Languages.** Language switcher in the document and design editors with the original beside the translation,
    missing translations marked, printing in either language.
 6. **Handbooks.** Notices as chapters, chapter and figure numbers (Fig. 3.2), cross-references that survive reordering,
-   contents (without page numbers at first), a combined equipment index, a glossary.
+   contents (with page numbers, since pages are laid out in the app), a combined equipment index, a glossary.
+   Cross-references are `[[ref:<block id>]]` tokens in text, inserted from a list; each chapter starts a page.
 7. **Examples.** Our own sample notice and short handbook in every build; Petzl tech-tip notices from the existing case
    groups in the Petzl content part.
 

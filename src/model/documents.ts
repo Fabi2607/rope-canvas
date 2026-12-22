@@ -25,6 +25,8 @@ export type Block =
   | { type: 'table'; id: string; rows: Words[][] }
   /** A notice as a chapter of a handbook. */
   | { type: 'include'; id: string; doc: string; pin?: number }
+  /** Terms and what they mean, listed alphabetically in the reading language. */
+  | { type: 'glossary'; id: string; entries: { term: Words; text: Words }[] }
   /** Generated: the equipment list, the contents, a page break, the list of the document's releases. */
   | { type: 'equipment' | 'contents' | 'pageBreak' | 'revisions'; id: string }
 
@@ -77,6 +79,7 @@ export function newBlock(type: BlockType, at: { design?: string; step?: string; 
     case 'callout': return { type, id, tone: 'warning', text: {} }
     case 'table': return { type, id, rows: [[{}, {}], [{}, {}]] }
     case 'include': return { type, id, doc: at.doc ?? '' }
+    case 'glossary': return { type, id, entries: [{ term: {}, text: {} }] }
     default: return { type, id }
   }
 }
@@ -118,6 +121,7 @@ export function textsOf(b: Block): Words[] {
     case 'figure': return [b.caption]
     case 'compare': return b.figures.map((f) => f.caption)
     case 'table': return b.rows.flat()
+    case 'glossary': return b.entries.flatMap((e) => [e.term, e.text])
     default: return []
   }
 }
@@ -349,32 +353,69 @@ export function bundleOf(lib: Library, root: Doc): Library {
 
 /** A part of a document as it is read: a block of a document, or the start of an included one (a chapter). */
 export type Placed =
-  /** `figures` holds the figure numbers of a figure (one) or a comparison (one per figure). */
-  | { kind: 'block'; key: string; block: Block; doc: Doc; figures: number[] }
-  | { kind: 'chapter'; key: string; block: Extract<Block, { type: 'include' }>; doc?: Doc; changed: boolean }
+  /**
+   * `figures` holds the figure numbers of a figure (one) or a comparison (one per figure), such as "4", or "3.2" in
+   * the third chapter. `chapter` is the number of the chapter it is in.
+   */
+  | { kind: 'block'; key: string; block: Block; doc: Doc; figures: string[]; chapter?: string }
+  | { kind: 'chapter'; key: string; block: Extract<Block, { type: 'include' }>; doc?: Doc; changed: boolean; number: string }
 
 /**
- * A document in reading order, with included documents opened in place and figures numbered throughout.
- * A document that includes itself, directly or through others, is shown once.
+ * A document in reading order, with included documents opened in place. The documents it includes are its chapters,
+ * numbered 1, 2, 3; figures are numbered within their chapter (3.1, 3.2), and throughout where there are no chapters.
+ * Documents included by a chapter belong to it. A document that includes itself, directly or through others, is shown once.
  */
 export function readingOrder(lib: Library, root: Doc): Placed[] {
   const out: Placed[] = []
-  let figure = 0
-  const walk = (d: Doc, path: string, open: string[]) => {
+  let chapters = 0, figure = 0, inChapter = 0
+  const walk = (d: Doc, path: string, open: string[], chapter?: string) => {
     for (const b of d.blocks) {
       const key = `${path}${b.id}`
       if (b.type === 'include') {
         const { doc, changed } = docFor(lib, b.doc, b.pin)
-        out.push({ kind: 'chapter', key, block: b, doc, changed })
-        if (doc && !open.includes(doc.id)) walk(doc, `${key}/`, [...open, doc.id])
+        const number = chapter ?? String(++chapters)
+        if (!chapter) inChapter = 0
+        out.push({ kind: 'chapter', key, block: b, doc, changed, number })
+        if (doc && !open.includes(doc.id)) walk(doc, `${key}/`, [...open, doc.id], number)
         continue
       }
       const n = b.type === 'figure' ? 1 : b.type === 'compare' ? b.figures.length : 0
-      out.push({ kind: 'block', key, block: b, doc: d, figures: Array.from({ length: n }, () => ++figure) })
+      const next = () => (chapter ? `${chapter}.${++inChapter}` : String(++figure))
+      out.push({ kind: 'block', key, block: b, doc: d, figures: Array.from({ length: n }, next), ...(chapter ? { chapter } : {}) })
     }
   }
   walk(root, '', [root.id])
   return out
+}
+
+/** A cross-reference in text: `[[ref:<block id>]]`. It shows the number of what it points to, wherever that moves. */
+export const REF = /\[\[ref:([A-Za-z0-9_-]+)\]\]/g
+export const refToken = (block: string) => `[[ref:${block}]]`
+
+/** What a cross-reference can point to: a figure or comparison, a chapter, or a heading. */
+export type Target =
+  | { kind: 'figure'; key: string; numbers: string[]; block: Block; doc: Doc }
+  | { kind: 'chapter'; key: string; number: string; doc?: Doc }
+  | { kind: 'heading'; key: string; text: Words; doc: Doc }
+
+/** The targets of a document in reading order, by block id. The first place a block is shown wins. */
+export function targetsOf(order: Placed[]): Map<string, Target> {
+  const out = new Map<string, Target>()
+  for (const p of order) {
+    const id = p.block.id
+    if (out.has(id)) continue
+    if (p.kind === 'chapter') out.set(id, { kind: 'chapter', key: p.key, number: p.number, doc: p.doc })
+    else if (p.figures.length) out.set(id, { kind: 'figure', key: p.key, numbers: p.figures, block: p.block, doc: p.doc })
+    else if (p.block.type === 'heading') out.set(id, { kind: 'heading', key: p.key, text: p.block.text, doc: p.doc })
+  }
+  return out
+}
+
+/** Cross-references in a document's own text that point nowhere in it. */
+export function brokenRefs(lib: Library, d: Doc): string[] {
+  const targets = targetsOf(readingOrder(lib, d))
+  const ids = d.blocks.flatMap((b) => textsOf(b).flatMap((w) => Object.values(w).flatMap((t) => [...(t ?? '').matchAll(REF)].map((m) => m[1]))))
+  return [...new Set(ids.filter((id) => !targets.has(id)))]
 }
 
 const titles = (d: Design): Words => Object.fromEntries(LANGS.flatMap((l) => (d.translations?.[l]?.title ? [[l, d.translations[l]!.title]] : [])))

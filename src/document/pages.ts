@@ -17,6 +17,8 @@ export interface Piece {
   keep?: boolean
   /** A page break: the next piece starts a new page. */
   breakAfter?: boolean
+  /** Starts a new page itself, such as a chapter of a handbook. */
+  breakBefore?: boolean
 }
 
 /**
@@ -31,7 +33,7 @@ export function paginate(pieces: Piece[], heights: Record<string, number>, head:
   const turn = (i: number) => { starts.push(pieces[i].key); cap = body; used = 0; forced = false }
   for (let i = 0; i < pieces.length; i++) {
     const p = pieces[i]
-    if (forced || (used > 0 && used + step(i, used) > cap)) turn(i)
+    if (forced || (used > 0 && (p.breakBefore || used + step(i, used) > cap))) turn(i)
     // A heading with no room for what follows it moves on, unless the two would not fit on a page together either.
     else if (p.keep && used > 0 && i + 1 < pieces.length) {
       const both = step(i, used) + GAP + h(i + 1)

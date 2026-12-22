@@ -130,6 +130,12 @@ export function App() {
     await showDoc(d)
     setDrawing(false)
   }, [])
+  /** From a handbook to one of its chapters. */
+  const openDocById = useCallback(async (id: string) => {
+    const d = await loadDoc(id)
+    if (d) await openDocument(d)
+    else set({ message: 'That notice is no longer stored.' })
+  }, [openDocument])
   /** From a document to one of its drawings, at a step. */
   const editDrawing = useCallback(async (id: string, step?: string, lang?: Lang) => {
     await saveDocNow()
@@ -154,7 +160,7 @@ export function App() {
   if (!ready) return <p className="loading">Opening your last design…</p>
   return (
     <div className="app">
-      {doc && !drawing ? <DocumentEditor onDesigns={showDesigns} onEditDrawing={editDrawing} /> : <>
+      {doc && !drawing ? <DocumentEditor onDesigns={showDesigns} onEditDrawing={editDrawing} onOpenDoc={openDocById} /> : <>
       <TopBar onDesigns={showDesigns} onBack={doc ? back : undefined} />
       {mode === 'sheet' ? <Sheet /> : (
         compact ? (
