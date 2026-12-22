@@ -10,7 +10,8 @@ The sheet becomes the simplest document.
 - **Figures are linked, not copied.** A document refers to a design's step. It follows the latest drawing unless it is
   pinned to a release. Approving a document pins everything it uses. A pinned figure whose design changed since shows a
   badge and can be updated in one click.
-- **Layout is approximate for now:** print with sensible page breaks, no exact pagination. A paginator can come later.
+- **A4 pages, broken automatically:** documents show on screen as the A4 pages they print on. Blocks do not break
+  inside; a method runs over pages row by row; headings stay with what follows; the contents give page numbers.
 - **Languages:** English and German first, others later as dictionaries. **Content only:** what authors write and the
   words documents generate. The app's own interface is not translated in this work.
 - **Examples:** our own sample notice and handbook ship in every build; notices made from Petzl tech tips belong to the

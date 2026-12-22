@@ -1,15 +1,17 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Scene } from '../draw/Scene'
 import { stepBox, viewBox } from '../export/render'
 import { designFor, designRefs, readingOrder, textIn, type Block, type Doc, type FigureRef, type Library, type Placed } from '../model/documents'
 import { union, type Box } from '../model/geometry'
 import { equipment, type PartRow } from '../model/ops'
 import type { Design, Lang, Step, Words } from '../model/types'
+import { GAP, PAGE, pagesOf, paginate, type Piece } from './pages'
 import { dateIn, wordsIn, type Word } from './words'
 
 /*
  * The one renderer of documents: on screen, in print, and for the sheet, which is a document with one method in it.
- * Layout is approximate: figures, callouts and tables do not break across pages, and a page break block starts a new page.
+ * It lays the document out on A4 pages, on screen as in print: blocks do not break across pages, a method runs over
+ * pages row by row, headings stay with what follows, and a page break block starts a new page.
  */
 
 export interface ViewOptions {
@@ -21,41 +23,119 @@ export interface ViewOptions {
   date?: number
   /** Marks for the author that do not print: figures changed since release, page breaks. */
   screen?: boolean
-  /** Title and page number at the top of printed pages. */
+  /** Title and page number at the top of every page. */
   runningHeader?: boolean
+  /** Editing: blocks can be picked, and the picked one is outlined. Blocks of an included document pick the include. */
+  pick?: { selected: string | null; onPick: (block: string) => void }
 }
 
-interface Ctx { lib: Library; lang: Lang; words: Record<Word, string>; options: ViewOptions }
+interface Ctx {
+  lib: Library; lang: Lang; words: Record<Word, string>; options: ViewOptions
+  /** The page each placed block starts on, once the pages are laid out. */
+  pageOf?: Map<string, number>
+}
 
 /** Words in the reading language, else in the language they were written in. */
 const say = (c: Ctx, w: Words, doc: Doc) => textIn(w, c.lang, doc.languages[0])
+/** Text of a block; while editing, an empty one shows what it is for, so it can be found and picked. */
+const shown = (c: Ctx, w: Words, doc: Doc, empty: string): ReactNode => say(c, w, doc) || (c.options.pick ? <span className="placeholder">{empty}</span> : '')
 /** A word of a design: its translation when there is one. */
 const designWord = (c: Ctx, d: Design, key: string, original: string) =>
   (c.lang !== (d.language ?? 'en') && d.translations?.[c.lang]?.[key]) || original
 
 export function DocumentView({ doc, lib, lang, options = {}, style }: { doc: Doc; lib: Library; lang: Lang; options?: ViewOptions; style?: CSSProperties }) {
-  const c: Ctx = { lib, lang, words: wordsIn(lang), options }
+  const ref = useRef<HTMLElement>(null)
+  // Pieces that start a page, from the last measurement. Until the page is laid out, everything is on one page.
+  const [starts, setStarts] = useState<string[] | null>(null)
+  const [fonts, setFonts] = useState(0)
+  useEffect(() => { void document.fonts?.ready.then(() => setFonts((n) => n + 1)) }, [])
+
   const order = readingOrder(lib, doc)
+  const base: Ctx = { lib, lang, words: wordsIn(lang), options }
+  const pieces = piecesOf(order, base)
+  const pages = pagesOf(pieces, starts ?? [])
+  const pageOf = new Map<string, number>()
+  if (starts) pages.forEach((ps, i) => ps.forEach((p) => pageOf.set(p.key.split('#')[0], i + 1)))
+  const c: Ctx = { ...base, pageOf: starts ? pageOf : undefined }
   const title = say(c, doc.title, doc) || c.words.untitled
   const m = doc.meta
   const about = options.date !== undefined
     ? [m.author, dateIn(lang, options.date)]
     : [m.author, m.revision && `${c.words.revision} ${m.revision}`, m.validFrom && `${c.words.validFrom} ${m.validFrom}`, m.status === 'approved' ? m.approvedBy && `${c.words.approvedBy} ${m.approvedBy}` : m.revision && c.words.draft]
+
+  // Measures every piece where it is shown, then lays the pages out again. Sizes do not depend on the page a piece
+  // is on, so the second pass finds the same pages and stops.
+  useLayoutEffect(() => {
+    const root = ref.current
+    const page = root?.querySelector('.page')
+    if (!root || !page) return
+    const mm = page.getBoundingClientRect().width / PAGE.width
+    if (!mm) return
+    const heights: Record<string, number> = {}
+    for (const el of root.querySelectorAll<HTMLElement>('[data-piece]')) heights[el.dataset.piece!] = el.getBoundingClientRect().height / mm
+    const head = root.querySelector('.head-wrap')!.getBoundingClientRect().height / mm + GAP
+    const next = paginate(pieces, heights, head)
+    if (!starts || next.join('\n') !== starts.join('\n')) setStarts(next)
+  })
+  void fonts
+
   return (
-    <article className="paper document" lang={lang} style={style}>
-      {options.runningHeader && <style>{`@page { @top-left { content: ${cssString(title)}; } @top-right { content: counter(page); } }`}</style>}
-      <header>
-        <h1>{title}</h1>
-        <p>{about.filter(Boolean).join(', ')}</p>
-      </header>
-      {order.map((p) => <PlacedView key={p.key} p={p} order={order} c={c} />)}
-      {options.branding && <footer>{c.words.drawnWith}</footer>}
+    <article className="document" lang={lang} style={style} ref={ref}>
+      {pages.map((ps, i) => (
+        <div className="page paper" key={i} data-page={i + 1}>
+          {options.runningHeader && <div className="running" aria-hidden><span>{title}</span><span>{i + 1} / {pages.length}</span></div>}
+          {i === 0 && (
+            <div className="head-wrap">
+              <header className="doc-head"><h1>{title}</h1><p>{about.filter(Boolean).join(', ')}</p></header>
+            </div>
+          )}
+          {ps.map((p) => <PieceView key={p.key} p={p} c={c} order={order} />)}
+          {i === 0 && options.pick && order.length === 0 && <p className="empty-doc">Add a block from the outline to start.</p>}
+          {options.branding && i === pages.length - 1 && <footer>{c.words.drawnWith}</footer>}
+        </div>
+      ))}
     </article>
   )
 }
 
-/** A CSS string, for the running header. */
-const cssString = (s: string) => `"${s.replace(/[\\"]/g, '\\$&').replace(/\n/g, ' ')}"`
+/** A part of the document that does not break across pages: a block, a chapter title, or one row of a method. */
+interface DocPiece extends Piece { placed: Placed; part?: { row: Step[]; first: number } | 'notes' }
+
+/** The document as pieces. A method becomes its rows of steps and its notes, so that it can run over pages. */
+function piecesOf(order: Placed[], c: Ctx): DocPiece[] {
+  return order.flatMap((p): DocPiece[] => {
+    if (p.kind === 'chapter') return [{ key: p.key, placed: p, keep: true }]
+    const b = p.block
+    if (b.type === 'method') {
+      const d = designFor(c.lib, b.design, b.pin).design
+      if (!d) return [{ key: p.key, placed: p }]
+      const columns = d.steps.length === 1 ? 1 : (c.options.columns ?? d.sheet.columns)
+      const rows: DocPiece[] = []
+      for (let i = 0; i < d.steps.length; i += columns)
+        rows.push({ key: `${p.key}#${i}`, placed: p, part: { row: d.steps.slice(i, i + columns), first: i }, before: i ? 2 : 0 })
+      if (!rows.length) rows.push({ key: p.key, placed: p, part: { row: [], first: 0 } })
+      return designWord(c, d, 'notes', d.notes) ? [...rows, { key: `${p.key}#notes`, placed: p, part: 'notes', before: 2 }] : rows
+    }
+    return [{ key: p.key, placed: p, keep: b.type === 'heading', breakAfter: b.type === 'pageBreak' }]
+  })
+}
+
+function PieceView({ p, c, order }: { p: DocPiece; c: Ctx; order: Placed[] }) {
+  const { placed } = p
+  const view = placed.kind === 'block' && placed.block.type === 'method' && p.part
+    ? <MethodPart design={placed.block.design} pin={placed.block.pin} part={p.part} c={c} />
+    : <PlacedView p={placed} order={order} c={c} />
+  const pick = c.options.pick
+  const style = p.before ? { marginTop: `${p.before}mm` } : undefined
+  if (!pick) return <div className="piece" data-piece={p.key} style={style}>{view}</div>
+  const id = placed.key.split('/')[0]
+  return (
+    <div
+      className={`piece pickable${pick.selected === id ? ' picked' : ''}${placed.key.includes('/') ? ' inside' : ''}`}
+      data-piece={p.key} data-block={id} style={style} onClick={() => pick.onPick(id)}
+    >{view}</div>
+  )
+}
 
 function PlacedView({ p, order, c }: { p: Placed; order: Placed[]; c: Ctx }) {
   if (p.kind === 'chapter') {
@@ -69,9 +149,9 @@ function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures:
   switch (b.type) {
     case 'heading': {
       const H = b.level === 1 ? 'h2' : b.level === 2 ? 'h3' : 'h4'
-      return <H className="heading">{say(c, b.text, doc)}</H>
+      return <H className="heading">{shown(c, b.text, doc, 'Empty heading')}</H>
     }
-    case 'paragraph': return <p className="paragraph">{say(c, b.text, doc)}</p>
+    case 'paragraph': return <p className="paragraph">{shown(c, b.text, doc, 'Empty paragraph')}</p>
     case 'figure': return <div className="block-figure"><FigureView at={b.ref} crop={b.crop} caption={say(c, b.caption, doc)} number={figures[0]} c={c} /></div>
     case 'compare': {
       // Figures of one design share a frame, so that they line up and show the scene at one scale.
@@ -84,9 +164,9 @@ function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures:
         </div>
       )
     }
-    case 'method': return <MethodView design={b.design} pin={b.pin} c={c} />
+    case 'method': return <Missing c={c} what={b.design ? 'missing' : 'unchosen'} />
     case 'callout': return (
-      <aside className={`callout ${b.tone}`}><b>{c.words[b.tone]}</b><p>{say(c, b.text, doc)}</p></aside>
+      <aside className={`callout ${b.tone}`}><b>{c.words[b.tone]}</b><p>{shown(c, b.text, doc, 'Empty callout')}</p></aside>
     )
     case 'table': {
       const [head, ...rows] = b.rows
@@ -99,7 +179,8 @@ function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures:
     }
     case 'equipment': return <EquipmentView designs={designsIn(order, c)} c={c} />
     case 'contents': return <ContentsView order={order} c={c} />
-    case 'pageBreak': return <div className="page-break" aria-hidden>{c.options.screen && <span>{c.words.pageBreak}</span>}</div>
+    // The page itself shows the break; while editing, a mark at the foot of the page can be picked.
+    case 'pageBreak': return c.options.pick ? <div className="page-break" aria-hidden><span>{c.words.pageBreak}</span></div> : null
     case 'include': return null
   }
 }
@@ -110,7 +191,7 @@ const Changed = ({ c }: { c: Ctx }) => (c.options.screen ? <span className="chan
 function FigureView({ at, crop, caption, number, c }: { at: FigureRef; crop?: Box; caption: string; number: number; c: Ctx }) {
   const { design, changed } = designFor(c.lib, at.design, at.pin)
   const step = design?.steps.find((s) => s.id === at.step) ?? design?.steps[0]
-  if (!design || !step) return <figure><Missing c={c} /><figcaption><b>{c.words.figure} {number}</b> {caption}</figcaption></figure>
+  if (!design || !step) return <figure><Missing c={c} what={at.design ? 'missing' : 'unchosen'} /><figcaption><b>{c.words.figure} {number}</b> {caption}</figcaption></figure>
   const text = caption || designWord(c, design, `${step.id}.title`, step.title)
   return (
     <figure>
@@ -124,19 +205,20 @@ const Drawing = ({ design, step, box, label }: { design: Design; step: Step; box
   <svg viewBox={viewBox(box)} role="img" aria-label={label}><Scene items={step.items} layers={design.layers} /></svg>
 )
 
-/** A whole design as the sheet shows it: numbered steps in one frame, then its notes. */
-function MethodView({ design: id, pin, c }: { design: string; pin?: number; c: Ctx }) {
+/** Part of a whole design as the sheet shows it: a row of numbered steps in one frame, or its notes. */
+function MethodPart({ design: id, pin, part, c }: { design: string; pin?: number; part: NonNullable<DocPiece['part']>; c: Ctx }) {
   const { design: d, changed } = designFor(c.lib, id, pin)
-  if (!d) return <Missing c={c} />
+  if (!d) return <Missing c={c} what={id ? 'missing' : 'unchosen'} />
+  if (part === 'notes') return <section className="notes"><h2>{c.words.notes}</h2><p>{designWord(c, d, 'notes', d.notes)}</p></section>
   // One frame for all figures keeps the scene in place from step to step.
   const frame = union(d.steps.filter((s) => s.items.length).map((s) => stepBox(d, s)))
   const columns = d.steps.length === 1 ? 1 : (c.options.columns ?? d.sheet.columns)
-  const notes = designWord(c, d, 'notes', d.notes)
   return (
     <section className="method">
-      {changed && <Changed c={c} />}
+      {changed && part.first === 0 && <Changed c={c} />}
       <div className={`figures columns-${columns}`}>
-        {d.steps.map((s, i) => {
+        {part.row.map((s, k) => {
+          const i = part.first + k
           const title = designWord(c, d, `${s.id}.title`, s.title) || `${c.words.step} ${i + 1}`
           const text = designWord(c, d, `${s.id}.text`, s.text)
           return (
@@ -147,7 +229,6 @@ function MethodView({ design: id, pin, c }: { design: string; pin?: number; c: C
           )
         })}
       </div>
-      {notes && <section className="notes"><h2>{c.words.notes}</h2><p>{notes}</p></section>}
     </section>
   )
 }
@@ -188,7 +269,7 @@ export const Parts = ({ title, rows }: { title: string; rows: PartRow[] }): Reac
   <table><caption>{title}</caption><tbody>{rows.map((r) => <tr key={r.name + r.detail}><td>{r.count}</td><th scope="row">{r.name}</th><td>{r.detail}</td></tr>)}</tbody></table>
 )
 
-/** Chapters and the top two heading levels, without page numbers (layout is approximate). */
+/** Chapters and the top two heading levels, with the page they start on. */
 function ContentsView({ order, c }: { order: Placed[]; c: Ctx }) {
   const entries = order.flatMap((p) => {
     if (p.kind === 'chapter') return p.doc ? [{ key: p.key, level: 1, text: say(c, p.doc.title, p.doc) }] : []
@@ -197,7 +278,7 @@ function ContentsView({ order, c }: { order: Placed[]; c: Ctx }) {
   return (
     <nav className="contents" aria-label={c.words.contents}>
       <h2>{c.words.contents}</h2>
-      <ol>{entries.map((e) => <li key={e.key} className={`level-${e.level}`}>{e.text}</li>)}</ol>
+      <ol>{entries.map((e) => <li key={e.key} className={`level-${e.level}`}><span>{e.text}</span>{c.pageOf?.has(e.key) && <span className="page-no">{c.pageOf.get(e.key)}</span>}</li>)}</ol>
     </nav>
   )
 }

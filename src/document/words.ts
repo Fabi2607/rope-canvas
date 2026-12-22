@@ -5,13 +5,13 @@ const WORDS = {
   en: {
     figure: 'Fig.', figureLong: 'Figure', step: 'Step', notes: 'Notes', equipment: 'Equipment', people: 'People and loads', contents: 'Contents',
     warning: 'Warning', note: 'Note', tip: 'Tip', revision: 'Revision', validFrom: 'Valid from', approvedBy: 'Approved by', draft: 'Draft',
-    missing: 'Drawing not found', missingDoc: 'Document not found', changed: 'Changed since release', pageBreak: 'Page break',
+    missing: 'Drawing not found', unchosen: 'No drawing chosen yet', missingDoc: 'Document not found', changed: 'Changed since release', pageBreak: 'Page break',
     untitled: 'Untitled method', drawnWith: 'Drawn with RopeCanvas',
   },
   de: {
     figure: 'Abb.', figureLong: 'Abbildung', step: 'Schritt', notes: 'Hinweise', equipment: 'Ausrüstung', people: 'Personen und Lasten', contents: 'Inhalt',
     warning: 'Warnung', note: 'Hinweis', tip: 'Tipp', revision: 'Revision', validFrom: 'Gültig ab', approvedBy: 'Freigegeben von', draft: 'Entwurf',
-    missing: 'Zeichnung nicht gefunden', missingDoc: 'Dokument nicht gefunden', changed: 'Seit der Freigabe geändert', pageBreak: 'Seitenumbruch',
+    missing: 'Zeichnung nicht gefunden', unchosen: 'Noch keine Zeichnung gewählt', missingDoc: 'Dokument nicht gefunden', changed: 'Seit der Freigabe geändert', pageBreak: 'Seitenumbruch',
     untitled: 'Unbenannte Methode', drawnWith: 'Gezeichnet mit RopeCanvas',
   },
 } satisfies Record<Lang, Record<string, string>>

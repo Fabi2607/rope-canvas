@@ -91,7 +91,7 @@ h2:first-child { margin-top: 0; }
 .zoom button[aria-pressed='true'] { color: var(--select); }
 .zoom output { align-self: center; min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
 
-.inspector, .sheet-options { padding: 14px; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; }
+.inspector, .sheet-options, .doc-panel { padding: 14px; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; }
 .inspector { grid-area: inspector; }
 .field { display: block; margin-bottom: 10px; }
 .field > span { display: block; margin-bottom: 3px; color: var(--soft); font-size: 13px; }
@@ -155,10 +155,11 @@ h2:first-child { margin-top: 0; }
 .sheet-view { flex: 1; min-height: 0; display: grid; grid-template-columns: 264px minmax(0, 1fr); }
 .sheet-options { border-left: 0; border-right: 1px solid var(--line); }
 .desk { overflow: auto; padding: 28px; }
-.paper { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 14mm; background: #fff; box-shadow: 0 3px 18px #1d232933; font-size: 10.5pt; display: flex; flex-direction: column; }
-.paper > header { display: flex; align-items: baseline; justify-content: space-between; gap: 10mm; padding-bottom: 3mm; margin-bottom: 6mm; border-bottom: 0.8mm solid var(--red); }
+/* An A4 page. Documents lay their blocks out on pages themselves (document/pages.ts), on screen as in print. */
+.paper { position: relative; width: 210mm; min-height: 297mm; margin: 0 auto; padding: 14mm; background: #fff; box-shadow: 0 3px 18px #1d232933; font-size: 10.5pt; display: flex; flex-direction: column; gap: 5mm; }
+.paper .doc-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1mm 10mm; padding-bottom: 3mm; margin-bottom: 1mm; border-bottom: 0.8mm solid var(--red); }
 .paper h1 { margin: 0; font-size: 21pt; font-weight: 600; line-height: 1.1; }
-.paper header p { margin: 0; color: var(--soft); text-align: right; flex: none; }
+.paper .doc-head p { margin: 0; color: var(--soft); text-align: right; flex: 0 1 auto; }
 .figures { display: grid; gap: 7mm 8mm; }
 .columns-2 { grid-template-columns: 1fr 1fr; }
 .figures figure { margin: 0; break-inside: avoid; min-width: 0; }
@@ -174,13 +175,15 @@ h2:first-child { margin-top: 0; }
 .paper td, .paper tr > th { text-align: left; font-weight: 400; padding: 1mm 2mm 1mm 0; border-top: 0.2mm solid var(--line); vertical-align: top; }
 .paper td:first-child { width: 8mm; font-weight: 600; }
 .paper td:last-child { color: var(--soft); }
-.paper footer { margin-top: auto; padding-top: 8mm; color: var(--soft); font-size: 9pt; }
+.paper footer { position: absolute; left: 14mm; bottom: 6mm; color: var(--soft); font-size: 9pt; }
+.running { position: absolute; top: 6mm; left: 14mm; right: 14mm; display: flex; justify-content: space-between; gap: 10mm; color: var(--soft); font-size: 8.5pt; }
+.running span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Documents: notices and handbooks. The sheet uses the same paper. */
-:where(.document > * + *) { margin-top: 5mm; }
-.document > header { flex-wrap: wrap; row-gap: 1mm; }
-.document > header p { flex: 0 1 auto; }
-:where(.document > header + *) { margin-top: 0; }
+.document { display: grid; gap: 8mm; justify-content: center; }
+.piece, .head-wrap { display: flow-root; }
+.piece > .notes { margin-top: 0; }
+.piece > .parts { margin-top: 2mm; }
 .document .chapter { font-size: 17pt; margin: 9mm 0 0; padding-bottom: 2mm; border-bottom: 0.4mm solid var(--line); break-after: avoid; }
 .document .heading { margin-bottom: 0; break-after: avoid; }
 .document h2.heading { font-size: 14pt; }
@@ -205,20 +208,56 @@ h2:first-child { margin-top: 0; }
 .paper .doc-table th { text-align: left; font-weight: 600; padding: 1mm 2mm 1mm 0; border-bottom: 0.3mm solid var(--ink); }
 .paper .doc-table td, .paper .doc-table td:first-child, .paper .doc-table td:last-child { width: auto; font-weight: 400; color: inherit; }
 .contents ol { list-style: none; margin: 0; padding: 0; }
-.contents li { padding: 0.8mm 0; border-top: 0.2mm solid var(--line); }
+.contents li { display: flex; justify-content: space-between; gap: 4mm; padding: 0.8mm 0; border-top: 0.2mm solid var(--line); }
 .contents li.level-2 { padding-left: 6mm; color: var(--soft); }
-.page-break { break-after: page; border-top: 0.3mm dashed var(--line); text-align: center; height: 0; }
+.page-break { margin-top: 3mm; border-top: 0.3mm dashed var(--line); text-align: center; height: 0; }
 .page-break span { position: relative; top: -2.2mm; padding: 0 2mm; background: #fff; color: var(--soft); font-size: 8pt; }
 .missing { display: grid; place-items: center; min-height: 30mm; border: 0.3mm dashed var(--red); color: var(--red); }
 .changed { display: inline-block; margin-left: 2mm; padding: 0 1.5mm; border-radius: 1mm; background: #fff1c2; color: #6b5200; font-size: 8pt; font-weight: 600; vertical-align: middle; }
 
-@page { size: A4; margin: 14mm; }
+.doc-studio { flex: 1; min-height: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr) 288px; }
+.doc-studio .desk { min-width: 0; background: var(--ground); }
+.doc-outline { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 12px; background: var(--panel); border-right: 1px solid var(--line); }
+.doc-outline ol { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 3px; }
+.outline-item { width: 100%; display: grid; gap: 1px; text-align: left; border-color: transparent; background: transparent; }
+.outline-item:hover { background: #fff; border-color: var(--line); }
+.outline-item[aria-current] { background: #e3effb; border-color: var(--select); }
+.outline-item b { font-size: 12px; font-weight: 600; color: var(--soft); text-transform: uppercase; letter-spacing: 0.03em; }
+.outline-item span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.2em; }
+.outline-tools { margin-bottom: 8px; }
+.add-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.add-list button { text-align: left; }
+.doc-panel h2 { margin-top: 0; }
+.doc-panel .slot { margin: 0 0 10px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.figure-slot { margin-bottom: 10px; }
+.figure-slot .thumb, .doc-panel > p .thumb { display: block; width: 100%; height: 120px; margin-bottom: 6px; background: #fff; border: 1px solid var(--line); border-radius: 5px; }
+.table-edit { display: grid; gap: 3px; margin-bottom: 4px; }
+.table-edit input { padding: 4px 5px; min-width: 0; }
+.table-edit input.head { font-weight: 600; }
+.pickable { cursor: pointer; border-radius: 1mm; outline: 2px solid transparent; outline-offset: 1.5mm; }
+.pickable:hover { outline-color: #b8d4f2; }
+.pickable.picked { outline-color: var(--select); }
+.pickable.inside { cursor: default; }
+.document .placeholder { color: #9aa4ad; font-style: italic; font-weight: 400; }
+.empty-doc { color: var(--soft); text-align: center; margin-top: 20mm; }
+.picker .design-list { margin-top: 14px; }
+.doc-studio.compact { display: flex; flex-direction: column; }
+.doc-stage { position: relative; flex: 1; min-height: 0; display: flex; }
+.doc-stage .desk { flex: 1; min-width: 0; padding: 10px; }
+.doc-stage .drawer .doc-outline, .doc-stage .drawer > :not(header) { padding: 12px; }
+.dock-fill { flex: 1; }
+.topbar .back { white-space: nowrap; }
+
+@page { size: A4; margin: 0; }
 @media print {
-  .paper { zoom: 1 !important; }
+  .document { zoom: 1 !important; display: block; }
   html, body, #root, .app, .sheet-view, .desk { display: block; height: auto; overflow: visible; background: #fff; padding: 0; }
-  .topbar, .sheet-options, .toast, .studio { display: none !important; }
-  .paper { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; display: block; }
-  .page-break { border: 0; }
+  .topbar, .sheet-options, .toast, .studio, .doc-outline, .doc-panel, .dock, .drawer { display: none !important; }
+  .doc-studio { display: block; }
+  .pickable { outline: 0 !important; }
+  .paper { height: 297mm; min-height: 0; margin: 0; box-shadow: none; overflow: hidden; break-after: page; }
+  .paper:last-child { break-after: auto; }
+  .page-break { display: none; }
   .changed { display: none; }
 }
 @media (max-width: 1000px) {

@@ -17,7 +17,7 @@
 | `src/examples` | Our own examples. Every build contains them, so they use no products and follow no publication. |
 | `src/editor` | Store, canvas interaction, panels. |
 | `tools/knots` | Ties knots and pulls them tight; runs on the developer's machine, not in the app. |
-| `src/document` | `DocumentView`, the one renderer of documents (notices, handbooks) and of the sheet, and the words documents write themselves in each language. |
+| `src/document` | `DocumentView`, the one renderer of documents (notices, handbooks) and of the sheet; the document editor and its store (own undo history); the words documents write themselves in each language. |
 | `src/sheet` | Printable instruction sheet: the design as a document with one method in it. |
 | `src/export`, `src/storage` | SVG/PNG/project files; IndexedDB designs and versions. |
 
@@ -40,7 +40,7 @@
 - Drags preview with `previewItems` and commit once, so one drag is one undo step.
 - Phones and small windows get their own layout (`useCompact` in `editor/device.ts`, `.compact` and the same media query in `styles.css`): the canvas takes the screen, `Dock` opens one panel at a time over it, and the top bar shows icons. A finger taps to act and drags to pan, two fingers pinch; handles and port snapping grow for coarse pointers. Every mouse or keyboard action needs a way by touch. `e2e/mobile.spec.ts` checks this.
 - The PNG app icons in `public/` are drawn by `npm run icons` (`tools/icons/make.ts`); change the mark there and in `icon.svg` together.
-- Documents (`model/documents.ts`, plan in [docs/documents-plan.md](docs/documents-plan.md)) refer to designs and never copy them. A reference follows the latest drawing unless it is pinned to a release; approving pins everything. Author text is `Words` (one string per language), with the original as fallback; a design's own words are translated in `Design.translations`. Words a document writes itself come from `document/words.ts`, in every language.
+- Documents (`model/documents.ts`, plan in [docs/documents-plan.md](docs/documents-plan.md)) refer to designs and never copy them. A reference follows the latest drawing unless it is pinned to a release; approving pins everything. Author text is `Words` (one string per language), with the original as fallback; a design's own words are translated in `Design.translations`. Words a document writes itself come from `document/words.ts`, in every language. `DocumentView` lays documents out on A4 pages itself, on screen as in print: it measures each piece (a block, or one row of a method) and `document/pages.ts` splits them into pages; print CSS only prints those pages, one per sheet.
 - Changing the saved shape: raise `FILE_VERSION` and convert old files in `parseFile`.
 
 ## Done means

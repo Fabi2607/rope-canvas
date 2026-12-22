@@ -52,9 +52,15 @@ describe('document view', () => {
     expect(html(doc, later, 'en')).not.toContain('Changed since release')
     expect(html(doc, later, 'en')).toContain('Approved by Chief')
   })
-  it('puts the title in a running header, safely quoted', () => {
-    const t: Doc = { ...notice, title: { en: 'A "quoted" \\ title' } }
-    expect(html(t, lib, 'en', false, true)).toContain('content: "A \\"quoted\\" \\\\ title"')
+  it('puts the title and the page number at the top of every page', () => {
+    const out = html(notice, lib, 'en', false, true)
+    expect(out).toContain('<div class="running" aria-hidden="true"><span>Hauling over an edge</span><span>1 / 1</span></div>')
+    expect(html(notice, lib, 'en')).not.toContain('class="running"')
+  })
+  it('lays a method out row by row, so that it can run over pages', () => {
+    const out = html(notice, lib, 'en')
+    expect(out.match(/data-piece="m#\d+"/g)).toEqual(['data-piece="m#0"', 'data-piece="m#2"'])
+    expect(out).toContain('data-piece="m#notes"')
   })
   it('makes the sheet a document with the design as its one method', () => {
     const sheet = sheetOf(d)

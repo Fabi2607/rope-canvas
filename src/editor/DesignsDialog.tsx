@@ -1,43 +1,70 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Scene } from '../draw/Scene'
 import { stepBox, viewBox } from '../export/render'
-import { FileError, parseFile } from '../model/file-format'
+import { newDoc, textIn, type Doc } from '../model/documents'
+import { FileError, parseFile, parseLibrary } from '../model/file-format'
 import { newDesign, newId } from '../model/ops'
 import type { Design } from '../model/types'
-import { deleteDesign, listDesigns, listVersions, saveDesign, type Version } from '../storage/db'
+import { deleteDesign, deleteDoc, importLibrary, listDesigns, listDocs, listVersions, saveDesign, type Version } from '../storage/db'
 import { getState, say } from './store'
 
 const ExamplesList = lazy(() => import('./ExamplesList'))
 
 const when = (t: number) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-export function DesignsDialog({ onClose, onOpen }: { onClose: () => void; onOpen: (d: Design) => Promise<void> }) {
+export interface DesignsProps {
+  onClose: () => void
+  onOpen: (d: Design) => Promise<void>
+  onOpenDoc: (d: Doc) => Promise<void>
+  /** The open document, if any: it cannot be deleted. */
+  currentDoc?: string
+  tab?: Tab
+}
+type Tab = 'mine' | 'docs' | 'examples'
+
+const docTitle = (d: Doc) => textIn(d.title, d.languages[0], d.languages[0]) || 'Untitled notice'
+
+export function DesignsDialog({ onClose, onOpen, onOpenDoc, currentDoc, tab: first = 'mine' }: DesignsProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const file = useRef<HTMLInputElement>(null)
   const [designs, setDesigns] = useState<Design[] | null>(null)
   const [versions, setVersions] = useState<Version[]>([])
-  const [tab, setTab] = useState<'mine' | 'examples'>('mine')
+  const [docs, setDocs] = useState<Doc[] | null>(null)
+  const [tab, setTab] = useState<Tab>(first)
   const [confirming, setConfirming] = useState<string | null>(null)
-  const current = getState().history.now.id
+  const current = currentDoc ? null : getState().history.now.id
 
   const refresh = useCallback(async () => {
     try {
       setDesigns(await listDesigns())
-      setVersions(await listVersions(current))
-    } catch { setDesigns([]); say('Stored designs could not be read.') }
+      setDocs(await listDocs())
+      setVersions(current ? await listVersions(current) : [])
+    } catch { setDesigns([]); setDocs([]); say('Stored designs could not be read.') }
   }, [current])
   useEffect(() => { if (!ref.current!.open) ref.current!.showModal(); void refresh() }, [refresh])
 
   const open = async (d: Design) => { await onOpen(d); onClose() }
+  const openDoc = async (d: Doc) => { await onOpenDoc(d); onClose() }
   const importFile = async (f: File) => {
     try {
-      const d = parseFile(await f.text())
+      const text = await f.text()
+      const lib = parseLibrary(text)
+      if (lib.docs.length) {
+        // A document with its drawings. Copies already here are kept unless the file's are newer.
+        await importLibrary(lib)
+        await openDoc((await listDocs()).find((d) => d.id === lib.docs[0].id) ?? lib.docs[0])
+        return
+      }
+      const d = parseFile(text)
       // Never overwrite a stored design: an import with a known id becomes a copy.
       const taken = (await listDesigns()).some((x) => x.id === d.id)
       await open(taken ? { ...d, id: newId(), title: `${d.title} (imported)`, updated: Date.now() } : d)
     } catch (e) { say(e instanceof FileError ? e.message : 'The file could not be opened.') }
   }
   const remove = async (d: Design) => { await deleteDesign(d.id); setConfirming(null); await refresh() }
+  const removeDoc = async (d: Doc) => { await deleteDoc(d.id); setConfirming(null); await refresh() }
+  // A design some document shows is kept from deletion by a warning.
+  const usedBy = (id: string) => (docs ?? []).filter((x) => JSON.stringify(x.blocks).includes(`"${id}"`))
 
   return (
     <dialog ref={ref} className="designs" aria-label="Designs" onClose={onClose}>
@@ -45,9 +72,12 @@ export function DesignsDialog({ onClose, onOpen }: { onClose: () => void; onOpen
         <h1>Designs</h1>
         <div className="segments" role="group" aria-label="Show">
           <button aria-pressed={tab === 'mine'} onClick={() => setTab('mine')}>My designs</button>
+          <button aria-pressed={tab === 'docs'} onClick={() => setTab('docs')}>Documents</button>
           <button aria-pressed={tab === 'examples'} onClick={() => setTab('examples')}>Examples</button>
         </div>
-        <button className="primary" onClick={() => open(newDesign())}>New design</button>
+        {tab === 'docs'
+          ? <button className="primary" onClick={() => openDoc(newDoc())}>New notice</button>
+          : <button className="primary" onClick={() => open(newDesign())}>New design</button>}
         <button onClick={() => file.current!.click()}>Import project file</button>
         <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Project file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f) }} />
         <button onClick={() => ref.current!.close()}>Close</button>
@@ -64,7 +94,23 @@ export function DesignsDialog({ onClose, onOpen }: { onClose: () => void; onOpen
             <div className="buttons">
               <button onClick={async () => { await saveDesign({ ...d, id: newId(), title: `${d.title} (copy)`, updated: Date.now() }); await refresh() }}>Duplicate</button>
               {d.id !== current && (confirming === d.id
-                ? <button className="danger" onClick={() => remove(d)}>Delete for good</button>
+                ? <button className="danger" onClick={() => remove(d)} title={usedBy(d.id).length ? `Used in ${usedBy(d.id).map(docTitle).join(', ')}` : undefined}>{usedBy(d.id).length ? 'Delete, though a document uses it' : 'Delete for good'}</button>
+                : <button onClick={() => setConfirming(d.id)}>Delete</button>)}
+            </div>
+          </li>
+        ))}
+      </ul>}
+      {tab === 'docs' && <ul className="design-list doc-list">
+        {docs?.length === 0 && <li className="hint">No documents yet. A notice puts figures from your designs together with text, warnings and an equipment list.</li>}
+        {docs?.map((d) => (
+          <li key={d.id}>
+            <button className="design" onClick={() => openDoc(d)} aria-current={d.id === currentDoc || undefined}>
+              <b>{docTitle(d)}</b>
+              <span>{d.blocks.length} {d.blocks.length === 1 ? 'block' : 'blocks'}, {d.meta.status === 'approved' ? 'approved' : 'draft'}, {when(d.updated)}</span>
+            </button>
+            <div className="buttons">
+              {d.id !== currentDoc && (confirming === d.id
+                ? <button className="danger" onClick={() => removeDoc(d)}>Delete for good</button>
                 : <button onClick={() => setConfirming(d.id)}>Delete</button>)}
             </div>
           </li>

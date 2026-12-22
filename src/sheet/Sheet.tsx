@@ -33,7 +33,7 @@ export function Sheet() {
 const A4 = (210 / 25.4) * 96
 
 /** Shrinks the page to a narrow screen. Printing ignores it (see styles.css). */
-function useFit(desk: RefObject<HTMLDivElement | null>): number {
+export function useFit(desk: RefObject<HTMLDivElement | null>): number {
   const [fit, setFit] = useState(1)
   useEffect(() => {
     const el = desk.current!

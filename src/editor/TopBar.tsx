@@ -2,7 +2,7 @@ import { useRef, type ReactNode } from 'react'
 import { exportJson, exportPng, exportSvg } from '../export/files'
 import { edit, redoEdit, say, set, stepOf, undoEdit, useStore } from './store'
 
-function Menu({ label, children }: { label: ReactNode; children: ReactNode }) {
+export function Menu({ label, children }: { label: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null)
   return (
     <details
@@ -17,16 +17,17 @@ function Menu({ label, children }: { label: ReactNode; children: ReactNode }) {
 }
 
 // Shown instead of the words on a small screen.
-const Icon = ({ d }: { d: string }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
-const Label = ({ icon, text }: { icon: string; text: string }) => <><Icon d={icon} /><span className="label">{text}</span></>
+export const Icon = ({ d }: { d: string }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
+export const Label = ({ icon, text }: { icon: string; text: string }) => <><Icon d={icon} /><span className="label">{text}</span></>
 
-export function TopBar({ onDesigns }: { onDesigns: () => void }) {
+export function TopBar({ onDesigns, onBack }: { onDesigns: () => void; onBack?: () => void }) {
   const s = useStore()
   const d = s.history.now
   const print = () => { set({ mode: 'sheet' }); requestAnimationFrame(() => requestAnimationFrame(() => window.print())) }
   return (
     <header className="topbar">
       <svg className="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M19 58V28a13 13 0 0 1 26 0v30" fill="none" stroke="#fff" strokeWidth="6" /><circle cx="32" cy="28" r="8" fill="#e5383d" /></svg>
+      {onBack && <button className="back" onClick={onBack} aria-label="Back to document"><Label icon="M15 5l-7 7 7 7" text="Back to document" /></button>}
       <button onClick={onDesigns} aria-label="Designs"><Label icon="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" text="Designs" /></button>
       <input className="title" aria-label="Design title" value={d.title} onChange={(e) => edit((x) => ({ ...x, title: e.target.value }), 'design title')} />
       <span className={`saved ${s.saving}`} role="status">{s.saving === 'failed' ? 'Not saved. Export the project file to keep your work.' : s.saving === 'saving' ? 'Saving…' : 'Saved on this device'}</span>
