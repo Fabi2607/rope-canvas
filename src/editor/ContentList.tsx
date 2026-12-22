@@ -34,7 +34,7 @@ function Logo({ pack, s }: { pack: Pack; s: PackStyle }) {
           ? <>
               <img src={s.logo.src} alt={`Logo of ${s.name}`} />
               <label>Place <select value={s.logo.place} onChange={(e) => void put({ ...s.logo!, place: e.target.value })}><option value="left">Top left</option><option value="right">Top right</option></select></label>
-              <label>Height <select value={s.logo.height} onChange={(e) => void put({ ...s.logo!, height: Number(e.target.value) })}>{[8, 10, 12, 14, 18, 22, 28].map((h) => <option key={h} value={h}>{h} mm</option>)}</select></label>
+              <label>Height <select value={s.logo.height} onChange={(e) => void put({ ...s.logo!, height: Number(e.target.value) })}>{[...new Set([8, 10, 12, 14, 18, 22, 28, s.logo.height])].sort((x, y) => x - y).map((h) => <option key={h} value={h}>{h} mm</option>)}</select></label>
               <button onClick={() => void put(null)}>Remove the logo</button>
             </>
           : <button onClick={() => file.current!.click()}>Add a logo…</button>}
@@ -45,7 +45,7 @@ function Logo({ pack, s }: { pack: Pack; s: PackStyle }) {
   )
 }
 
-/** The content packs on this device: devices and document styles that are not part of the app itself. */
+/** The content packs on this device: devices, document styles and examples that are not part of the app itself. */
 export function ContentList() {
   const packs = usePacks()
   const file = useRef<HTMLInputElement>(null)
@@ -60,7 +60,7 @@ export function ContentList() {
   return (
     <div className="content-packs">
       <p className="hint">
-        Content packs add vendors’ devices to the symbol library and styles for notices and handbooks. They hold data only: drawings, colours, fonts and logos, checked when they are imported, and they stay on this device.
+        Content packs add vendors’ devices to the symbol library, styles for notices and handbooks, and examples. They hold data only: drawings, colours, fonts, logos and example designs, checked when they are imported, and they stay on this device.
         Designs and documents keep working without a pack: its devices show as generic symbols and its styles as the default.
       </p>
       <div className="buttons">
@@ -93,4 +93,5 @@ export function ContentList() {
   )
 }
 
-const count = (p: Pack) => [p.devices.length && `${p.devices.length} ${p.devices.length === 1 ? 'device' : 'devices'}`, p.styles.length && `${p.styles.length} ${p.styles.length === 1 ? 'style' : 'styles'}`].filter(Boolean).join(', ')
+const some = (n: number, one: string) => n > 0 && `${n} ${one}${n === 1 ? '' : 's'}`
+const count = (p: Pack) => [some(p.devices.length, 'device'), some(p.styles.length, 'style'), some(p.examples.length, 'example')].filter(Boolean).join(', ')

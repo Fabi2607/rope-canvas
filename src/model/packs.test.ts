@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { PackError, cleanArt, parsePack, toPackFile, withLogo, type Pack, type PackStyle } from './packs'
+import { parseFile, toFile } from './file-format'
+import { newDesign } from './ops'
 
 describe('drawings from a pack', () => {
   it('keeps plain shapes as they are', () => {
@@ -27,7 +30,7 @@ const style: PackStyle = {
   fonts: { headings: 'Georgia, serif', body: 'Arial, sans-serif', headingWeight: 700, bodySize: 10, lineHeight: 1.4, titleSize: 22, captionSize: 8, subheadingsInBody: true },
   page: { top: 20, right: 15, bottom: 20, left: 20 }, captions: 'accent', faces: [], titleRule: false, callouts: 'outline',
 }
-const pack = (p: Partial<Pack> = {}): string => toPackFile({ id: 'team', name: 'Team', about: '', version: '1', devices: [], styles: [style], ...p })
+const pack = (p: Partial<Pack> = {}): string => toPackFile({ id: 'team', name: 'Team', about: '', version: '1', devices: [], styles: [style], examples: [], ...p })
 const device = { id: 'acme-roll', kind: 'pulley', brand: 'Acme', name: 'Roll', box: [-20, -30, 20, 20], ports: [{ id: 'eye', x: 0, y: -22 }, { id: 'wheel', x: 0, y: 0, r: 12 }], spec: '', art: { back: '<circle r="12"/>' } }
 
 describe('reading a pack', () => {
@@ -48,6 +51,18 @@ describe('reading a pack', () => {
     ['page art with a script', { backdrop: { first: '<script/>' } }],
   ])('refuses %s', (_, change) => {
     expect(() => parsePack(pack({ styles: [{ ...style, ...change } as PackStyle] }))).toThrow(PackError)
+  })
+  it('reads examples as project files are read, and refuses one that is not a drawing', () => {
+    const design = { ...newDesign('Lowering'), id: 'd1' }
+    const p = parsePack(pack({ examples: [{ id: 'lower', group: 'Lowering', source: 'Ours', design }] }))
+    expect(p.examples[0]).toMatchObject({ id: 'lower', group: 'Lowering', source: 'Ours' })
+    expect(p.examples[0].design).toEqual(parseFile(toFile(design)))
+    expect(() => parsePack(pack({ examples: [{ id: 'x', group: 'G', source: '', design: 'nope' }] as unknown as Pack['examples'] }))).toThrow(/no drawing/)
+    expect(() => parsePack(pack({ examples: [{ id: 'x', group: '', source: '', design }] }))).toThrow(PackError)
+  })
+  it('reads the made-up pack the tests use', () => {
+    const p = parsePack(readFileSync('e2e/fixtures/test-content.ropecanvas-pack.json', 'utf8'))
+    expect([p.devices.length, p.styles.length, p.examples.length]).toEqual([1, 1, 1])
   })
   it('refuses what is not a pack, and two parts with one id', () => {
     expect(() => parsePack('{"format":"ropecanvas","design":{}}')).toThrow(/not a content pack/)

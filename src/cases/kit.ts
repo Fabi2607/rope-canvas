@@ -3,8 +3,12 @@ import { shapeOf } from '../model/products'
 import { newDesign, newGear, newRope } from '../model/ops'
 import type { Arrow, Design, Gear, Inset, Item, Rope, RopeNode, Step, Terrain, Text, Vec } from '../model/types'
 
-export const GROUPS = ['Hauling and lowering', 'Anchors and connectors', 'Caving: moving on rope', 'Caving: rigging and knots', 'Caving: choosing carabiners', 'Symbols and communication', 'Tensioning a tyrolean', 'Tyrolean: sag under load', 'Tyrolean: fall tests'] as const
+/** Our groups in the examples library, in this order; content packs add groups of their own after them. */
+export const GROUPS = ['Hauling and lowering', 'Anchors and connectors', 'Caving: rigging and knots', 'Symbols and communication'] as const
 export type Group = (typeof GROUPS)[number]
+
+/** The scale of drawings that show lengths, such as the sag of a line: pixels per metre. */
+export const PX_PER_M = 26
 
 /**
  * A reference figure as a test case. Cases show the same technique with our own symbols
@@ -12,11 +16,12 @@ export type Group = (typeof GROUPS)[number]
  */
 export interface Case {
   id: string
-  source: 'Cave rescue handbook' | 'Tyrolean tech tip' | 'Caving tech tip'
+  /** The publication, short; `credit` names it in full. */
+  source: string
   /** Figure number, section, or title where the source has no numbers. */
   figure: string
   /** Where it stands in the examples library, and the source shown there. */
-  group: Group
+  group: string
   credit: string
   design: Design
   /** Words and values from the figure that have to appear in the drawing. */

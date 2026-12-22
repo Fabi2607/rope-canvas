@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-public
+dist-test
 *.local
 
 # Third-party copyrighted PDFs: style reference only, never commit

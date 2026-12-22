@@ -2,14 +2,12 @@ import { PackError, parsePack, toPackFile, withLogo, type Pack, type PackStyle }
 import { deletePack, listPacks, savePack } from '../storage/db'
 import { installPacks, installedPacks, useInstalledPacks } from './install'
 import { LOCAL_PACKS } from './local'
-import { PETZL_PACK } from './petzl'
 
 /**
  * Content packs on this device: those built into this build (none in the public one), then those imported, which are
  * stored and replace a built-in pack with the same id. Every stored pack is checked again whenever it is read.
  */
-const BUILT_IN: Pack[] = [PETZL_PACK, ...LOCAL_PACKS].flatMap((text) => {
-  if (!text) return []
+const BUILT_IN: Pack[] = LOCAL_PACKS.flatMap((text) => {
   // A local pack that fails the checks is left out rather than stopping the app.
   try { return [parsePack(text)] } catch (e) { console.error(e); return [] }
 })

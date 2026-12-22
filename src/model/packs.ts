@@ -1,5 +1,7 @@
 import { gearType, type Port } from './catalog'
+import { FileError, parseDesign } from './file-format'
 import type { Product } from './products'
+import type { Design } from './types'
 
 /**
  * Content packs: devices and document styles that are not part of the app, imported from a file and kept on the device.
@@ -74,6 +76,17 @@ export interface Pack {
   version: string
   devices: PackDevice[]
   styles: PackStyle[]
+  /** Drawings for the examples library, in groups; each group also becomes an example notice. */
+  examples: PackExample[]
+}
+
+export interface PackExample {
+  id: string
+  /** The heading it stands under in the examples library. */
+  group: string
+  /** Where it comes from, shown on its card and in the notice made of its group. */
+  source: string
+  design: Design
 }
 
 export class PackError extends Error {}
@@ -236,6 +249,18 @@ const logoOf = (v: Record<string, unknown>, name: string): NonNullable<PackStyle
 })
 
 /** A pack from a file, every part of it checked. */
+/** An example is a design as a project file holds it, read by the same checks; its words are only ever shown as text. */
+function example(v: unknown): PackExample {
+  if (!isObj(v)) throw new PackError('An example is not readable.')
+  const title = isObj(v.design) && typeof v.design.title === 'string' ? v.design.title : 'An example'
+  if (!isObj(v.design)) throw new PackError(`${title} has no drawing.`)
+  let design: Design
+  try { design = parseDesign(v.design) } catch (e) { throw new PackError(`${title}: ${e instanceof FileError ? e.message : 'the drawing is not readable.'}`) }
+  const group = text(v.group, `${title}'s group`, 80).trim()
+  if (!group) throw new PackError(`${title} has no group to stand under in the examples.`)
+  return { id: id(v.id, title), group, source: text(v.source ?? '', `${title}'s source`, 200), design }
+}
+
 export function parsePack(json: string): Pack {
   let raw: unknown
   try { raw = JSON.parse(json) } catch { throw new PackError('This is not a content pack.') }
@@ -245,11 +270,12 @@ export function parsePack(json: string): Pack {
   const pack: Pack = {
     id: id(raw.id, name), name, about: text(raw.about ?? '', 'The pack’s description', 2000), version: text(raw.version ?? '', 'The pack’s version', 40),
     devices: list(raw.devices, 'Devices').map(device), styles: list(raw.styles, 'Styles').map(style),
+    examples: list(raw.examples ?? [], 'Examples').map(example),
   }
   const dup = (ids: string[]) => ids.find((x, i) => ids.indexOf(x) !== i)
-  const d = dup(pack.devices.map((x) => x.id)) ?? dup(pack.styles.map((x) => x.id))
+  const d = dup(pack.devices.map((x) => x.id)) ?? dup(pack.styles.map((x) => x.id)) ?? dup(pack.examples.map((x) => x.id))
   if (d) throw new PackError(`The pack has two parts with the id ${d}.`)
-  if (!pack.devices.length && !pack.styles.length) throw new PackError('The pack holds no devices and no styles.')
+  if (!pack.devices.length && !pack.styles.length && !pack.examples.length) throw new PackError('The pack holds no devices, styles or examples.')
   return pack
 }
 

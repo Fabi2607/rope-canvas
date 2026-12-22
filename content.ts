@@ -3,15 +3,13 @@ import { resolve } from 'node:path'
 import type { Plugin } from 'vite'
 
 /**
- * Parts of the app that show other people's products or retell their publications. Devices and document styles are
- * content packs (packs/): every build can import them, and a part here only installs one in advance.
+ * Parts of the app that show other people's products or retell their publications. Other people's devices, document
+ * styles and examples are content packs, kept in repositories of their own: every build can import them, and the
+ * local-packs part only installs those in packs/local in advance.
  * A build leaves out every part that CONTENT does not name: each file below is then
  * replaced by one with empty exports, so nothing of it reaches the bundle.
  */
 export const PARTS = {
-  'petzl-products': { about: 'the Petzl devices pack, installed in advance', files: { 'src/packs/petzl.ts': { PETZL_PACK: 'null' } } },
-  'petzl-caving-tips': { about: 'examples after Petzl caving tech tips', files: { 'src/cases/caving.ts': { CAVING: '[]' } } },
-  'petzl-tyrolean-tips': { about: 'examples after the Petzl tyrolean tech tip', files: { 'src/cases/tyrolean.ts': { TYROLEAN: '[]' } } },
   handbook: { about: 'examples after the Cave Rescue handbook', files: { 'src/cases/cave.ts': { CAVE: '[]' } } },
   'local-packs': { about: 'packs from other repositories in packs/local, installed in advance', files: { 'src/packs/local.ts': { LOCAL_PACKS: '[]' } } },
 } satisfies Record<string, { about: string; files: Record<string, Record<string, string>> }>
