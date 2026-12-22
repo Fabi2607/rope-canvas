@@ -30,6 +30,12 @@ describe('pages', () => {
     // With room for both, the heading stays.
     expect(paginate(p, { a: 100, h: 10, fig: 60 }, 0)).toEqual([])
   })
+  it('counts the space before what follows a heading as it lays it out', () => {
+    // Entries that close the gap between them: the chapter and its first section fit exactly.
+    const p: Piece[] = [{ key: 'a' }, { key: 'ch', keep: true, before: -GAP }, { key: 's', before: -GAP }]
+    expect(paginate(p, { a: BODY - 12, ch: 6, s: 6 }, 0)).toEqual([])
+    expect(paginate(p, { a: BODY - 11, ch: 6, s: 6 }, 0)).toEqual(['ch'])
+  })
   it('gives a block taller than a page a page of its own', () => {
     const p = keys(3)
     expect(paginate(p, { b0: 20, b1: BODY + 50, b2: 20 }, 0)).toEqual(['b1', 'b2'])

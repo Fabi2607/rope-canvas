@@ -281,7 +281,8 @@ test('puts notices together as the chapters of a handbook', async ({ page }) => 
   await expect(paper(page).locator('h2.chapter')).toHaveText(['1Rigging', '2Hauling'])
   await expect(paper(page).locator('.block-figure figcaption b')).toHaveText(['Fig. 1.1', 'Fig. 2.1'])
   await expect(paper(page).locator('.paragraph .xref')).toHaveText('Fig. 2.1')
-  await expect(paper(page).locator('.contents')).toContainText('Hauling')
+  // The contents run over pages entry by entry: its parts are read together.
+  await expect(paper(page).locator('.contents li').filter({ hasText: 'Hauling' })).not.toHaveCount(0)
   await expect(paper(page).locator('.parts th.where').first()).toHaveText('Chapters')
   await expect(paper(page).getByRole('table', { name: 'Equipment' })).toContainText('1, 2')
   await expect(paper(page).locator('.glossary dt')).toHaveText('Progress capture')
