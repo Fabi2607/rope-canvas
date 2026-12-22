@@ -208,6 +208,17 @@ h2:first-child { margin-top: 0; }
 .paper .doc-table th { text-align: left; font-weight: 600; padding: 1mm 2mm 1mm 0; border-bottom: 0.3mm solid var(--ink); }
 .paper .doc-table td, .paper .doc-table td:first-child, .paper .doc-table td:last-child { width: auto; font-weight: 400; color: inherit; }
 .paper .revisions h2 { margin-bottom: 2mm; }
+.chapter-no { display: inline-block; min-width: 9mm; margin-right: 2mm; color: var(--red); }
+.contents .chapter-no { min-width: 7mm; margin-right: 1mm; font-weight: 600; }
+.xref { white-space: nowrap; }
+.xref.broken { color: var(--red); font-style: italic; }
+.glossary dl { margin: 0; display: grid; gap: 1.5mm; }
+.glossary dl > div { display: grid; grid-template-columns: 40mm 1fr; gap: 4mm; padding-top: 1.5mm; border-top: 0.2mm solid var(--line); break-inside: avoid; }
+.glossary dt { font-weight: 600; }
+.glossary dd { margin: 0; white-space: pre-line; }
+.parts.index { grid-template-columns: 1fr; gap: 6mm; }
+.paper .parts td.where, .paper .parts th.where { width: 22mm; text-align: right; color: var(--soft); font-weight: 400; font-size: 9pt; }
+.paper .parts thead td, .paper .parts thead th { border-top: 0; padding-bottom: 0; }
 .contents ol { list-style: none; margin: 0; padding: 0; }
 .contents li { display: flex; justify-content: space-between; gap: 4mm; padding: 0.8mm 0; border-top: 0.2mm solid var(--line); }
 .contents li.level-2 { padding-left: 6mm; color: var(--soft); }
@@ -261,6 +272,7 @@ h2:first-child { margin-top: 0; }
 .approval .status { font-size: 13px; }
 .approval .status.approved { padding: 7px 9px; border-radius: 6px; background: #e9f6ee; }
 .hint.warn { color: var(--red); }
+.ref-picker select { color: var(--soft); }
 .translate-flag { background: #e3effb; color: #0b4f96; }
 .field .original { display: block; margin-bottom: 4px; padding: 5px 8px; border-left: 3px solid var(--line); background: #fff; color: var(--soft); font-size: 13px; white-space: pre-line; }
 .field .original.empty { font-style: italic; }

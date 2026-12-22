@@ -19,6 +19,11 @@ describe('pages', () => {
     const p: Piece[] = [{ key: 'a' }, { key: 'br', breakAfter: true }, { key: 'b' }]
     expect(paginate(p, { a: 20, br: 0, b: 20 }, 0)).toEqual(['b'])
   })
+  it('starts a chapter on a new page, unless the page is still empty', () => {
+    const p: Piece[] = [{ key: 'a' }, { key: 'ch', breakBefore: true }, { key: 'b' }, { key: 'ch2', breakBefore: true }]
+    expect(paginate(p, { a: 20, ch: 10, b: 20, ch2: 10 }, 0)).toEqual(['ch', 'ch2'])
+    expect(paginate([{ key: 'ch', breakBefore: true }], { ch: 10 }, 0)).toEqual([])
+  })
   it('moves a heading on with what follows it', () => {
     const p: Piece[] = [{ key: 'a' }, { key: 'h', keep: true }, { key: 'fig' }]
     expect(paginate(p, { a: BODY - 40, h: 10, fig: 60 }, 0)).toEqual(['h'])
