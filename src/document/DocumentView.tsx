@@ -193,6 +193,8 @@ export const DocumentView = memo(function DocumentView({ doc, lib, lang, options
  */
 interface DocPiece extends Piece {
   placed: Placed; part?: { row: Step[]; first: number } | 'notes'; points?: [number, number]
+  /** Of a contents block that runs over pages, the entries this part shows, and whether it is the first part. */
+  contents?: { entries: Entry[]; first: boolean }
   /** A chapter's first paragraph: its lead, which a style may set apart. */
   lead?: boolean
 }
@@ -250,6 +252,12 @@ function piecesOf(order: Placed[], c: Ctx, chapterPage?: ChapterPage): DocPiece[
       if (!rows.length) rows.push({ key: p.key, placed: p, part: { row: [], first: 0 } })
       return designWord(c, d, 'notes', d.notes) ? [...rows, { key: `${p.key}#notes`, placed: p, part: 'notes', before: 2 }] : rows
     }
+    // The contents run over pages entry by entry; a chapter stays with the entry after it.
+    if (b.type === 'contents') {
+      const entries = contentsOf(scoped(order, p), c)
+      if (entries.length < 2) return [{ key: p.key, placed: p }]
+      return entries.map((e, k): DocPiece => ({ key: `${p.key}#${k}`, placed: p, contents: { entries: [e], first: k === 0 }, before: k ? -GAP : 0, keep: e.level === 1 }))
+    }
     if (b.type === 'list' && b.items.length > 1) {
       const starts = b.items.flatMap((it, i) => (i === 0 || it.level === 0 ? [i] : []))
       return starts.map((start, k): DocPiece => ({ key: `${p.key}#${start}`, placed: p, points: [start, starts[k + 1] ?? b.items.length], before: k ? -GAP + 0.6 : 0 }))
@@ -291,7 +299,9 @@ function PieceView({ p, c, order }: PieceProps) {
     ? <MethodPart design={b.design} pin={b.pin} part={p.part} c={c} />
     : b?.type === 'list' && p.points && placed.kind === 'block'
       ? <ListView items={b.items.slice(...p.points)} ordered={b.ordered} start={b.items.slice(0, p.points[0]).filter((it) => it.level === 0).length + 1} doc={placed.doc} c={c} />
-      : <PlacedView p={placed} order={order} c={c} lead={p.lead} />
+      : p.contents
+        ? <ContentsView entries={p.contents.entries} first={p.contents.first} c={c} />
+        : <PlacedView p={placed} order={order} c={c} lead={p.lead} />
   const pick = c.options.pick
   const style = p.before ? { marginTop: `${p.before}mm` } : undefined
   if (!pick) return <div className="piece" data-piece={p.key} style={style}>{view}</div>
@@ -304,6 +314,12 @@ function PieceView({ p, c, order }: PieceProps) {
   )
 }
 
+/** The part of the order a block in a chapter sums up: its chapter's. */
+function scoped(order: Placed[], p: Placed): Placed[] {
+  const at = p.key.slice(0, p.key.lastIndexOf('/') + 1)
+  return at ? order.filter((x) => x.key.startsWith(at)) : order
+}
+
 function PlacedView({ p, order, c, lead }: { p: Placed; order: Placed[]; c: Ctx; lead?: boolean }) {
   if (p.kind === 'chapter') {
     if (!p.doc) return <Missing c={c} what={p.block.doc ? 'missingDoc' : 'unchosenDoc'} />
@@ -311,10 +327,9 @@ function PlacedView({ p, order, c, lead }: { p: Placed; order: Placed[]; c: Ctx;
     return <h2 className={`chapter${opens(p) ? ' opener' : ''}`}><span className="chapter-no">{p.number}</span>{say(c, p.doc.title, p.doc) || c.words.untitled}{p.changed && <Changed c={c} />}</h2>
   }
   // Generated blocks cover the document they are in: in a chapter, that chapter.
-  const at = p.key.slice(0, p.key.lastIndexOf('/') + 1)
   // Only contents and equipment read the order, those in a chapter its part of it: filtering it for every block made
   // laying out a long handbook quadratic.
-  const own = at && (p.block.type === 'contents' || p.block.type === 'equipment') ? order.filter((x) => x.key.startsWith(at)) : order
+  const own = p.block.type === 'contents' || p.block.type === 'equipment' ? scoped(order, p) : order
   return <BlockView b={p.block} doc={p.doc} figures={p.figures} order={own} c={c} lead={lead} />
 }
 
@@ -370,7 +385,7 @@ function BlockView({ b, doc, figures, order, c, lead }: { b: Block; doc: Doc; fi
       </dl>
     )
     case 'equipment': return <EquipmentView order={order} c={c} />
-    case 'contents': return <ContentsView order={order} c={c} />
+    case 'contents': return <ContentsView entries={contentsOf(order, c)} first c={c} />
     case 'revisions': return <RevisionsView doc={doc} c={c} />
     case 'glossary': return <GlossaryView b={b} doc={doc} c={c} />
     // The page itself shows the break; while editing, a mark at the foot of the page can be picked.
@@ -558,17 +573,21 @@ function RevisionsView({ doc, c }: { doc: Doc; c: Ctx }) {
 }
 
 /** Chapters and the top two heading levels, with the page they start on. */
-function ContentsView({ order, c }: { order: Placed[]; c: Ctx }) {
-  const entries = order.flatMap((p) => {
+/** An entry of a contents: a chapter (`level` 1, with its number) or a section. */
+interface Entry { key: string; level: number; no: string; text: string }
+
+/** The entries of a contents: in a handbook its chapters and the sections in them, else headings of two levels. */
+function contentsOf(order: Placed[], c: Ctx): Entry[] {
+  const chaptered = order.some((x) => x.kind === 'chapter')
+  return order.flatMap((p) => {
     if (p.kind === 'chapter') return p.doc && !p.key.includes('/') ? [{ key: p.key, level: 1, no: p.number, text: say(c, p.doc.title, p.doc) }] : []
-    // In a handbook, the contents list chapters and the sections in them.
-    const chaptered = order.some((x) => x.kind === 'chapter')
     return p.block.type === 'heading' && p.block.level < (chaptered ? 2 : 3) ? [{ key: p.key, level: chaptered ? 2 : p.block.level, no: '', text: plain(c, say(c, p.block.text, p.doc)) }] : []
   }).filter((e) => e.text)
-  return (
-    <nav className="contents" aria-label={c.words.contents}>
-      <h2>{c.words.contents}</h2>
-      <ol>{entries.map((e) => <li key={e.key} className={`level-${e.level}`}><span>{e.no && <b className="chapter-no">{e.no}</b>}{e.text}</span>{c.pageOf?.has(e.key) && <span className="page-no">{c.pageOf.get(e.key)}</span>}</li>)}</ol>
-    </nav>
-  )
+}
+
+/** The contents, or a part of it when it runs over pages: the first part has the title. */
+function ContentsView({ entries, first, c }: { entries: Entry[]; first: boolean; c: Ctx }) {
+  const list = <ol>{entries.map((e) => <li key={e.key} className={`level-${e.level}`}><span>{e.no && <b className="chapter-no">{e.no}</b>}{e.text}</span>{c.pageOf?.has(e.key) && <span className="page-no">{c.pageOf.get(e.key)}</span>}</li>)}</ol>
+  if (!first) return <div className="contents">{list}</div>
+  return <nav className="contents" aria-label={c.words.contents}><h2>{c.words.contents}</h2>{list}</nav>
 }

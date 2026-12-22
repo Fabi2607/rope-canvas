@@ -128,6 +128,27 @@ describe('document view', () => {
     installStyles([{ pack: 'test', style: { ...style, chapters: { ...style.chapters!, page: { blocks: ['picture'], count: 2 } } } }])
     expect(starts(book('test.team')).map(id)).toEqual(['b'])
   })
+  it('runs a long contents over pages, entry by entry, with a chapter kept with the entry after it', () => {
+    const chapters = Array.from({ length: 30 }, (_, i): Doc => ({
+      ...newDoc(), id: `c${i}`, title: { en: `Chapter ${i}` },
+      blocks: [1, 2, 3].map((k): Block => ({ type: 'heading', id: `c${i}h${k}`, level: 1, text: { en: `Section ${k}` } })),
+    }))
+    const book: Doc = { ...newDoc('handbook'), id: 'book', title: { en: 'Book' }, blocks: [{ type: 'contents', id: 'toc' }, ...chapters.map((d, i): Block => ({ type: 'include', id: `i${i}`, doc: d.id }))] }
+    const ps = piecesFor(book, { designs: [], docs: chapters, releases: [], pictures: [] }, 'en')
+    const toc = ps.filter((p) => p.contents)
+    // Thirty chapters with three sections each: one piece for each entry, the title with the first.
+    expect(toc).toHaveLength(120)
+    expect(toc.map((p) => p.contents!.first)).toEqual(toc.map((_, i) => i === 0))
+    expect(toc.filter((p) => p.keep)).toHaveLength(30)
+    // Measured as 6 mm an entry, the contents fill more than a page and go on on the next.
+    const starts = paginate(ps, Object.fromEntries(ps.map((p) => [p.key, p.contents ? 6 : 10])), 0)
+    expect(toc.some((p) => starts.includes(p.key))).toBe(true)
+    // A chapter's entry never ends a page.
+    for (const k of starts) { const i = ps.findIndex((p) => p.key === k); expect(ps[i - 1].keep && ps[i - 1].contents).toBeFalsy() }
+    // On one page, the contents read as before: a title and one list.
+    const out = renderToStaticMarkup(<DocumentView doc={book} lib={{ designs: [], docs: [...chapters, book], releases: [], pictures: [] }} lang="en" />)
+    expect(out.match(/<h2>Contents<\/h2>/g)).toHaveLength(1)
+  })
   it('makes the sheet a document with the design as its one method', () => {
     const sheet = sheetOf(d)
     expect(sheet.blocks.map((b) => b.type)).toEqual(['method', 'equipment'])

@@ -36,8 +36,10 @@ export function paginate(pieces: Piece[], heights: Record<string, number>, head:
     if (forced || (used > 0 && (p.breakBefore || used + step(i, used) > cap))) turn(i)
     // A heading with no room for what follows it moves on, unless the two would not fit on a page together either.
     else if (p.keep && used > 0 && i + 1 < pieces.length) {
-      const both = step(i, used) + GAP + h(i + 1)
-      if (used + both > cap && h(i) + GAP + h(i + 1) <= body) turn(i)
+      // The next piece's space before it counts as pagination counts it, such as list points or contents entries
+      // that close the gap between them.
+      const after = GAP + (pieces[i + 1].before ?? 0) + h(i + 1)
+      if (used + step(i, used) + after > cap && h(i) + after <= body) turn(i)
     }
     used += step(i, used)
     if (p.breakAfter) forced = true
