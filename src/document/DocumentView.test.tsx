@@ -62,6 +62,13 @@ describe('document view', () => {
     expect(out.match(/data-piece="m#\d+"/g)).toEqual(['data-piece="m#0"', 'data-piece="m#2"'])
     expect(out).toContain('data-piece="m#notes"')
   })
+  it('lists the releases in a revisions block, in the reading language', () => {
+    const withLog: Doc = { ...notice, blocks: [{ type: 'revisions', id: 'rv' }] }
+    expect(html(withLog, lib, 'en')).toContain('Not released yet.')
+    const { doc, releases } = approve(lib, withLog, 'Chief', 'First issue', Date.UTC(2027, 2, 1))
+    const out = html(doc, { ...lib, releases }, 'de')
+    for (const text of ['Änderungsverlauf', 'Freigabe', 'Chief', 'First issue', '1. März 2027']) expect(out).toContain(text)
+  })
   it('makes the sheet a document with the design as its one method', () => {
     const sheet = sheetOf(d)
     expect(sheet.blocks.map((b) => b.type)).toEqual(['method', 'equipment'])

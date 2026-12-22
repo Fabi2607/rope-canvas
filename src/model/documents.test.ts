@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addBlock, approve, bundleOf, designFor, designRefs, designText, docFor, latestRelease, moveBlock, newBlock, newDoc, releaseDesign, removeBlock,
+  addBlock, approve, bundleOf, changedRefs, designFor, followCurrent, missingRefs, releasesOf, designRefs, designText, docFor, latestRelease, moveBlock, newBlock, newDoc, releaseDesign, removeBlock,
   reopen, textIn, untranslated, updateBlock, withDesignText, withText, type Block, type Doc, type Library,
 } from './documents'
 import { newDesign } from './ops'
@@ -23,7 +23,7 @@ describe('blocks', () => {
     expect(removeBlock(d, b.id).blocks.map((x) => x.id)).toEqual([a.id, c.id])
   })
   it('starts each kind of block empty but complete', () => {
-    for (const type of ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'include', 'equipment', 'contents', 'pageBreak'] as const) {
+    for (const type of ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'include', 'equipment', 'contents', 'pageBreak', 'revisions'] as const) {
       expect(newBlock(type).type).toBe(type)
     }
     expect(newBlock('compare')).toMatchObject({ figures: [{ caption: {} }, { caption: {} }] })
@@ -96,6 +96,24 @@ describe('releases', () => {
   it('makes an edited approved document a draft again', () => {
     const d: Doc = { ...newDoc(), meta: { ...newDoc().meta, status: 'approved' } }
     expect(reopen(d).meta.status).toBe('draft')
+  })
+  it('finds figures changed since release, and lets them follow the current drawing again', () => {
+    const lib: Library = { designs: [a, b], docs: [notice], releases: [] }
+    const { doc, releases } = approve(lib, notice, 'Lead', '', 100)
+    const after: Library = { designs: [{ ...a, updated: 5 }, b], docs: [doc], releases }
+    const changed = changedRefs(after, doc)
+    expect(changed.map((r) => r.block)).toEqual([doc.blocks[0].id, 'c'])
+    expect(changedRefs(after, followCurrent(doc, 'c')).map((r) => r.block)).toEqual([doc.blocks[0].id])
+    const all = followCurrent(doc)
+    expect(designRefs(all).every((r) => r.pin === undefined)).toBe(true)
+    expect(changedRefs(after, all)).toEqual([])
+    expect(releasesOf({ ...after, releases: [...releases, ...approve(after, all, 'Lead', '', 200).releases] }, 'doc', doc.id).map((r) => r.number)).toEqual([2, 1])
+  })
+  it('lists blocks without a drawing before approving', () => {
+    const empty = newBlock('figure')
+    const gone: Block = { type: 'method', id: 'm', design: 'deleted' }
+    const d: Doc = { ...notice, blocks: [...notice.blocks, empty, gone] }
+    expect(missingRefs({ designs: [a, b], docs: [], releases: [] }, d)).toEqual([empty.id, 'm'])
   })
   it('falls back to the latest drawing when a pinned release is missing', () => {
     expect(designFor({ designs: [a], docs: [], releases: [] }, a.id, 3)).toEqual({ design: a, changed: false })

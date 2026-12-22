@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { addBlock, moveBlock, newBlock, removeBlock, reopen, updateBlock, type Block, type BlockType, type Doc, type Library } from '../model/documents'
+import { addBlock, approve, followCurrent, moveBlock, newBlock, removeBlock, reopen, updateBlock, type Block, type BlockType, type Doc, type Library } from '../model/documents'
 import { commit, redo, startHistory, undo, type History } from '../model/history'
+import { saveReleases } from '../storage/db'
 
 /** The document being edited, with its own undo history, and what it can refer to. */
 export interface DocState {
@@ -59,3 +60,22 @@ export function insertBlock(type: BlockType): void {
 }
 export const deleteBlock = (id: string) => { editDoc((d) => removeBlock(d, id)); set({ selected: null }) }
 export const shiftBlock = (id: string, by: -1 | 1) => editDoc((d) => moveBlock(d, id, by))
+
+/** The library with the open document in it, as it is now. */
+export const libraryNow = (s: DocState): Library => ({ ...s.lib, docs: [s.history.now, ...s.lib.docs.filter((d) => d.id !== s.history.now.id)] })
+
+/**
+ * Approves the open document: releases the drawings that changed, pins every figure and releases the document.
+ * The releases are stored first; they are kept even when the approval is undone.
+ */
+export async function approveDoc(approvedBy: string, note: string): Promise<boolean> {
+  if (!state) return false
+  const { doc, releases } = approve(libraryNow(state), state.history.now, approvedBy.trim(), note.trim())
+  try { await saveReleases(releases) } catch { set({ saving: 'failed' }); return false }
+  if (!state) return false
+  set({ history: commit(state.history, doc), lib: { ...state.lib, releases: [...state.lib.releases, ...releases] }, selected: null })
+  return true
+}
+
+/** Lets a block, or every block, show the current drawings instead of the released ones. */
+export const showCurrentDrawings = (block?: string) => editDoc((d) => followCurrent(d, block))

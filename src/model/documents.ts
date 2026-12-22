@@ -25,7 +25,8 @@ export type Block =
   | { type: 'table'; id: string; rows: Words[][] }
   /** A notice as a chapter of a handbook. */
   | { type: 'include'; id: string; doc: string; pin?: number }
-  | { type: 'equipment' | 'contents' | 'pageBreak'; id: string }
+  /** Generated: the equipment list, the contents, a page break, the list of the document's releases. */
+  | { type: 'equipment' | 'contents' | 'pageBreak' | 'revisions'; id: string }
 
 export type BlockType = Block['type']
 
@@ -223,6 +224,53 @@ export function approve(lib: Library, d: Doc, approvedBy: string, note = '', sav
   made.push({ of: 'doc', id: doc.id, number: latestRelease(lib, 'doc', doc.id) + 1, saved, note, doc })
   return { doc, releases: made }
 }
+
+/** A reference of a document, with the block it is in. */
+export interface RefAt { block: string; of: Release['of']; id: string; pin?: number }
+export function refsOf(d: Doc): RefAt[] {
+  return d.blocks.flatMap((b): RefAt[] => {
+    const at = (of: Release['of'], id: string, pin?: number): RefAt[] => (id ? [{ block: b.id, of, id, pin }] : [])
+    switch (b.type) {
+      case 'figure': return at('design', b.ref.design, b.ref.pin)
+      case 'compare': return b.figures.flatMap((f) => at('design', f.ref.design, f.ref.pin))
+      case 'method': return at('design', b.design, b.pin)
+      case 'include': return at('doc', b.doc, b.pin)
+      default: return []
+    }
+  })
+}
+
+/** Pinned references whose design or document was edited since that release. */
+export const changedRefs = (lib: Library, d: Doc): RefAt[] =>
+  refsOf(d).filter((r) => r.pin !== undefined && (r.of === 'design' ? designFor(lib, r.id, r.pin) : docFor(lib, r.id, r.pin)).changed)
+
+/** References to a design or document that is not stored, or blocks still waiting for one. */
+export function missingRefs(lib: Library, d: Doc): string[] {
+  const empty = d.blocks.filter((b) => (b.type === 'figure' && !b.ref.design) || (b.type === 'compare' && b.figures.some((f) => !f.ref.design)) || (b.type === 'method' && !b.design) || (b.type === 'include' && !b.doc))
+  const gone = refsOf(d).filter((r) => !(r.of === 'design' ? designFor(lib, r.id, r.pin).design : docFor(lib, r.id, r.pin).doc))
+  return [...new Set([...empty.map((b) => b.id), ...gone.map((r) => r.block)])]
+}
+
+/** Lets references follow the current drawings again: in one block, or in all of them. Approving pins them anew. */
+export function followCurrent(d: Doc, block?: string): Doc {
+  const ref = (r: FigureRef): FigureRef => { const out = { ...r }; delete out.pin; return out }
+  return {
+    ...d,
+    blocks: d.blocks.map((b): Block => {
+      if (block && b.id !== block) return b
+      switch (b.type) {
+        case 'figure': return { ...b, ref: ref(b.ref) }
+        case 'compare': return { ...b, figures: b.figures.map((f) => ({ ...f, ref: ref(f.ref) })) }
+        case 'method': case 'include': { const out = { ...b }; delete out.pin; return out }
+        default: return b
+      }
+    }),
+  }
+}
+
+/** The releases of a document or design, newest first. */
+export const releasesOf = (lib: Library, of: Release['of'], id: string): Release[] =>
+  lib.releases.filter((r) => r.of === of && r.id === id).sort((a, b) => b.number - a.number)
 
 /** Editing an approved document makes it a draft again; its references stay pinned until the author updates them. */
 export const reopen = (d: Doc): Doc => (d.meta.status === 'approved' ? { ...d, meta: { ...d.meta, status: 'draft' } } : d)
