@@ -69,6 +69,14 @@ export async function placePicture(block: string, p: Picture): Promise<boolean> 
   editBlock(block, (b) => (b.type === 'picture' ? { ...b, pictures: [...b.pictures, { picture: p.id }] } : b))
   return true
 }
+/** Stores a picture and makes it the cover of the open handbook. */
+export async function placeCover(p: Picture): Promise<boolean> {
+  try { await savePicture(p) } catch { set({ saving: 'failed' }); return false }
+  if (!state) return false
+  if (!state.lib.pictures.some((x) => x.id === p.id)) set({ lib: { ...state.lib, pictures: [...state.lib.pictures, p] } })
+  editDoc((d) => ({ ...d, cover: { credit: d.cover?.credit ?? '', picture: p.id } }))
+  return true
+}
 export const deleteBlock = (id: string) => { editDoc((d) => removeBlock(d, id)); set({ selected: null }) }
 export const shiftBlock = (id: string, by: -1 | 1) => editDoc((d) => moveBlock(d, id, by))
 

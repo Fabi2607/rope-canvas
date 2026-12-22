@@ -15,7 +15,7 @@ import { styleOf, styles } from './styles'
 import { readPicture } from './pictures'
 import { wordsIn } from './words'
 import {
-  approveDoc, deleteBlock, showLanguage, editBlock, editDoc, insertBlock, libraryNow, placePicture, redoDoc, selectBlock, setDocState, shiftBlock, showCurrentDrawings, undoDoc, useDocStore,
+  approveDoc, deleteBlock, showLanguage, editBlock, editDoc, insertBlock, libraryNow, placeCover, placePicture, redoDoc, selectBlock, setDocState, shiftBlock, showCurrentDrawings, undoDoc, useDocStore,
   type DocState,
 } from './store'
 
@@ -226,8 +226,43 @@ function DocPanel({ doc, s }: { doc: Doc; s: DocState }) {
         </select>
       </Field>
       <p className="hint">{styleOf(doc.style).about}{doc.kind === 'handbook' ? ' Its chapters take the handbook’s style.' : ''}</p>
+      {doc.kind === 'handbook' && <CoverFields doc={doc} s={s} />}
       <p className="hint">Pick a block on the page or in the outline to change it.</p>
       <Approval doc={doc} s={s} />
+    </>
+  )
+}
+
+/** A handbook's front cover: who issues it, and a picture with its credit. */
+function CoverFields({ doc, s }: { doc: Doc; s: DocState }) {
+  const file = useRef<HTMLInputElement>(null)
+  const [error, setError] = useState('')
+  const shown = doc.cover?.picture ? s.lib.pictures.find((p) => p.id === doc.cover!.picture) : undefined
+  const choose = async (f?: File) => {
+    if (!f) return
+    setError('')
+    try { if (!(await placeCover(await readPicture(f)))) setError('The picture could not be stored on this device.') }
+    catch (e) { setError(e instanceof Error ? e.message : 'That file is not a picture.') }
+  }
+  return (
+    <>
+      <h3>Cover</h3>
+      <Field label="Organisation">
+        <input value={doc.meta.organisation} placeholder="e.g. Mountain rescue, cave section" onChange={(e) => editDoc((d) => ({ ...d, meta: { ...d.meta, organisation: e.target.value } }), 'meta organisation')} />
+      </Field>
+      {doc.cover?.picture && (shown ? <img className="picture-preview" src={shown.src} alt="" /> : <p className="hint">The cover picture is not stored on this device.</p>)}
+      <div className="buttons">
+        <button onClick={() => file.current?.click()}>{doc.cover?.picture ? 'Change the cover picture…' : 'Choose a cover picture…'}</button>
+        {doc.cover?.picture && <button onClick={() => editDoc((d) => ({ ...d, cover: { credit: d.cover?.credit ?? '' } }))}>Remove cover picture</button>}
+      </div>
+      <input ref={file} type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" aria-label="Cover picture file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void choose(f) }} />
+      {error && <p className="error" role="alert">{error}</p>}
+      {doc.cover?.picture && (
+        <Field label="Cover picture by">
+          <input value={doc.cover.credit} placeholder="Who took or made it" onChange={(e) => editDoc((d) => ({ ...d, cover: { ...d.cover, credit: e.target.value } }), 'cover credit')} />
+        </Field>
+      )}
+      <p className="hint">The cover shows the organisation, the style’s logo, the picture and the title. Use only pictures you may publish.</p>
     </>
   )
 }

@@ -1,6 +1,7 @@
 import { gearType, type Port } from './catalog'
 import { FileError, parseDesign } from './file-format'
 import type { Product } from './products'
+import type { BlockType } from './documents'
 import type { Design } from './types'
 
 /**
@@ -58,13 +59,29 @@ export interface PackStyle {
   titleRule: boolean
   /** Warnings and notes as tinted boxes or as outlines on white. */
   callouts: 'tinted' | 'outline'
-  /** SVG markup drawn behind every page (viewBox 0 0 210 297): one for the first page, one for the others. */
-  backdrop?: { first?: string; later?: string }
+  /**
+   * SVG markup drawn behind every page (viewBox 0 0 210 297): the first page, the others, a handbook's front cover and
+   * the page each of its chapters starts on. The cover falls back to the first page's art, a chapter's to the others'.
+   */
+  backdrop?: { first?: string; later?: string; cover?: string; chapter?: string }
   /**
    * A logo on its own row above the title, at the left or right, as a data URL of a picture. `clear` is the space it
    * keeps free around it, as a share of its height, for logos whose guide asks for a clear zone.
    */
   logo?: { src: string; height: number; place: 'left' | 'right'; clear: number }
+  /**
+   * A handbook's front cover: the title's size in points and line height, the logo's height and the cover picture's
+   * height in millimetres. Without it, the title is 1.7 times the title size and the logo 1.6 times its height.
+   */
+  cover?: { titleSize: number; lineHeight: number; logoHeight: number; pictureHeight: number }
+  /**
+   * How a handbook's chapter starts: a large number over the title (`number`), or the title as a headline with its
+   * number in front (`plain`), in points. With `page`, the chapter's first page holds its title and as many of its
+   * first `count` blocks as are of the `blocks` types, in a row; its text starts on the next page.
+   */
+  chapters?: { look: 'number' | 'plain'; size: number; lineHeight: number; page?: ChapterPage }
+  /** A chapter's first paragraph set as its lead, in the heading font: size in points, line height and weight. */
+  lead?: { size: number; lineHeight: number; weight: number }
 }
 
 export interface Pack {
@@ -90,6 +107,12 @@ export interface PackExample {
 }
 
 export class PackError extends Error {}
+
+/** What a chapter's first page holds with its title: of its first `count` blocks, those in a row of these types. */
+export interface ChapterPage { blocks: ChapterPageBlock[]; count: number }
+/** Blocks that can stand with a chapter's title on its first page. */
+export const CHAPTER_PAGE_BLOCKS = ['facts', 'picture', 'figure', 'compare', 'paragraph', 'list', 'callout', 'table', 'heading'] as const satisfies readonly BlockType[]
+export type ChapterPageBlock = (typeof CHAPTER_PAGE_BLOCKS)[number]
 
 // ---------------------------------------------------------------- drawings
 
@@ -167,6 +190,15 @@ function number(v: unknown, lo: number, hi: number, what: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) throw new PackError(`${what} must be a number from ${lo} to ${hi}.`)
   return v
 }
+function chapterPage(v: unknown, name: string): ChapterPage {
+  if (!isObj(v)) throw new PackError(`${name}'s chapter page cannot be read.`)
+  const blocks = list(v.blocks, `${name}'s chapter page blocks`).map((b) => {
+    if (!CHAPTER_PAGE_BLOCKS.includes(b as ChapterPageBlock)) throw new PackError(`${name}'s chapter page names a block that cannot stand there (${String(b)}).`)
+    return b as ChapterPageBlock
+  })
+  if (!blocks.length) throw new PackError(`${name}'s chapter page names no blocks.`)
+  return { blocks: [...new Set(blocks)], count: Math.round(number(v.count, 1, 5, `${name}'s chapter page count`)) }
+}
 const list = (v: unknown, what: string): unknown[] => {
   if (v === undefined) return []
   if (!Array.isArray(v)) throw new PackError(`${what} must be a list.`)
@@ -235,11 +267,23 @@ function style(v: unknown, i: number): PackStyle {
     }),
     titleRule: v.titleRule !== false,
     callouts: v.callouts === 'outline' ? 'outline' : 'tinted',
-    ...(backdrop ? { backdrop: {
-      ...(backdrop.first !== undefined ? { first: cleanArt(text(backdrop.first, `${name}'s page art`, 200_000), name) } : {}),
-      ...(backdrop.later !== undefined ? { later: cleanArt(text(backdrop.later, `${name}'s page art`, 200_000), name) } : {}),
-    } } : {}),
+    ...(backdrop ? { backdrop: Object.fromEntries((['first', 'later', 'cover', 'chapter'] as const)
+      .filter((k) => backdrop[k] !== undefined)
+      .map((k) => [k, cleanArt(text(backdrop[k], `${name}'s page art`, 200_000), name)])) } : {}),
     ...(logo ? { logo: logoOf(logo, name) } : {}),
+    ...(isObj(v.cover) ? { cover: {
+      titleSize: number(v.cover.titleSize ?? 34, 12, 60, `${name}'s cover title size`), lineHeight: number(v.cover.lineHeight ?? 1.2, 1, 2, `${name}'s cover title line height`),
+      logoHeight: number(v.cover.logoHeight ?? 20, 5, 60, `${name}'s cover logo height`), pictureHeight: number(v.cover.pictureHeight ?? 150, 40, 220, `${name}'s cover picture height`),
+    } } : {}),
+    ...(isObj(v.chapters) ? { chapters: {
+      look: v.chapters.look === 'plain' ? 'plain' : 'number',
+      size: number(v.chapters.size ?? 24, 12, 48, `${name}'s chapter title size`), lineHeight: number(v.chapters.lineHeight ?? 1.2, 1, 2, `${name}'s chapter title line height`),
+      ...(v.chapters.page !== undefined ? { page: chapterPage(v.chapters.page, name) } : {}),
+    } } : {}),
+    ...(isObj(v.lead) ? { lead: {
+      size: number(v.lead.size ?? 12, 8, 20, `${name}'s lead size`), lineHeight: number(v.lead.lineHeight ?? 1.45, 1, 2, `${name}'s lead line height`),
+      weight: number(v.lead.weight ?? 300, 100, 900, `${name}'s lead weight`),
+    } } : {}),
   }
 }
 

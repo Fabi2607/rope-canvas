@@ -49,8 +49,27 @@ describe('reading a pack', () => {
     ['a font from the network', { faces: [{ family: 'X', weight: 400, style: 'normal', src: 'https://example.com/x.woff2' }] }],
     ['a logo from the network', { logo: { src: 'https://example.com/logo.png', height: 10, place: 'left' } }],
     ['page art with a script', { backdrop: { first: '<script/>' } }],
+    ['cover art with a script', { backdrop: { cover: '<script/>' } }],
+    ['chapter art that loads a picture', { backdrop: { chapter: '<image href="https://example.com/x.png"/>' } }],
   ])('refuses %s', (_, change) => {
     expect(() => parsePack(pack({ styles: [{ ...style, ...change } as PackStyle] }))).toThrow(PackError)
+  })
+  it('reads page art for each kind of page', () => {
+    const backdrop = { first: '<rect width="210" height="10"/>', cover: '<rect width="210" height="297"/>', chapter: '<circle cx="105" cy="40" r="20"/>' }
+    expect(parsePack(pack({ styles: [{ ...style, backdrop }] })).styles[0].backdrop).toEqual(backdrop)
+  })
+  it('reads the cover, the chapter openers and the lead a style sets, and refuses sizes out of range', () => {
+    const page = { blocks: ['facts' as const, 'picture' as const], count: 2 }
+    const set = { cover: { titleSize: 34, lineHeight: 1.24, logoHeight: 20, pictureHeight: 160 }, chapters: { look: 'plain' as const, size: 30, lineHeight: 1.2, page }, lead: { size: 12, lineHeight: 1.46, weight: 300 } }
+    expect(parsePack(pack({ styles: [{ ...style, ...set }] })).styles[0]).toMatchObject(set)
+    const chapters = (p: unknown) => pack({ styles: [{ ...style, chapters: { ...set.chapters, page: p as typeof page } }] })
+    expect(() => parsePack(chapters({ blocks: ['include'], count: 2 }))).toThrow(/cannot stand there \(include\)/)
+    expect(() => parsePack(chapters({ blocks: [], count: 2 }))).toThrow(/names no blocks/)
+    expect(() => parsePack(chapters({ blocks: ['facts'], count: 9 }))).toThrow(PackError)
+    expect(() => parsePack(chapters(true))).toThrow(PackError)
+    expect(() => parsePack(pack({ styles: [{ ...style, cover: { ...set.cover, titleSize: 200 } }] }))).toThrow(PackError)
+    expect(() => parsePack(pack({ styles: [{ ...style, chapters: { ...set.chapters, size: 2 } }] }))).toThrow(PackError)
+    expect(() => parsePack(pack({ styles: [{ ...style, lead: { ...set.lead, weight: 5000 } }] }))).toThrow(PackError)
   })
   it('reads examples as project files are read, and refuses one that is not a drawing', () => {
     const design = { ...newDesign('Lowering'), id: 'd1' }

@@ -66,7 +66,12 @@ export interface DocMeta {
   approvedBy: string
   /** A date as the author writes it. */
   validFrom: string
+  /** Who issues it, such as a team or section: a handbook's front cover shows it. */
+  organisation: string
 }
+
+/** A handbook's front cover: a picture from the library, and who took or made it. */
+export interface Cover { picture?: string; credit: string }
 
 export interface Doc {
   id: string
@@ -82,6 +87,8 @@ export interface Doc {
    * still opens; the words and figures do not depend on it.
    */
   style?: string
+  /** A handbook's front cover. */
+  cover?: Cover
 }
 
 /** A numbered snapshot of a design or a document, made on purpose. Numbers count up from 1 for each design or document. */
@@ -94,7 +101,7 @@ export type Release =
 export function newDoc(kind: Doc['kind'] = 'notice', language: Lang = 'en'): Doc {
   return {
     id: newId(), kind, title: { [language]: kind === 'notice' ? 'Untitled notice' : 'Untitled handbook' }, languages: [language], blocks: [],
-    meta: { author: '', revision: '', status: 'draft', approvedBy: '', validFrom: '' }, updated: Date.now(),
+    meta: { author: '', revision: '', status: 'draft', approvedBy: '', validFrom: '', organisation: '' }, updated: Date.now(),
   }
 }
 
@@ -250,8 +257,11 @@ export function pictureId(src: string): string {
   return `p${hash(0xcbf29ce484222325n)}${hash(0x84222325cbf29ce4n)}`
 }
 
-/** The pictures a document shows itself, by id. */
-export const picturesOf = (d: Doc): string[] => d.blocks.flatMap((b) => (b.type === 'picture' ? b.pictures.map((p) => p.picture) : []))
+/** The pictures a document shows itself, by id: its blocks', and its cover's. */
+export const picturesOf = (d: Doc): string[] => [
+  ...(d.cover?.picture ? [d.cover.picture] : []),
+  ...d.blocks.flatMap((b) => (b.type === 'picture' ? b.pictures.map((p) => p.picture) : [])),
+]
 
 
 const releaseOf = (lib: Library, of: Release['of'], id: string, n: number) => lib.releases.find((r) => r.of === of && r.id === id && r.number === n)
@@ -517,6 +527,6 @@ export function sheetOf(d: Design): Doc {
   return {
     id: d.id, kind: 'notice', title: d.title ? { ...titles(d), [lang]: d.title } : {}, languages: [lang],
     blocks: [{ type: 'method', id: 'method', design: d.id }, ...(d.sheet.equipment ? [{ type: 'equipment' as const, id: 'equipment' }] : [])],
-    meta: { author: d.author, revision: '', status: 'draft', approvedBy: '', validFrom: '' }, updated: d.updated,
+    meta: { author: d.author, revision: '', status: 'draft', approvedBy: '', validFrom: '', organisation: '' }, updated: d.updated,
   }
 }

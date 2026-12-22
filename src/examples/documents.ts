@@ -9,7 +9,7 @@ export interface OwnDocExample { id: string; root: string; lib: Library }
 
 const w = (en: string, de: string): Words => ({ en, de })
 const EXAMPLE = w('Example document. Not operational guidance.', 'Beispieldokument. Keine Einsatzanweisung.')
-const meta: Doc['meta'] = { author: 'RopeCanvas example', revision: '', status: 'draft', approvedBy: '', validFrom: '' }
+const meta: Doc['meta'] = { author: 'RopeCanvas example', revision: '', status: 'draft', approvedBy: '', validFrom: '', organisation: '' }
 const doc = (id: string, kind: Doc['kind'], title: Words, blocks: Block[]): Doc =>
   ({ id, kind, title, languages: ['en', 'de'], blocks, meta, updated: 0 })
 

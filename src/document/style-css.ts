@@ -19,6 +19,16 @@ export function styleCss(className: string, s: PackStyle): string {
     `${at} .paper td:last-child { color: ${c.soft}; }`,
     `${at} .paper h1, ${at} .paper h2, ${at} .paper h3, ${at} .paper h4, ${at} .paper caption, ${at} .heading, ${at} .chapter { font-family: ${f.headings}; font-weight: ${f.headingWeight}; color: ${c.headings}; }`,
     `${at} .paper .chapter { border-bottom: 0.3mm solid ${c.accent}; }`,
+    `${at} .paper .chapter.opener { font-size: ${Math.round(f.titleSize * 1.1)}pt; border-bottom-width: 0.8mm; }`,
+    s.cover
+      ? `${at} .paper.page-cover h1 { font-size: ${s.cover.titleSize}pt; line-height: ${s.cover.lineHeight}; } ${at} .paper.page-cover { --cover-picture: ${s.cover.pictureHeight}mm; }`
+      : `${at} .paper.page-cover h1 { font-size: ${Math.round(f.titleSize * 1.7)}pt; }`,
+    ...(s.chapters?.look === 'plain' ? [
+      `${at} .paper .chapter.opener { margin: 0 0 3mm; padding-bottom: 0; border-bottom: 0; font-size: ${s.chapters.size}pt; line-height: ${s.chapters.lineHeight}; }`,
+      `${at} .paper .chapter.opener .chapter-no { display: inline-block; min-width: 0; margin: 0 0.6em 0 0; font-size: inherit; line-height: inherit; }`,
+    ] : s.chapters ? [`${at} .paper .chapter.opener { font-size: ${s.chapters.size}pt; line-height: ${s.chapters.lineHeight}; }`] : []),
+    ...(s.lead ? [`${at} .paper .paragraph.lead { font-family: ${f.headings}; font-weight: ${s.lead.weight}; font-size: ${s.lead.size}pt; line-height: ${s.lead.lineHeight}; color: ${c.headings}; }`] : []),
+    ...(s.titleRule ? [] : [`${at} .paper.page-cover .cover-head { border-top: 0; padding-top: 0; }`]),
     ...(f.subheadingsInBody ? [`${at} .paper h3.heading, ${at} .paper h4.heading, ${at} .figures figcaption h3 { font-family: ${f.body}; font-weight: 700; font-size: ${f.bodySize}pt; line-height: ${f.lineHeight}; }`] : []),
     ...(s.titleRule ? [] : [`${at} .paper .doc-head { border-bottom: 0; padding-bottom: 5mm; }`]),
     ...(s.callouts === 'outline' ? [
