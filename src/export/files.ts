@@ -1,4 +1,5 @@
 import { toFile } from '../model/file-format'
+import { markExported } from '../storage/db'
 import type { Design, Step } from '../model/types'
 import { stepBox, stepSvg } from './render'
 
@@ -15,7 +16,11 @@ export function download(name: string, data: Blob): void {
 
 const stepName = (d: Design, s: Step) => `${slug(d.title)}-step-${d.steps.indexOf(s) + 1}`
 
-export const exportJson = (d: Design) => download(`${slug(d.title)}.ropecanvas.json`, new Blob([toFile(d)], { type: 'application/json' }))
+/** A project file with the design, saying which states of it have been exchanged (see model/exchange.ts). */
+export async function exportJson(d: Design): Promise<void> {
+  const known = await markExported([{ of: 'design', item: d }])
+  download(`${slug(d.title)}.ropecanvas.json`, new Blob([toFile(d, known)], { type: 'application/json' }))
+}
 export const exportSvg = (d: Design, s: Step) => download(`${stepName(d, s)}.svg`, new Blob([stepSvg(d, s)], { type: 'image/svg+xml' }))
 
 export async function exportPng(d: Design, s: Step): Promise<void> {

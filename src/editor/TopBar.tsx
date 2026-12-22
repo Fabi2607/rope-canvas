@@ -55,7 +55,7 @@ export function TopBar({ onDesigns, onBack }: { onDesigns: () => void; onBack?: 
         <button onClick={print}>Print or save sheet as PDF</button>
         <button onClick={() => exportSvg(d, stepOf(s))}>This figure as SVG</button>
         <button onClick={() => exportPng(d, stepOf(s)).catch(() => say('The PNG could not be created. Try the SVG export.'))}>This figure as PNG</button>
-        <button onClick={() => exportJson(d)}>Project file</button>
+        <button onClick={() => void exportJson(d)}>Project file</button>
         <button onClick={() => setReleasing(true)}>Release this drawing…</button>
       </Menu>
     </header>

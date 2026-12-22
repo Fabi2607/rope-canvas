@@ -135,6 +135,12 @@ h2:first-child { margin-top: 0; }
 .designs::backdrop { background: #1d232988; }
 .dialog-top { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .dialog-top h1 { flex: 1; margin: 0; font-size: 22px; font-weight: 600; }
+/* An import that needs a choice: one row for each design or document changed on both sides. */
+.import-conflicts { margin: 18px 0; }
+.import-conflicts ul { display: grid; gap: 8px; margin: 12px 0; padding: 0; list-style: none; }
+.import-conflicts li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; }
+.import-conflicts .buttons { display: flex; gap: 8px; }
+.import-conflicts select { width: auto; }
 .design-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; margin: 18px 0; padding: 0; list-style: none; }
 .design { display: grid; width: 100%; padding: 0 0 8px; margin-bottom: 6px; text-align: left; overflow: hidden; }
 .design svg { width: 100%; height: 140px; padding: 8px; background: #fff; }

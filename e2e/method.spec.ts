@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
+import { fingerprint, type Known } from '../src/model/file-format'
+import type { Design } from '../src/model/types'
 
 const symbol = (page: Page, name: string) => page.getByRole('complementary', { name: 'Symbol library' }).getByRole('button', { name, exact: true })
 const tool = (page: Page, name: string) => page.getByRole('toolbar').getByRole('button', { name, exact: true })
@@ -81,7 +83,7 @@ test('draws a method offline, reloads it and prints it', async ({ page, context 
   expect(errors).toEqual([])
 })
 
-test('exports SVG, PNG and a project file that imports again', async ({ page }) => {
+test('exports SVG, PNG and a project file that comes back as an update, and asks when both sides changed', async ({ page }) => {
   const at = await blank(page)
   await drawHaul(page, at)
   await page.getByRole('textbox', { name: 'Design title' }).fill('Export me')
@@ -98,11 +100,46 @@ test('exports SVG, PNG and a project file that imports again', async ({ page }) 
   const png = await get('This figure as PNG')
   expect((await readFile(png.path)).subarray(1, 4).toString()).toBe('PNG')
   const json = await get('Project file')
+  const sent = JSON.parse(await readFile(json.path, 'utf8')) as { design: Design; known: Known }
+  const key = `design:${sent.design.id}`
+  expect(sent.known[key]).toEqual([fingerprint({ of: 'design', item: sent.design })])
+  const title = page.getByRole('textbox', { name: 'Design title' })
+  const bring = async (name: string, file: object) => {
+    await page.getByRole('button', { name: 'Designs' }).click()
+    await page.getByLabel('Project file').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
+  }
 
-  await page.getByRole('button', { name: 'Designs' }).click()
-  await page.getByLabel('Project file').setInputFiles(json.path)
-  await expect(page.getByRole('textbox', { name: 'Design title' })).toHaveValue('Export me (imported)')
+  // The same file again changes nothing.
+  await bring('same.json', sent)
+  await expect(page.getByText('Imported: 1 unchanged.')).toBeVisible()
+  await expect(title).toHaveValue('Export me')
+  // Someone else changes it and sends it back: their file builds on the state sent, so it updates the one here.
+  const changed = { ...sent.design, title: 'Changed elsewhere', updated: sent.design.updated + 1 }
+  await bring('back.json', { ...sent, design: changed, known: { [key]: [...sent.known[key], fingerprint({ of: 'design', item: changed })] } })
+  await expect(page.getByText('Imported: 1 updated.')).toBeVisible()
+  await expect(title).toHaveValue('Changed elsewhere')
   await expect(hits(page, 'rope')).toHaveCount(1)
+  // The first file again is older than the state here: it is kept.
+  await bring('old.json', sent)
+  await expect(page.getByText('Imported: 1 kept as changed here.')).toBeVisible()
+  await expect(title).toHaveValue('Changed elsewhere')
+
+  // A file that says nothing of what it builds on, with other content: asked, and by default both are kept.
+  await bring('other.json', { format: 'ropecanvas', version: 8, design: { ...sent.design, title: 'Changed both' } })
+  const ask = page.getByRole('region', { name: 'Changed on both sides' })
+  await expect(ask.getByRole('combobox', { name: 'What to keep of “Changed both”' })).toHaveValue('both')
+  if (process.env.SHOTS) await page.getByRole('dialog', { name: 'Designs' }).screenshot({ path: `${process.env.SHOTS}/import-conflicts.png` })
+  await ask.getByRole('button', { name: 'Import' }).click()
+  await expect(page.getByText('Imported: 1 imported as a copy.')).toBeVisible()
+  await expect(title).toHaveValue('Changed both (imported)')
+  // Or the file's is used in place of the one here.
+  await bring('other.json', { format: 'ropecanvas', version: 8, design: { ...sent.design, title: 'Changed both' } })
+  await ask.getByRole('combobox').selectOption('theirs')
+  await ask.getByRole('button', { name: 'Import' }).click()
+  await expect(page.getByText('Imported: 1 updated.')).toBeVisible()
+  await expect(title).toHaveValue('Changed both')
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await expect(page.getByRole('dialog', { name: 'Designs' }).locator('.design b')).toContainText(['Changed both'])
 })
 
 test('edits with slack, copy, groups, layers and later steps', async ({ page }) => {
