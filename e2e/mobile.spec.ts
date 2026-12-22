@@ -77,7 +77,7 @@ test.describe('on a phone', () => {
   test('the sheet fits the screen', async ({ page }) => {
     await page.goto('/')
     await page.getByRole('button', { name: 'Sheet' }).click()
-    const paper = (await page.locator('.paper').boundingBox())!
+    const paper = (await page.locator('.paper').first().boundingBox())!
     expect(paper.width).toBeLessThanOrEqual(page.viewportSize()!.width)
   })
 })

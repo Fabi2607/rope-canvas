@@ -10,7 +10,7 @@ it('reads back exactly what it wrote', () => {
 it('explains files it cannot open', () => {
   expect(() => parseFile('nope')).toThrow('not a RopeCanvas project')
   expect(() => parseFile('{"format":"other"}')).toThrow('not a RopeCanvas project')
-  expect(() => parseFile(toFile(zRigExample()).replace('"version": 2', '"version": 99'))).toThrow('newer version')
+  expect(() => parseFile(toFile(zRigExample()).replace(/"version": \d+/, '"version": 99'))).toThrow('newer version')
   expect(() => parseFile(JSON.stringify({ format: 'ropecanvas', version: 1, design: { steps: [{ items: [{ type: 'gear', kind: 'pulley' }] }] } }))).toThrow('valid position')
 })
 it('repairs missing or unsafe optional values', () => {
@@ -32,4 +32,27 @@ it('ignores an unsafe knot colour', () => {
   const g = { type: 'gear', kind: 'butterfly', x: 0, y: 0, color: 'url(http://x)' }
   const d = parseFile(JSON.stringify({ format: 'ropecanvas', version: 2, design: { steps: [{ items: [g] }] } }))
   expect(d.steps[0].items[0]).not.toHaveProperty('color')
+})
+it('reads back a bundle of documents, designs and releases', async () => {
+  const { approve, newBlock, newDoc } = await import('./documents')
+  const { parseLibrary, toBundle } = await import('./file-format')
+  const d = { ...zRigExample(), language: 'en' as const, translations: { de: { title: 'Flaschenzug' } } }
+  const notice = { ...newDoc('notice'), languages: ['en' as const, 'de' as const], title: { en: 'Hauling', de: 'Aufziehen' },
+    blocks: [newBlock('heading'), { ...newBlock('figure', { design: d.id, step: d.steps[0].id }) }, { type: 'callout' as const, id: 'w', tone: 'warning' as const, text: { en: 'Check', de: 'Prüfen' } }, newBlock('table'), newBlock('pageBreak')] }
+  const { doc, releases } = approve({ designs: [d], docs: [notice], releases: [] }, notice, 'Lead')
+  const lib = { designs: [d], docs: [doc], releases }
+  expect(parseLibrary(toBundle(lib))).toEqual(JSON.parse(JSON.stringify(lib)))
+  // A single design opens as a library of one, and a bundle is not taken for a design.
+  expect(parseLibrary(toFile(d)).designs).toHaveLength(1)
+  expect(() => parseFile(toBundle(lib))).toThrow('holds documents')
+})
+it('drops unknown languages and unsafe document values', async () => {
+  const { parseLibrary } = await import('./file-format')
+  const lib = parseLibrary(JSON.stringify({ format: 'ropecanvas', version: 3, documents: [{ languages: ['xx', 'de', 'de'], title: { en: 'A', fr: 'B', de: 5 }, blocks: [{ type: 'figure', ref: { design: 'x', step: 'y', pin: -2 }, crop: { x: 0, y: 0, w: -1, h: 3 } }, { type: 'callout', tone: 'shout' }] }] }))
+  const [doc] = lib.docs
+  expect(doc.languages).toEqual(['de'])
+  expect(doc.title).toEqual({ en: 'A' })
+  expect(doc.blocks[0]).toEqual({ type: 'figure', id: expect.any(String), ref: { design: 'x', step: 'y' }, caption: {} })
+  expect(doc.blocks[1]).toMatchObject({ tone: 'note' })
+  expect(() => parseLibrary(JSON.stringify({ format: 'ropecanvas', version: 3, documents: [{ blocks: [{ type: 'video' }] }] }))).toThrow('unknown document part')
 })

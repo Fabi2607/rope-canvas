@@ -1,7 +1,8 @@
+import type { Doc, Library, Release } from '../model/documents'
 import { upgrade } from '../model/file-format'
 import type { Design } from '../model/types'
 
-/** Local storage for designs and their earlier versions. Nothing leaves the device. */
+/** Local storage for designs and their earlier versions, documents, and releases of both. Nothing leaves the device. */
 
 export interface Version { key: number; designId: string; saved: number; design: Design }
 const KEEP_VERSIONS = 20
@@ -10,12 +11,23 @@ let opening: Promise<IDBDatabase> | null = null
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('rope-canvas-studio', 1)
-    req.onupgradeneeded = () => {
-      req.result.createObjectStore('designs', { keyPath: 'id' })
-      req.result.createObjectStore('versions', { keyPath: 'key', autoIncrement: true }).createIndex('designId', 'designId')
+    const req = indexedDB.open('rope-canvas-studio', 2)
+    req.onupgradeneeded = (e) => {
+      const db = req.result
+      if (e.oldVersion < 1) {
+        db.createObjectStore('designs', { keyPath: 'id' })
+        db.createObjectStore('versions', { keyPath: 'key', autoIncrement: true }).createIndex('designId', 'designId')
+      }
+      if (e.oldVersion < 2) {
+        db.createObjectStore('documents', { keyPath: 'id' })
+        db.createObjectStore('releases', { keyPath: ['of', 'id', 'number'] }).createIndex('item', ['of', 'id'])
+      }
     }
-    req.onsuccess = () => resolve(req.result)
+    req.onsuccess = () => {
+      // A newer version of the app in another tab needs to upgrade: step aside, and open again when next needed.
+      req.result.onversionchange = () => { req.result.close(); opening = null }
+      resolve(req.result)
+    }
     req.onerror = () => reject(req.error)
   }).catch((e) => { opening = null; throw e })
   return opening
@@ -70,4 +82,60 @@ export async function saveVersion(design: Design): Promise<void> {
 export async function listVersions(designId: string): Promise<Version[]> {
   const all: Version[] = await result((await open()).transaction('versions').objectStore('versions').index('designId').getAll(designId))
   return all.reverse().map((v) => ({ ...v, design: upgrade(v.design) }))
+}
+
+export async function saveDoc(doc: Doc): Promise<void> {
+  const tx = (await open()).transaction('documents', 'readwrite')
+  tx.objectStore('documents').put(doc)
+  await finished(tx)
+}
+export async function loadDoc(id: string): Promise<Doc | undefined> {
+  return result((await open()).transaction('documents').objectStore('documents').get(id))
+}
+/** Most recently changed first. */
+export async function listDocs(): Promise<Doc[]> {
+  const all: Doc[] = await result((await open()).transaction('documents').objectStore('documents').getAll())
+  return all.sort((a, b) => b.updated - a.updated)
+}
+/** Deletes a document. Its releases stay: handbooks may be pinned to them. */
+export async function deleteDoc(id: string): Promise<void> {
+  const tx = (await open()).transaction('documents', 'readwrite')
+  tx.objectStore('documents').delete(id)
+  await finished(tx)
+}
+
+/** Releases are never changed once made; one with the same number is kept as it is. */
+export async function saveReleases(releases: Release[]): Promise<void> {
+  const tx = (await open()).transaction('releases', 'readwrite')
+  const store = tx.objectStore('releases')
+  for (const r of releases) store.add(r).onerror = (e) => { e.preventDefault(); e.stopPropagation() }
+  await finished(tx)
+}
+export async function listReleases(of?: Release['of'], id?: string): Promise<Release[]> {
+  const store = (await open()).transaction('releases').objectStore('releases')
+  const all: Release[] = await result(of && id ? store.index('item').getAll([of, id]) : store.getAll())
+  return all.map((r) => (r.of === 'design' ? { ...r, design: upgrade(r.design) } : r)).sort((a, b) => a.number - b.number)
+}
+
+/** Everything stored, for documents to look up what they use. */
+export async function loadLibrary(): Promise<Library> {
+  const [designs, docs, releases] = await Promise.all([listDesigns(), listDocs(), listReleases()])
+  return { designs, docs, releases }
+}
+
+/**
+ * Stores a bundle read from a file. A design or document already here is replaced only by a newer copy, so opening an
+ * old file never loses edits. Releases are added; ones already here stay as they are.
+ */
+export async function importLibrary(lib: Library): Promise<void> {
+  const [designs, docs] = await Promise.all([listDesigns(), listDocs()])
+  const newer = <T extends { id: string; updated: number }>(here: T[], item: T) => {
+    const old = here.find((h) => h.id === item.id)
+    return !old || old.updated < item.updated
+  }
+  const tx = (await open()).transaction(['designs', 'documents'], 'readwrite')
+  for (const d of lib.designs) if (newer(designs, d)) tx.objectStore('designs').put(d)
+  for (const d of lib.docs) if (newer(docs, d)) tx.objectStore('documents').put(d)
+  await finished(tx)
+  await saveReleases(lib.releases)
 }

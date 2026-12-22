@@ -14,7 +14,7 @@ test('the public build contains no third-party content', () => {
   const all = files.map((f) => readFileSync(`${f.parentPath}/${f.name}`, 'utf8')).join('\n')
   expect(files.length).toBeGreaterThan(5)
   expect(all).toContain('Bobbin descender')
-  for (const word of [/petzl/i, /handbook/i, /tech tip/i, /\b(stop descender|maestro|croll|traxion|tandem|freino|william|attache|vulcan|oxan|triact)\b/i]) expect(all.match(word)?.[0]).toBeUndefined()
+  for (const word of [/petzl/i, /rescue handbook/i, /tech tip/i, /\b(stop descender|maestro|croll|traxion|tandem|freino|william|attache|vulcan|oxan|triact)\b/i]) expect(all.match(word)?.[0]).toBeUndefined()
   // Titles of the cases and names of the products, whatever is added later.
   for (const c of CASES) expect(all.includes(c.design.title) && c.design.title.length > 8, c.design.title).toBe(false)
   for (const p of PETZL) expect(all.includes(p.id), p.id).toBe(false)
