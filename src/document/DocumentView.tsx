@@ -384,6 +384,8 @@ export const Parts = ({ title, rows, where }: { title: string; rows: (PartRow & 
 
 /** No picture is shown taller than this, in millimetres. */
 const PICTURE_HEIGHT = 150
+/** Nor larger than its pixels allow, sharp enough to read: 100 pixels to the inch. */
+const MM_PER_PIXEL = 25.4 / 100
 
 /**
  * One picture of a figure, cropped: a frame in the proportions of the part shown, with the whole picture moved and
@@ -395,7 +397,8 @@ function ShotView({ shown, c, alt }: { shown: Shown; c: Ctx; alt: string }) {
   const k = shown.crop ?? { left: 0, top: 0, right: 0, bottom: 0 }
   const w = 1 - k.left - k.right, h = 1 - k.top - k.bottom
   const aspect = (pic.width * w) / (pic.height * h)
-  const frame: CSSProperties = { aspectRatio: `${aspect}`, flexGrow: aspect, maxWidth: `${(PICTURE_HEIGHT * aspect).toFixed(2)}mm` }
+  const most = Math.min(PICTURE_HEIGHT * aspect, pic.width * w * MM_PER_PIXEL)
+  const frame: CSSProperties = { aspectRatio: `${aspect}`, flexGrow: aspect, maxWidth: `${most.toFixed(2)}mm` }
   const image: CSSProperties = { width: `${100 / w}%`, left: `${(-100 * k.left) / w}%`, top: `${(-100 * k.top) / h}%` }
   return <span className="shot" style={frame}><img src={pic.src} alt={alt} width={pic.width} height={pic.height} style={image} /></span>
 }

@@ -7,6 +7,8 @@ import { DocumentView } from './DocumentView'
 // A 1 × 1 PNG.
 const src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
 const pic: Picture = { id: pictureId(src), src, width: 1, height: 1 }
+// As the library would hold a photo: what matters here is its size in pixels.
+const photo: Picture = { id: 'p-photo', src, width: 3000, height: 2000 }
 
 const chapter: Doc = {
   ...newDoc('notice', 'de'), id: 'ch', title: { de: 'Fixpunkte in Höhlen' },
@@ -20,11 +22,11 @@ const chapter: Doc = {
     ] },
     { type: 'picture', id: 'tree', pictures: [{ picture: pic.id }], caption: { de: 'Dicke Bäume als Fixpunkte' }, credit: 'Erika Mustermann', width: 'half' },
     { type: 'picture', id: 'lost', pictures: [{ picture: 'p-nowhere' }], caption: {}, credit: '', width: 'full' },
-    { type: 'picture', id: 'pair', pictures: [{ picture: pic.id, crop: { left: 0.5, top: 0, right: 0, bottom: 0.25 } }, { picture: pic.id }], caption: { de: 'Zwei' }, credit: '', width: 'full' },
+    { type: 'picture', id: 'pair', pictures: [{ picture: photo.id, crop: { left: 0.5, top: 0, right: 0, bottom: 0.5 } }, { picture: pic.id }], caption: { de: 'Zwei' }, credit: '', width: 'full' },
     { type: 'list', id: 'steps', ordered: true, items: [{ text: { de: 'Erkunden' }, level: 0 }, { text: { de: 'Einbauen' }, level: 0 }] },
   ],
 }
-const lib: Library = { designs: [], docs: [chapter], releases: [], pictures: [pic] }
+const lib: Library = { designs: [], docs: [chapter], releases: [], pictures: [pic, photo] }
 const html = (doc: Doc, l: Library) => renderToStaticMarkup(<DocumentView doc={doc} lib={l} lang="de" />)
 
 describe('pictures, lists and facts', () => {
@@ -41,8 +43,11 @@ describe('pictures, lists and facts', () => {
     const out = html(chapter, lib)
     expect(out).toContain(`<img src="${src}" alt="Dicke Bäume als Fixpunkte" width="1" height="1" style="width:100%;left:0%;top:0%"/>`)
     // A crop: the frame has the proportions of what is left, the picture is moved and scaled inside it.
-    expect(out).toContain('<span class="shot" style="aspect-ratio:0.6666666666666666;flex-grow:0.6666666666666666;max-width:100.00mm"><img src="')
-    expect(out).toContain('alt="Zwei (1)" width="1" height="1" style="width:200%;left:-100%;top:0%"/>')
+    // Half of 3000 × 2000 across, half down: 1500 × 1000 pixels, at most 150 mm high.
+    expect(out).toContain('<span class="shot" style="aspect-ratio:1.5;flex-grow:1.5;max-width:225.00mm"><img src="')
+    expect(out).toContain('alt="Zwei (1)" width="3000" height="2000" style="width:200%;left:-100%;top:0%"/>')
+    // A picture of a few pixels is not blown up past 100 pixels to the inch: this one is a quarter millimetre.
+    expect(out).toContain('<span class="shot" style="aspect-ratio:1;flex-grow:1;max-width:0.25mm"><img src="${src}" alt="Zwei (2)"'.replace('${src}', src))
     expect(out).toContain('alt="Zwei (2)"')
     expect(out).toMatch(/<b>Abb\. 1<\/b> Dicke Bäume als Fixpunkte <span class="credit">\(Bild: Erika Mustermann\)<\/span>/)
     expect(out).toContain('Bild fehlt')
