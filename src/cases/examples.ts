@@ -56,7 +56,7 @@ function noticeOf(group: string, here: Example[]): DocExample {
       { type: 'method', id: `m${i}`, design: designs[i].id },
     ]),
   ]
-  const doc: Doc = { id, kind: 'notice', title: { en: group }, languages: ['en'], blocks, updated: 0, meta: { author: 'RopeCanvas example', revision: '', status: 'draft', approvedBy: '', validFrom: '' } }
+  const doc: Doc = { id, kind: 'notice', title: { en: group }, languages: ['en'], blocks, updated: 0, meta: { author: 'RopeCanvas example', revision: '', status: 'draft', approvedBy: '', validFrom: '', organisation: '' } }
   return { id, title: group, kind: 'notice', source: sources.length === 1 ? sources[0] : here[0].source, root: id, lib: { designs, docs: [doc], releases: [], pictures: [] } }
 }
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { styleKey, type PackStyle } from '../model/packs'
+import { styleKey, type ChapterPage, type PackStyle } from '../model/packs'
 import { styleCss } from './style-css'
 
 /**
@@ -7,6 +7,9 @@ import { styleCss } from './style-css'
  * on the same A4 pages, so a document changes style without changing its words or figures. Its CSS is scoped to
  * `.document.style-<class>`. Two are built in; content packs add more (`installStyles`).
  */
+/** The kinds of page a document has: a handbook's front cover, the first page, the page a chapter starts on, any other. */
+export type PageKind = 'cover' | 'first' | 'chapter' | 'later'
+
 export interface DocStyle {
   id: string
   name: string
@@ -14,11 +17,15 @@ export interface DocStyle {
   about: string
   /** The CSS class suffix. */
   className: string
-  /** Drawn behind the page's content, in millimetres on the A4 page (viewBox 0 0 210 297). Pages count from 0. */
-  backdrop?: (page: number, pages: number) => ReactNode
+  /** Drawn behind the page's content, in millimetres on the A4 page (viewBox 0 0 210 297). */
+  backdrop?: (page: PageKind) => ReactNode
   logo?: PackStyle['logo']
   /** Page margins in millimetres; the built-in styles use the app's 14 mm all round. */
   page?: PackStyle['page']
+  /** The logo's height on a handbook's front cover, in millimetres. */
+  coverLogo?: number
+  /** What a chapter's first page holds with its title; its text starts on the next page. */
+  chapterPage?: ChapterPage
   /** The content pack it comes from. */
   pack?: string
 }
@@ -40,8 +47,12 @@ export function installStyles(list: { pack: string; style: PackStyle }[]): void 
   const from = list.map(({ pack, style: s }): DocStyle & { css: string } => {
     const id = styleKey(pack, s.id), className = id.replace('.', '--')
     return {
-      id, className, name: s.name, about: s.about, pack, logo: s.logo, page: s.page, css: styleCss(className, s),
-      backdrop: s.backdrop && ((page) => markup(page === 0 ? s.backdrop!.first : (s.backdrop!.later ?? s.backdrop!.first))),
+      id, className, name: s.name, about: s.about, pack, logo: s.logo, page: s.page, css: styleCss(className, s), coverLogo: s.cover?.logoHeight, chapterPage: s.chapters?.page,
+      backdrop: s.backdrop && ((page) => {
+        const { first, later, cover, chapter } = s.backdrop!
+        const art = { first, later: later ?? first, cover: cover ?? first, chapter: chapter ?? later ?? first }
+        return markup(art[page])
+      }),
     }
   })
   STYLES = [...BUILT_IN, ...from]

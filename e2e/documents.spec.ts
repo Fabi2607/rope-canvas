@@ -489,18 +489,26 @@ test('lays a handbook out in another style, one from a content pack among them',
   const h1 = paper(page).locator('h1')
   await expect(h1).toHaveCSS('color', 'rgb(42, 111, 151)')
   const px = async (l: import('@playwright/test').Locator, prop: string) => parseFloat(await l.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop))
-  expect(await px(h1, 'font-size')).toBeCloseTo((22 * 96) / 72, 2)
+  // The title is on the handbook's front cover, larger than a notice's.
+  expect(await px(h1, 'font-size')).toBeCloseTo((37 * 96) / 72, 2)
   await expect(paper(page).locator('.paragraph').first()).toHaveCSS('font-family', /Arial/)
-  await expect(paper(page).locator('.doc-head')).toHaveCSS('border-bottom-style', 'none')
+  await expect(paper(page).locator('.cover-head')).toHaveCSS('border-top-style', 'none')
   await expect(paper(page).locator('.chapter-no').first()).toHaveCSS('color', 'rgb(42, 111, 151)')
   await expect(paper(page).locator('.block-figure figcaption').first()).toHaveCSS('color', 'rgb(42, 111, 151)')
   // The pack's margins: 20 mm at the top, 15 mm at the right.
   const first = paper(page).locator('.paper').first()
   expect(await px(first, 'padding-top')).toBeCloseTo((20 * 96) / 25.4, 1)
   expect(await px(first, 'padding-right')).toBeCloseTo((15 * 96) / 25.4, 1)
-  // The logo at the top right, with its clear zone below.
-  const row = first.locator('.doc-logo-row.right')
-  expect(await px(row.locator('img'), 'height')).toBeCloseTo((15 * 96) / 25.4, 1)
+  // The logo at the top right of the cover, larger than on a notice, with its clear zone below.
+  const row = first.locator('.cover-top.right')
+  expect(await px(row.locator('img'), 'height')).toBeCloseTo((24 * 96) / 25.4, 1)
+  // The organisation shares the top row; a cover picture with its credit goes under it.
+  await panel(page).getByLabel('Organisation').fill('Rescue team North')
+  await expect(row.locator('.organisation')).toHaveText('Rescue team North')
+  await panel(page).getByLabel('Cover picture file').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: await paper(page).locator('figure').first().screenshot() })
+  await panel(page).getByLabel('Cover picture by').fill('A. Member')
+  await expect(first.locator('.cover-picture figcaption')).toHaveText('Picture: A. Member')
+  expect(await px(first.locator('.cover-picture'), 'height')).toBeCloseTo((150 * 96) / 25.4, 1)
   const pages = await paper(page).locator('.paper').count()
   await expect(paper(page).locator('.backdrop svg')).toHaveCount(pages)
   // Every page still fits: nothing runs past the bottom margin.
@@ -512,9 +520,10 @@ test('lays a handbook out in another style, one from a content pack among them',
   await saved(page)
   await shot(page, 'style-team')
 
-  // The style is kept with the document.
+  // The style is kept with the document, and so is the cover.
   await page.reload()
   await expect(paper(page)).toHaveClass(/style-team-test--team/)
+  await expect(paper(page).locator('.cover-picture img')).toBeVisible()
 })
 
 test.describe('on a phone', () => {

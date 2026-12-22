@@ -195,6 +195,10 @@ h2:first-child { margin-top: 0; }
 .style-classic .paper h2, .style-classic .paper caption, .style-classic .document .heading { font-weight: 700; }
 .style-classic .callout, .style-classic .callout.warning, .style-classic .callout.tip { border: 0.3mm solid #1d2329; border-left-width: 1.2mm; background: #fff; }
 .style-classic .callout > b, .style-classic .callout.warning > b, .style-classic .callout.tip > b { color: #1d2329; }
+.document.style-classic .chapter.opener, .style-classic .paper.page-cover .cover-head { border-width: 0.3mm; }
+.document.style-classic .chapter.opener .chapter-no { font-weight: 400; }
+.style-classic .paper.page-cover .cover-head { text-align: center; padding-top: 10mm; }
+.style-classic .paper.page-cover h1 { font-weight: 400; }
 .style-classic .figures figcaption b { background: #fff; color: #1d2329; border: 0.3mm solid #1d2329; }
 .piece, .head-wrap { display: flow-root; }
 /* Extra space before a piece counts only after another piece on the page, as pagination counts it. */
@@ -202,6 +206,24 @@ h2:first-child { margin-top: 0; }
 .piece > .notes { margin-top: 0; }
 .piece > .parts { margin-top: 2mm; }
 .document .chapter { font-size: 17pt; margin: 9mm 0 0; padding-bottom: 2mm; border-bottom: 0.4mm solid var(--line); break-after: avoid; }
+/* A handbook's chapter starts a page with an opener: a large number over the title, low on the page. */
+.document .chapter.opener { margin: 30mm 0 3mm; padding-bottom: 4mm; font-size: 24pt; line-height: 1.15; border-bottom: 0.8mm solid var(--doc-accent); }
+.document .chapter.opener .chapter-no { display: block; margin: 0 0 3mm; font-size: 60pt; line-height: 1; }
+/* A handbook's front cover: the logo at the top, the title a third of the way down under a band, the release line under it. */
+.paper.page-cover .cover-head { margin-top: 70mm; padding-top: 7mm; border-top: 2.5mm solid var(--doc-accent); }
+.paper.page-cover h1 { font-size: 36pt; line-height: 1.1; }
+.paper.page-cover .cover-head p { margin-top: 7mm; color: var(--soft); font-size: 12pt; }
+/* The organisation and the logo share the cover's top row, on opposite sides; a cover picture fills the width below it. */
+.paper.page-cover { --cover-picture: 150mm; }
+.page-cover .cover-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10mm; }
+.page-cover .cover-top.left { flex-direction: row-reverse; }
+.page-cover .cover-top .organisation { font-size: 10pt; line-height: 1.2; white-space: pre-line; }
+.page-cover .cover-top.left .organisation { text-align: right; }
+.page-cover .cover-top .doc-logo { flex: none; }
+.page-cover .cover-picture { position: relative; height: var(--cover-picture); margin: 0; overflow: hidden; }
+.page-cover .cover-picture img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.page-cover .cover-picture .credit { position: absolute; right: 0; bottom: 0; padding: 0.8mm 2mm; background: #ffffffcc; font-size: 7pt; }
+.paper.page-cover.with-picture .cover-head { margin-top: 2mm; }
 .document .heading { margin-bottom: 0; break-after: avoid; }
 .document h2.heading { font-size: 14pt; }
 .document h3.heading { font-size: 12pt; }
@@ -274,6 +296,7 @@ h2:first-child { margin-top: 0; }
 .add-list { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .add-list button { text-align: left; }
 .doc-panel h2 { margin-top: 0; }
+.doc-panel h3 { margin: 16px 0 8px; font-size: 13px; }
 .doc-panel .slot { margin: 0 0 10px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
 .doc-panel .picture-slot { margin: 0 0 10px; }
 .doc-panel .picture-preview { display: block; max-width: 100%; max-height: 180px; margin: 0 0 8px; border: 1px solid var(--line); border-radius: 4px; }

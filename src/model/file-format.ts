@@ -9,8 +9,9 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 5: documents may hold a glossary, and text may hold cross-references.
  * 6: documents may name the style they are laid out in.
  * 7: documents may hold pictures, lists and facts; a bundle holds the pictures they show.
+ * 8: documents may name their organisation, and a handbook may have a cover picture.
  */
-export const FILE_VERSION = 7
+export const FILE_VERSION = 8
 
 export const toFile = (design: Design): string =>
   JSON.stringify({ format: 'ropecanvas', version: FILE_VERSION, design }, null, 1)
@@ -206,9 +207,13 @@ function parseDoc(v: unknown): Doc {
   return {
     id: str(v.id) || newId(), kind: oneOf(v.kind, ['notice', 'handbook'] as const, 'notice'), title: words(v.title),
     languages: languages.length ? languages : [lang(undefined, 'en')], blocks: v.blocks.map(parseBlock),
-    meta: { author: str(m.author), revision: str(m.revision), status: oneOf(m.status, ['draft', 'approved'] as const, 'draft'), approvedBy: str(m.approvedBy), validFrom: str(m.validFrom) },
+    meta: {
+      author: str(m.author), revision: str(m.revision), status: oneOf(m.status, ['draft', 'approved'] as const, 'draft'), approvedBy: str(m.approvedBy), validFrom: str(m.validFrom),
+      organisation: str(m.organisation),
+    },
     updated: num(v.updated, Date.now()),
     ...(typeof v.style === 'string' && v.style ? { style: v.style } : {}),
+    ...(isObj(v.cover) ? { cover: { ...(str(v.cover.picture) ? { picture: str(v.cover.picture) } : {}), credit: str(v.cover.credit) } } : {}),
   }
 }
 
