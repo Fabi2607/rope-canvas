@@ -18,7 +18,7 @@ export function ReleaseDialog({ onClose }: { onClose: () => void }) {
     if (!ref.current!.open) ref.current!.showModal()
     listReleases('design', d.id).then((r) => setReleases(r.sort((a, b) => b.number - a.number)), () => setReleases([]))
   }, [d.id])
-  const lib = { designs: [d], docs: [], releases: releases ?? [] }
+  const lib = { designs: [d], docs: [], releases: releases ?? [], pictures: [] }
   const next = releases && releaseDesign(lib, d, note.trim())
   const release = async () => {
     if (!next) return

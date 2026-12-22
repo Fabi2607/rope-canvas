@@ -91,18 +91,18 @@ describe('releases', () => {
   const notice: Doc = { ...newDoc(), blocks: [figure(a), { type: 'compare', id: 'c', figures: [{ ref: { design: a.id, step: a.steps[0].id }, caption: {} }, { ref: { design: b.id, step: b.steps[0].id }, caption: {} }] }] }
 
   it('follows the latest drawing until pinned', () => {
-    const lib: Library = { designs: [a], docs: [], releases: [] }
+    const lib: Library = { designs: [a], docs: [], releases: [], pictures: [] }
     expect(designFor(lib, a.id)).toEqual({ design: a, changed: false })
   })
   it('releases only what changed since its last release', () => {
-    const lib: Library = { designs: [a], docs: [], releases: [] }
+    const lib: Library = { designs: [a], docs: [], releases: [], pictures: [] }
     const r = releaseDesign(lib, a)!
     expect(r).toMatchObject({ of: 'design', id: a.id, number: 1 })
-    expect(releaseDesign({ ...lib, releases: [r] }, a)).toBeNull()
-    expect(releaseDesign({ ...lib, releases: [r] }, { ...a, updated: 2 })).toMatchObject({ number: 2 })
+    expect(releaseDesign({ ...lib, releases: [r], pictures: [] }, a)).toBeNull()
+    expect(releaseDesign({ ...lib, releases: [r], pictures: [] }, { ...a, updated: 2 })).toMatchObject({ number: 2 })
   })
   it('approves a document: releases its designs, pins every reference and releases itself', () => {
-    const lib: Library = { designs: [a, b], docs: [notice], releases: [] }
+    const lib: Library = { designs: [a, b], docs: [notice], releases: [], pictures: [] }
     const { doc, releases } = approve(lib, notice, 'Team lead', 'First issue', 100)
     expect(doc.meta).toMatchObject({ status: 'approved', approvedBy: 'Team lead' })
     expect(releases.map((r) => `${r.of} ${r.number}`)).toEqual(['design 1', 'design 1', 'doc 1'])
@@ -110,39 +110,39 @@ describe('releases', () => {
 
     // Editing the design afterwards leaves the approved figure as it was, and says it changed.
     const edited = { ...a, updated: 5, title: 'A, edited' }
-    const after: Library = { designs: [edited, b], docs: [doc], releases }
+    const after: Library = { designs: [edited, b], docs: [doc], releases, pictures: [] }
     expect(designFor(after, a.id, 1)).toMatchObject({ design: { title: 'A' }, changed: true })
     expect(designFor(after, b.id, 1).changed).toBe(false)
 
     // Approving again releases only the edited design.
     const again = approve(after, reopen(doc), 'Team lead', '', 200)
     expect(again.releases.map((r) => `${r.of} ${r.id === a.id ? 'A' : r.id === b.id ? 'B' : 'doc'} ${r.number}`)).toEqual(['design A 2', 'doc doc 2'])
-    expect(latestRelease({ ...after, releases: [...releases, ...again.releases] }, 'doc', doc.id)).toBe(2)
+    expect(latestRelease({ ...after, releases: [...releases, ...again.releases], pictures: [] }, 'doc', doc.id)).toBe(2)
   })
   it('makes an edited approved document a draft again', () => {
     const d: Doc = { ...newDoc(), meta: { ...newDoc().meta, status: 'approved' } }
     expect(reopen(d).meta.status).toBe('draft')
   })
   it('finds figures changed since release, and lets them follow the current drawing again', () => {
-    const lib: Library = { designs: [a, b], docs: [notice], releases: [] }
+    const lib: Library = { designs: [a, b], docs: [notice], releases: [], pictures: [] }
     const { doc, releases } = approve(lib, notice, 'Lead', '', 100)
-    const after: Library = { designs: [{ ...a, updated: 5 }, b], docs: [doc], releases }
+    const after: Library = { designs: [{ ...a, updated: 5 }, b], docs: [doc], releases, pictures: [] }
     const changed = changedRefs(after, doc)
     expect(changed.map((r) => r.block)).toEqual([doc.blocks[0].id, 'c'])
     expect(changedRefs(after, followCurrent(doc, 'c')).map((r) => r.block)).toEqual([doc.blocks[0].id])
     const all = followCurrent(doc)
     expect(designRefs(all).every((r) => r.pin === undefined)).toBe(true)
     expect(changedRefs(after, all)).toEqual([])
-    expect(releasesOf({ ...after, releases: [...releases, ...approve(after, all, 'Lead', '', 200).releases] }, 'doc', doc.id).map((r) => r.number)).toEqual([2, 1])
+    expect(releasesOf({ ...after, releases: [...releases, ...approve(after, all, 'Lead', '', 200).releases], pictures: [] }, 'doc', doc.id).map((r) => r.number)).toEqual([2, 1])
   })
   it('lists blocks without a drawing before approving', () => {
     const empty = newBlock('figure')
     const gone: Block = { type: 'method', id: 'm', design: 'deleted' }
     const d: Doc = { ...notice, blocks: [...notice.blocks, empty, gone] }
-    expect(missingRefs({ designs: [a, b], docs: [], releases: [] }, d)).toEqual([empty.id, 'm'])
+    expect(missingRefs({ designs: [a, b], docs: [], releases: [], pictures: [] }, d)).toEqual([empty.id, 'm'])
   })
   it('falls back to the latest drawing when a pinned release is missing', () => {
-    expect(designFor({ designs: [a], docs: [], releases: [] }, a.id, 3)).toEqual({ design: a, changed: false })
+    expect(designFor({ designs: [a], docs: [], releases: [], pictures: [] }, a.id, 3)).toEqual({ design: a, changed: false })
   })
 })
 
@@ -150,10 +150,10 @@ describe('bundles', () => {
   it('holds a handbook, its notices, the designs they use and their pinned releases', () => {
     const a = design('A'), b = design('B'), unused = design('Unused')
     const notice: Doc = { ...newDoc(), blocks: [figure(a)] }
-    const lib0: Library = { designs: [a, b, unused], docs: [notice], releases: [] }
+    const lib0: Library = { designs: [a, b, unused], docs: [notice], releases: [], pictures: [] }
     const { doc: approved, releases } = approve(lib0, notice, 'Lead')
     const handbook: Doc = { ...newDoc('handbook'), blocks: [{ type: 'include', id: 'i', doc: notice.id, pin: 1 }, { type: 'method', id: 'm', design: b.id }] }
-    const lib: Library = { designs: [{ ...a, updated: 9 }, b, unused], docs: [approved, handbook], releases }
+    const lib: Library = { designs: [{ ...a, updated: 9 }, b, unused], docs: [approved, handbook], releases, pictures: [] }
     const out = bundleOf(lib, handbook)
     expect(out.docs.map((d) => d.id).sort()).toEqual([handbook.id, notice.id].sort())
     expect(out.designs.map((d) => d.title).sort()).toEqual(['A', 'B'])
@@ -163,7 +163,7 @@ describe('bundles', () => {
   it('survives documents that include each other', () => {
     const x = newDoc(), y = newDoc()
     const a: Doc = { ...x, blocks: [{ type: 'include', id: '1', doc: y.id }] }, b: Doc = { ...y, blocks: [{ type: 'include', id: '2', doc: x.id }] }
-    expect(bundleOf({ designs: [], docs: [a, b], releases: [] }, a).docs).toHaveLength(2)
+    expect(bundleOf({ designs: [], docs: [a, b], releases: [], pictures: [] }, a).docs).toHaveLength(2)
   })
 })
 
@@ -173,7 +173,7 @@ describe('copying a bundle', async () => {
     const a = design('A')
     const notice: Doc = { ...newDoc(), blocks: [{ type: 'figure', id: 'f', caption: {}, ref: { design: a.id, step: a.steps[0].id, pin: 2 } }, { type: 'method', id: 'm', design: 'elsewhere' }] }
     const book: Doc = { ...newDoc('handbook'), blocks: [{ type: 'include', id: 'i', doc: notice.id, pin: 1 }], meta: { ...newDoc().meta, status: 'approved', approvedBy: 'Team' } }
-    const { lib, root } = copyOfBundle({ designs: [a], docs: [notice, book], releases: [] }, book.id)
+    const { lib, root } = copyOfBundle({ designs: [a], docs: [notice, book], releases: [], pictures: [] }, book.id)
     const [copyA] = lib.designs, [copyNotice, copyBook] = lib.docs
     expect([copyA.id, copyNotice.id, copyBook.id]).not.toContain(a.id)
     expect([copyNotice.id, copyBook.id]).not.toContain(notice.id)
@@ -193,11 +193,11 @@ describe('reading order', async () => {
     const a = design('A')
     const notice: Doc = { ...newDoc(), blocks: [figure(a), { type: 'compare', id: 'c', figures: [{ ref: { design: a.id, step: '' }, caption: {} }, { ref: { design: a.id, step: '' }, caption: {} }] }] }
     const book: Doc = { ...newDoc('handbook'), blocks: [newBlock('contents'), figure(a), { type: 'include', id: 'i', doc: notice.id }, { type: 'include', id: 'j', doc: 'gone' }] }
-    const order = readingOrder({ designs: [a], docs: [notice, book], releases: [] }, book)
+    const order = readingOrder({ designs: [a], docs: [notice, book], releases: [], pictures: [] }, book)
     expect(order.map((p) => (p.kind === 'chapter' ? `chapter ${p.number} ${p.doc ? 'found' : 'missing'}` : `${p.block.type} ${p.figures.join(',')}`)))
       .toEqual(['contents ', 'figure 1', 'chapter 1 found', 'figure 1.1', 'compare 1.2,1.3', 'chapter 2 missing'])
     // A notice on its own numbers its figures plainly.
-    expect(readingOrder({ designs: [a], docs: [notice], releases: [] }, notice).flatMap((p) => (p.kind === 'block' ? p.figures : []))).toEqual(['1', '2', '3'])
+    expect(readingOrder({ designs: [a], docs: [notice], releases: [], pictures: [] }, notice).flatMap((p) => (p.kind === 'block' ? p.figures : []))).toEqual(['1', '2', '3'])
     expect(new Set(order.map((p) => p.key)).size).toBe(order.length)
   })
   it('keeps cross-references pointing at their block when chapters move', async () => {
@@ -207,7 +207,7 @@ describe('reading order', async () => {
     const two: Doc = { ...newDoc(), blocks: [{ type: 'heading', id: 'h', level: 1, text: { en: 'Reset' } }, figure(a)] }
     const fig = two.blocks[1].id
     const book: Doc = { ...newDoc('handbook'), blocks: [{ type: 'paragraph', id: 'p', text: { en: `See ${refToken(fig)} and ${refToken('nowhere')}.` } }, { type: 'include', id: 'i1', doc: one.id }, { type: 'include', id: 'i2', doc: two.id }] }
-    const lib: Library = { designs: [a], docs: [one, two], releases: [] }
+    const lib: Library = { designs: [a], docs: [one, two], releases: [], pictures: [] }
     expect(targetsOf(readingOrder(lib, book)).get(fig)).toMatchObject({ kind: 'figure', numbers: ['2.1'] })
     const moved = { ...book, blocks: [book.blocks[0], book.blocks[2], book.blocks[1]] }
     expect(targetsOf(readingOrder(lib, moved)).get(fig)).toMatchObject({ numbers: ['1.1'] })
@@ -218,6 +218,6 @@ describe('reading order', async () => {
   it('shows a document that includes itself once', () => {
     const d = newDoc()
     const self: Doc = { ...d, blocks: [{ type: 'include', id: 'i', doc: d.id }, newBlock('paragraph')] }
-    expect(readingOrder({ designs: [], docs: [self], releases: [] }, self).map((p) => p.kind)).toEqual(['chapter', 'block'])
+    expect(readingOrder({ designs: [], docs: [self], releases: [], pictures: [] }, self).map((p) => p.kind)).toEqual(['chapter', 'block'])
   })
 })

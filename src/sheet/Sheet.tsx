@@ -18,7 +18,7 @@ export function Sheet() {
   const saveHtml = async () => {
     const doc = sheetOf(d)
     const title = doc.title[lang] || d.title || 'Sheet'
-    const html = await documentHtml(doc, { designs: [d], docs: [], releases: [] }, lang, title, { branding: d.sheet.branding, date: d.updated })
+    const html = await documentHtml(doc, { designs: [d], docs: [], releases: [], pictures: [] }, lang, title, { branding: d.sheet.branding, date: d.updated })
     download(`${slug(title)}${lang === (d.language ?? 'en') ? '' : `-${lang}`}.html`, new Blob([html], { type: 'text/html' }))
   }
   return (
@@ -39,7 +39,7 @@ export function Sheet() {
         <button className="wide" onClick={() => void saveHtml()}>Save as a web page</button>
       </aside>
       <div className="desk" ref={desk}>
-        <DocumentView doc={sheetOf(d)} lib={{ designs: [d], docs: [], releases: [] }} lang={lang} options={{ branding: d.sheet.branding, date: d.updated, markUntranslated: translating(s) }} style={fit < 1 ? { zoom: fit } : undefined} />
+        <DocumentView doc={sheetOf(d)} lib={{ designs: [d], docs: [], releases: [], pictures: [] }} lang={lang} options={{ branding: d.sheet.branding, date: d.updated, markUntranslated: translating(s) }} style={fit < 1 ? { zoom: fit } : undefined} />
       </div>
     </main>
   )

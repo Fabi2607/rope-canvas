@@ -24,7 +24,7 @@ const notice: Doc = {
     { type: 'equipment', id: 'eq' },
   ],
 }
-const lib: Library = { designs: [de], docs: [notice], releases: [] }
+const lib: Library = { designs: [de], docs: [notice], releases: [], pictures: [] }
 const html = (doc: Doc, l: Library, lang: 'en' | 'de', screen = false, runningHeader = false) =>
   renderToStaticMarkup(<DocumentView doc={doc} lib={l} lang={lang} options={{ screen, runningHeader }} />)
 
@@ -47,7 +47,7 @@ describe('document view', () => {
   })
   it('marks figures changed since release on screen only', () => {
     const { doc, releases } = approve(lib, notice, 'Chief')
-    const later: Library = { designs: [{ ...de, updated: de.updated + 1 }], docs: [doc], releases }
+    const later: Library = { designs: [{ ...de, updated: de.updated + 1 }], docs: [doc], releases, pictures: [] }
     expect(html(doc, later, 'en', true)).toContain('Changed since release')
     expect(html(doc, later, 'en')).not.toContain('Changed since release')
     expect(html(doc, later, 'en')).toContain('Approved by Chief')
@@ -73,7 +73,7 @@ describe('document view', () => {
     const sheet = sheetOf(d)
     expect(sheet.blocks.map((b) => b.type)).toEqual(['method', 'equipment'])
     expect(sheetOf({ ...d, sheet: { ...d.sheet, equipment: false } }).blocks.map((b) => b.type)).toEqual(['method'])
-    const out = html(sheet, { designs: [d], docs: [], releases: [] }, 'en')
+    const out = html(sheet, { designs: [d], docs: [], releases: [], pictures: [] }, 'en')
     expect(out).toContain('3:1 haul over an edge')
     expect(out).not.toContain('Fig.')
   })

@@ -1,9 +1,9 @@
-import type { Doc, Library, Release } from '../model/documents'
+import type { Doc, Library, Picture, Release } from '../model/documents'
 import type { Pack } from '../model/packs'
 import { upgrade } from '../model/file-format'
 import type { Design } from '../model/types'
 
-/** Local storage for designs and their earlier versions, documents, and releases of both. Nothing leaves the device. */
+/** Local storage for designs and their earlier versions, documents, releases of both, and pictures. Nothing leaves the device. */
 
 export interface Version { key: number; designId: string; saved: number; design: Design }
 const KEEP_VERSIONS = 20
@@ -12,7 +12,7 @@ let opening: Promise<IDBDatabase> | null = null
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('rope-canvas-studio', 3)
+    const req = indexedDB.open('rope-canvas-studio', 4)
     req.onupgradeneeded = (e) => {
       const db = req.result
       if (e.oldVersion < 1) {
@@ -24,6 +24,7 @@ function open(): Promise<IDBDatabase> {
         db.createObjectStore('releases', { keyPath: ['of', 'id', 'number'] }).createIndex('item', ['of', 'id'])
       }
       if (e.oldVersion < 3) db.createObjectStore('packs', { keyPath: 'id' })
+      if (e.oldVersion < 4) db.createObjectStore('pictures', { keyPath: 'id' })
     }
     req.onsuccess = () => {
       // A newer version of the app in another tab needs to upgrade: step aside, and open again when next needed.
@@ -121,8 +122,8 @@ export async function listReleases(of?: Release['of'], id?: string): Promise<Rel
 
 /** Everything stored, for documents to look up what they use. */
 export async function loadLibrary(): Promise<Library> {
-  const [designs, docs, releases] = await Promise.all([listDesigns(), listDocs(), listReleases()])
-  return { designs, docs, releases }
+  const [designs, docs, releases, pictures] = await Promise.all([listDesigns(), listDocs(), listReleases(), listPictures()])
+  return { designs, docs, releases, pictures }
 }
 
 /**
@@ -135,11 +136,23 @@ export async function importLibrary(lib: Library): Promise<void> {
     const old = here.find((h) => h.id === item.id)
     return !old || old.updated < item.updated
   }
-  const tx = (await open()).transaction(['designs', 'documents'], 'readwrite')
+  const tx = (await open()).transaction(['designs', 'documents', 'pictures'], 'readwrite')
   for (const d of lib.designs) if (newer(designs, d)) tx.objectStore('designs').put(d)
   for (const d of lib.docs) if (newer(docs, d)) tx.objectStore('documents').put(d)
+  // Named by their content, pictures never change: one already here is the same picture.
+  for (const p of lib.pictures) tx.objectStore('pictures').put(p)
   await finished(tx)
   await saveReleases(lib.releases)
+}
+
+/** Pictures that documents show. They are kept when a document is deleted: another document or a release may show them. */
+export async function listPictures(): Promise<Picture[]> {
+  return result((await open()).transaction('pictures').objectStore('pictures').getAll())
+}
+export async function savePicture(p: Picture): Promise<void> {
+  const tx = (await open()).transaction('pictures', 'readwrite')
+  tx.objectStore('pictures').put(p)
+  await finished(tx)
 }
 
 /** Content packs imported on this device, checked again when read (see `parsePack`). */

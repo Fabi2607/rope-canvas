@@ -96,7 +96,7 @@ export function ownDocExamples(drawings: Drawings): OwnDocExample[] {
 
   const designs = [zRig, tripod, dropLoop]
   return [
-    { id: 'example-tripod-notice', root: lowering.id, lib: { designs: [tripod], docs: [lowering], releases: [] } },
-    { id: 'example-handbook', root: handbook.id, lib: { designs, docs: [handbook, haulNotice, loopNotice, lowering], releases: [] } },
+    { id: 'example-tripod-notice', root: lowering.id, lib: { designs: [tripod], docs: [lowering], releases: [], pictures: [] } },
+    { id: 'example-handbook', root: handbook.id, lib: { designs, docs: [handbook, haulNotice, loopNotice, lowering], releases: [], pictures: [] } },
   ]
 }

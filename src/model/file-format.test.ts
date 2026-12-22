@@ -39,8 +39,8 @@ it('reads back a bundle of documents, designs and releases', async () => {
   const d = { ...zRigExample(), language: 'en' as const, translations: { de: { title: 'Flaschenzug' } } }
   const notice = { ...newDoc('notice'), style: 'classic', languages: ['en' as const, 'de' as const], title: { en: 'Hauling', de: 'Aufziehen' },
     blocks: [newBlock('heading'), { ...newBlock('figure', { design: d.id, step: d.steps[0].id }) }, { type: 'callout' as const, id: 'w', tone: 'warning' as const, text: { en: 'Check', de: 'Prüfen' } }, newBlock('table'), newBlock('pageBreak')] }
-  const { doc, releases } = approve({ designs: [d], docs: [notice], releases: [] }, notice, 'Lead')
-  const lib = { designs: [d], docs: [doc], releases }
+  const { doc, releases } = approve({ designs: [d], docs: [notice], releases: [], pictures: [] }, notice, 'Lead')
+  const lib = { designs: [d], docs: [doc], releases, pictures: [] }
   expect(parseLibrary(toBundle(lib))).toEqual(JSON.parse(JSON.stringify(lib)))
   // A single design opens as a library of one, and a bundle is not taken for a design.
   expect(parseLibrary(toFile(d)).designs).toHaveLength(1)
