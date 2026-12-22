@@ -162,11 +162,24 @@ export interface Loose {
 const led = (p: P3[], a: [number, number], b: [number, number]): P3[] => [[...a, 0], ...p, [...b, 0]]
 const PEG = { x: 0, y: 0, r: 5.6, out: [1, 0] as [number, number] }
 const bight = (centre: P3[]): P3[] => { const p = onABight(centre, LOOP, 2.5); return led(p, [last(p)[0] + 85, 8], [last(p)[0] + 85, 0]) }
+/**
+ * A figure-eight on a bight with `n` overhand knots in its tail, a little apart: the way some teams mark what a rope is
+ * for (one on a traction rope, two on a belay rope). The tail turns off the standing part to make room for them.
+ */
+const marked = (n: number): P3[] => {
+  const p = onABight(shift(EIGHT, 36), LOOP, 2.5), [x, y] = p[0], side = Math.sign(y) || 1
+  const at = (k: number) => x + 16 + 30 * k
+  const knots = Array.from({ length: n }, (_, k) => n - 1 - k).flatMap((k) => [...OVERHAND].reverse().map(([u, v, z]): P3 => [u + at(k), side * (10 + v), z]))
+  const tail = spline([[at(n - 1) + 22, side * 10, 0], ...knots, [x + 10, y + side * 4, 0], [x + 3, y, 0]])
+  return led([...tail.slice(0, -1), ...p], [at(n - 1) + 50, side * 10], [last(p)[0] + 160, 0])
+}
 /** Up and down from where each strand ends. */
 const upDown = (p: P3[]): P3[] => led(p, [p[0][0], p[0][1] + Math.sign(p[0][1]) * 50], [last(p)[0], last(p)[1] + Math.sign(last(p)[1]) * 50])
 
 export const LOOSE: Record<string, Loose> = {
   'eight-loop': { strands: [bight(shift(EIGHT, 36))], peg: PEG, eye: 13, keep: [9, 9] },
+  'eight-loop-marked': { strands: [marked(1)], peg: PEG, eye: 13, keep: [9, 9] },
+  'eight-loop-marked-twice': { strands: [marked(2)], peg: PEG, eye: 13, keep: [9, 9] },
   'overhand-loop': { strands: [bight(shift(OVERHAND, 33))], peg: PEG, eye: 13, keep: [9, 9] },
   bowline: { strands: [[...spline(BOWLINE), [130, 0, 0]]], peg: { ...PEG, x: -7 }, eye: 99, keep: [9, 9] },
   'slip-loop': { strands: [led(spline(SLIP), [118, -70], [140, 0])], peg: PEG, eye: 15, keep: [26, 9] },

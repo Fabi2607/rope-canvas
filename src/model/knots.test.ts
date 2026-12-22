@@ -48,6 +48,14 @@ describe('tightened knots are still the knots they claim to be', () => {
     expect(determinant(KNOTS['eight-stopper']!.path)).toBe(5)
     for (const h of halves(KNOTS['eight-loop']!.path)) expect(determinant(h)).toBe(5)
   })
+  it('figure of eight on a bight with one or two overhands in the tail', () => {
+    // The tail comes first: the eight and its overhands; then the standing part, the eight alone.
+    const [tail, standing] = halves(KNOTS['eight-loop-marked']!.path)
+    expect([determinant(tail), determinant(standing)]).toEqual([15, 5])
+    const [tail2, standing2] = halves(KNOTS['eight-loop-marked-twice']!.path)
+    expect([determinant(tail2), determinant(standing2)]).toEqual([45, 5])
+    expect(crossings(KNOTS['eight-loop-marked-twice']!.path)).toHaveLength(22)
+  })
   it('overhand in both strands of a bight', () => {
     for (const h of halves(KNOTS['overhand-loop']!.path)) expect(determinant(h)).toBe(3)
   })
