@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Scene } from '../draw/Scene'
 import { stepBox, viewBox } from '../export/render'
 import { REF, designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, targetsOf, type Target, textIn, type Block, type Doc, type FigureRef, type Library, type ListItem, type Placed, type Shown } from '../model/documents'
@@ -87,7 +87,8 @@ const marked = (c: Ctx, w: Words, doc: Doc) => fallback(c, c.lang === doc.langua
 const designMarked = (c: Ctx, d: Design, key: string, original: string) =>
   fallback(c, c.lang === (d.language ?? 'en') || !!d.translations?.[c.lang]?.[key], designWord(c, d, key, original))
 
-export function DocumentView({ doc, lib, lang, options = {}, style }: { doc: Doc; lib: Library; lang: Lang; options?: ViewOptions; style?: CSSProperties }) {
+/** Memoized: the editor keeps its props the same objects while nothing in them changes. */
+export const DocumentView = memo(function DocumentView({ doc, lib, lang, options = {}, style }: { doc: Doc; lib: Library; lang: Lang; options?: ViewOptions; style?: CSSProperties }) {
   const ref = useRef<HTMLElement>(null)
   // Pieces that start a page, from the last measurement. Until the page is laid out, everything is on one page.
   const [starts, setStarts] = useState<string[] | null>(null)
@@ -107,6 +108,8 @@ export function DocumentView({ doc, lib, lang, options = {}, style }: { doc: Doc
   const kindOf = (ps: DocPiece[], i: number): PageKind =>
     ps[0]?.placed.kind === 'chapter' && opens(ps[0].placed) ? 'chapter' : i === 0 && !cover ? 'first' : 'later'
   const c: Ctx = { ...base, pageOf: starts ? pageOf : undefined }
+  // What every cross-reference reads now: a piece that shows the same as before is not drawn again (`Piece`).
+  const refs = [...c.targets.keys()].map((id) => refLabel(c, id)).join('\n')
   const title = say(c, doc.title, doc) || c.words.untitled
   const m = doc.meta
   const about = options.date !== undefined
@@ -175,14 +178,14 @@ export function DocumentView({ doc, lib, lang, options = {}, style }: { doc: Doc
               <header className="doc-head"><h1>{title}</h1><p>{line}</p></header>
             </div>
           )}
-          {ps.map((p) => <PieceView key={p.key} p={p} c={c} order={order} />)}
+          {ps.map((p) => <Piece key={p.key} p={p} c={c} order={order} refs={refs} />)}
           {i === 0 && options.pick && order.length === 0 && <p className="empty-doc">Add a block from the outline to start.</p>}
           {options.branding && i === pages.length - 1 && <footer>{c.words.drawnWith}</footer>}
         </div>
       ))}
     </article>
   )
-}
+})
 
 /**
  * A part of the document that does not break across pages: a block, a chapter title, one row of a method, or one
@@ -257,7 +260,31 @@ function piecesOf(order: Placed[], c: Ctx, chapterPage?: ChapterPage): DocPiece[
   })
 }
 
-function PieceView({ p, c, order }: { p: DocPiece; c: Ctx; order: Placed[] }) {
+/** Blocks that sum up the whole document: drawn again whenever it is. */
+const SUMMARIES: Block['type'][] = ['contents', 'equipment', 'revisions']
+
+/** Whether two placings of a piece show the same, so that it need not be drawn again. */
+function samePiece(a: DocPiece, b: DocPiece): boolean {
+  const x = a.placed, y = b.placed
+  if (x.block !== y.block || x.doc !== y.doc || x.key !== y.key || a.lead !== b.lead || a.before !== b.before) return false
+  if (x.kind === 'chapter' || y.kind === 'chapter') return x.kind === 'chapter' && y.kind === 'chapter' && x.number === y.number && x.changed === y.changed
+  if (SUMMARIES.includes(x.block.type) || x.figures.join() !== y.figures.join() || x.chapter !== y.chapter) return false
+  if (a.points?.join() !== b.points?.join()) return false
+  const row = (p: DocPiece) => (p.part === undefined ? '' : p.part === 'notes' ? 'notes' : `${p.part.first}:${p.part.row.map((s) => s.id).join()}`)
+  return row(a) === row(b)
+}
+
+type PieceProps = { p: DocPiece; c: Ctx; order: Placed[]; refs: string }
+/**
+ * A piece, drawn again only when what it shows may have changed: its own block and numbers, the language, the view
+ * options, the drawings and pictures it may show, or what cross-references read. Typing in a long handbook's title
+ * otherwise drew every page anew on every key.
+ */
+const Piece = memo(PieceView, (a: PieceProps, b: PieceProps) =>
+  a.refs === b.refs && a.c.lang === b.c.lang && a.c.options === b.c.options && a.c.lib.designs === b.c.lib.designs &&
+  a.c.lib.releases === b.c.lib.releases && a.c.lib.pictures === b.c.lib.pictures && samePiece(a.p, b.p))
+
+function PieceView({ p, c, order }: PieceProps) {
   const { placed } = p
   const b = placed.kind === 'block' ? placed.block : null
   const view = b?.type === 'method' && p.part
@@ -285,7 +312,10 @@ function PlacedView({ p, order, c, lead }: { p: Placed; order: Placed[]; c: Ctx;
   }
   // Generated blocks cover the document they are in: in a chapter, that chapter.
   const at = p.key.slice(0, p.key.lastIndexOf('/') + 1)
-  return <BlockView b={p.block} doc={p.doc} figures={p.figures} order={at ? order.filter((x) => x.key.startsWith(at)) : order} c={c} lead={lead} />
+  // Only contents and equipment read the order, those in a chapter its part of it: filtering it for every block made
+  // laying out a long handbook quadratic.
+  const own = at && (p.block.type === 'contents' || p.block.type === 'equipment') ? order.filter((x) => x.key.startsWith(at)) : order
+  return <BlockView b={p.block} doc={p.doc} figures={p.figures} order={own} c={c} lead={lead} />
 }
 
 function BlockView({ b, doc, figures, order, c, lead }: { b: Block; doc: Doc; figures: string[]; order: Placed[]; c: Ctx; lead?: boolean }) {
