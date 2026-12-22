@@ -86,6 +86,7 @@ Each phase is its own branch, merged when it works and `npm run check` passes.
    Cross-references are `[[ref:<block id>]]` tokens in text, inserted from a list; each chapter starts a page.
 7. **Examples.** Our own sample notice and short handbook in every build; Petzl tech-tip notices from the existing case
    groups in the Petzl content part.
+   Done as one notice for each source and group of reference cases, built from the cases a build holds.
 
 ## Later
 

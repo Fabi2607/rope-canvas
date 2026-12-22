@@ -1,7 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Scene } from '../draw/Scene'
 import { stepBox, viewBox } from '../export/render'
-import { newDoc, textIn, type Doc } from '../model/documents'
+import type { DocExample } from '../cases/examples'
+import { copyOfBundle, newDoc, textIn, type Doc } from '../model/documents'
 import { FileError, parseFile, parseLibrary } from '../model/file-format'
 import { newDesign, newId } from '../model/ops'
 import type { Design } from '../model/types'
@@ -45,6 +46,12 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, currentDoc, tab: fir
 
   const open = async (d: Design) => { await onOpen(d); onClose() }
   const openDoc = async (d: Doc) => { await onOpenDoc(d); onClose() }
+  // A document example becomes the user's own: the document, its chapters and its drawings, with new ids.
+  const openExample = async (x: DocExample) => {
+    const { lib, root } = copyOfBundle(x.lib, x.root)
+    await importLibrary(lib)
+    await openDoc(lib.docs.find((d) => d.id === root)!)
+  }
   const importFile = async (f: File) => {
     try {
       const text = await f.text()
@@ -82,7 +89,7 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, currentDoc, tab: fir
         <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Project file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f) }} />
         <button onClick={() => ref.current!.close()}>Close</button>
       </div>
-      {tab === 'examples' && <Suspense fallback={<p className="hint">Loading examples…</p>}><ExamplesList onOpen={open} /></Suspense>}
+      {tab === 'examples' && <Suspense fallback={<p className="hint">Loading examples…</p>}><ExamplesList onOpen={open} onOpenDoc={openExample} /></Suspense>}
       {tab === 'mine' && <ul className="design-list">
         {designs?.map((d) => (
           <li key={d.id}>

@@ -321,6 +321,39 @@ export const releasesOf = (lib: Library, of: Release['of'], id: string): Release
 export const reopen = (d: Doc): Doc => (d.meta.status === 'approved' ? { ...d, meta: { ...d.meta, status: 'draft' } } : d)
 
 /**
+ * A copy of a bundle that is the user's own, such as an example: every design and document gets a new id, and the
+ * references follow. Releases stay behind, so the copy is a draft that shows the latest drawings.
+ */
+export function copyOfBundle(lib: Library, root: string): { lib: Library; root: string } {
+  const ids = new Map<string, string>()
+  const id = (old: string) => {
+    if (!old) return old
+    if (!ids.has(old)) ids.set(old, newId())
+    return ids.get(old)!
+  }
+  const known = new Set([...lib.designs, ...lib.docs].map((x) => x.id))
+  const to = (old: string) => (known.has(old) ? id(old) : old)
+  const now = Date.now()
+  const blocks = (d: Doc): Block[] => d.blocks.map((b) => {
+    switch (b.type) {
+      case 'figure': { const ref = { ...b.ref, design: to(b.ref.design) }; delete ref.pin; return { ...b, ref } }
+      case 'compare': return { ...b, figures: b.figures.map((f) => { const ref = { ...f.ref, design: to(f.ref.design) }; delete ref.pin; return { ...f, ref } }) }
+      case 'method': { const out = { ...b, design: to(b.design) }; delete out.pin; return out }
+      case 'include': { const out = { ...b, doc: to(b.doc) }; delete out.pin; return out }
+      default: return b
+    }
+  })
+  return {
+    root: to(root),
+    lib: {
+      designs: lib.designs.map((d) => ({ ...d, id: id(d.id), updated: now })),
+      docs: lib.docs.map((d) => ({ ...d, id: id(d.id), blocks: blocks(d), meta: { ...d.meta, status: 'draft', approvedBy: '' }, updated: now })),
+      releases: [],
+    },
+  }
+}
+
+/**
  * Everything a document needs, to put in one file: itself, the documents it includes, the designs they use as they are
  * now, and the releases they are pinned to.
  */

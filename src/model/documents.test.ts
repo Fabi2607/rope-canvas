@@ -167,6 +167,26 @@ describe('bundles', () => {
   })
 })
 
+describe('copying a bundle', async () => {
+  const { copyOfBundle } = await import('./documents')
+  it('gives every design and document a new id and keeps the references between them', () => {
+    const a = design('A')
+    const notice: Doc = { ...newDoc(), blocks: [{ type: 'figure', id: 'f', caption: {}, ref: { design: a.id, step: a.steps[0].id, pin: 2 } }, { type: 'method', id: 'm', design: 'elsewhere' }] }
+    const book: Doc = { ...newDoc('handbook'), blocks: [{ type: 'include', id: 'i', doc: notice.id, pin: 1 }], meta: { ...newDoc().meta, status: 'approved', approvedBy: 'Team' } }
+    const { lib, root } = copyOfBundle({ designs: [a], docs: [notice, book], releases: [] }, book.id)
+    const [copyA] = lib.designs, [copyNotice, copyBook] = lib.docs
+    expect([copyA.id, copyNotice.id, copyBook.id]).not.toContain(a.id)
+    expect([copyNotice.id, copyBook.id]).not.toContain(notice.id)
+    expect(root).toBe(copyBook.id)
+    expect(copyBook.blocks[0]).toEqual({ type: 'include', id: 'i', doc: copyNotice.id })
+    expect(copyNotice.blocks[0]).toMatchObject({ ref: { design: copyA.id, step: a.steps[0].id } })
+    expect('pin' in (copyNotice.blocks[0] as { ref: object }).ref).toBe(false)
+    // A reference to something outside the bundle stays as it was.
+    expect(copyNotice.blocks[1]).toMatchObject({ design: 'elsewhere' })
+    expect(copyBook.meta).toMatchObject({ status: 'draft', approvedBy: '' })
+  })
+})
+
 describe('reading order', async () => {
   const { readingOrder } = await import('./documents')
   it('opens included documents in place as numbered chapters, with figures numbered within them', () => {

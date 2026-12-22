@@ -36,6 +36,8 @@ test('the public build works without products and shows a generic symbol instead
   await expect(page.locator('[data-item]')).toHaveCount(1)
   await page.getByRole('button', { name: 'Designs' }).click()
   await dialog.getByRole('button', { name: 'Examples' }).click()
-  await expect(dialog.locator('.design')).toHaveCount(OWN.length + 1)
+  await expect(dialog.locator('section:not([aria-label="Notices and handbooks"]) .design')).toHaveCount(OWN.length + 1)
+  // Our own documents only: notices of reference cases leave with their cases.
+  await expect(dialog.getByRole('region', { name: 'Notices and handbooks' }).locator('.design b')).toHaveText(['Lowering from a tripod', 'Hauling and lowering'])
   expect(errors).toEqual([])
 })

@@ -186,7 +186,9 @@ function PlacedView({ p, order, c }: { p: Placed; order: Placed[]; c: Ctx }) {
     if (!p.doc) return <Missing c={c} what={p.block.doc ? 'missingDoc' : 'unchosenDoc'} />
     return <h2 className="chapter"><span className="chapter-no">{p.number}</span>{say(c, p.doc.title, p.doc) || c.words.untitled}{p.changed && <Changed c={c} />}</h2>
   }
-  return <BlockView b={p.block} doc={p.doc} figures={p.figures} order={order} c={c} />
+  // Generated blocks cover the document they are in: in a chapter, that chapter.
+  const at = p.key.slice(0, p.key.lastIndexOf('/') + 1)
+  return <BlockView b={p.block} doc={p.doc} figures={p.figures} order={at ? order.filter((x) => x.key.startsWith(at)) : order} c={c} />
 }
 
 function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures: string[]; order: Placed[]; c: Ctx }) {
@@ -303,7 +305,7 @@ interface IndexRow extends PartRow { chapters: string[] }
  */
 function EquipmentView({ order, c }: { order: Placed[]; c: Ctx }) {
   const used = designsIn(order, c)
-  const index = used.some((u) => u.chapters.size > 0)
+  const index = order.some((p) => p.kind === 'chapter')
   const most = (rows: { row: PartRow; chapters: Set<string> }[]): IndexRow[] => {
     const all = new Map<string, IndexRow>()
     for (const { row, chapters } of rows) {
