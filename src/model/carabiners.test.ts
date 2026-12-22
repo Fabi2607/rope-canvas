@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CARABINERS, FRAMES, carabiner } from './carabiners'
-import { PETZL_CARABINERS, PETZL_FRAMES } from './petzl'
+import { PETZL_CARABINERS, PETZL_FRAMES } from '../../packs/petzl/devices'
 
 const size = (id: string) => { const [l, t, r, b] = PETZL_CARABINERS.find((p) => p.id === `petzl-${id}`)!.box; return { wide: r - l, long: b - t } }
 

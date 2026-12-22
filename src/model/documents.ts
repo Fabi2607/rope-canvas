@@ -51,6 +51,11 @@ export interface Doc {
   blocks: Block[]
   meta: DocMeta
   updated: number
+  /**
+   * The look it is laid out in: a style id. A style a build does not have falls back to the default, so the document
+   * still opens; the words and figures do not depend on it.
+   */
+  style?: string
 }
 
 /** A numbered snapshot of a design or a document, made on purpose. Numbers count up from 1 for each design or document. */

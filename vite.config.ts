@@ -41,5 +41,5 @@ self.addEventListener('fetch', (e) => {
 export default defineConfig({
   base: './',
   plugins: [content(), react(), offline()],
-  test: { include: ['*.test.ts', 'src/**/*.test.{ts,tsx}'] },
+  test: { include: ['*.test.ts', 'src/**/*.test.{ts,tsx}', 'packs/**/*.test.{ts,tsx}'], setupFiles: ['src/test-setup.ts'] },
 } as Parameters<typeof defineConfig>[0])

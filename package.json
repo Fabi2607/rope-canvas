@@ -18,7 +18,9 @@
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run build:public && npm run test:e2e",
     "upload": "npx --yes wrangler@4 pages deploy dist-public --project-name rope-canvas --branch main",
     "deploy": "npm run check && npm run upload",
-    "icons": "node tools/icons/make.ts"
+    "icons": "node tools/icons/make.ts",
+    "packs": "PACKS_OUT=1 vitest run packs/make.test.tsx",
+    "pack": "vitest run packs/build.test.ts"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",

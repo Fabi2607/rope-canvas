@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { CASES } from '../src/cases'
 import { OWN } from '../src/examples/own'
 import { toFile } from '../src/model/file-format'
-import { PETZL_PULLEYS } from '../src/model/petzl-pulleys'
+import { PETZL_PULLEYS } from '../packs/petzl/pulleys'
 
 test('opens every reference case from its project file and shows its sheet', async ({ page }) => {
   test.setTimeout(120_000)

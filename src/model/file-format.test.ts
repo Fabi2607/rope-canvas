@@ -37,7 +37,7 @@ it('reads back a bundle of documents, designs and releases', async () => {
   const { approve, newBlock, newDoc } = await import('./documents')
   const { parseLibrary, toBundle } = await import('./file-format')
   const d = { ...zRigExample(), language: 'en' as const, translations: { de: { title: 'Flaschenzug' } } }
-  const notice = { ...newDoc('notice'), languages: ['en' as const, 'de' as const], title: { en: 'Hauling', de: 'Aufziehen' },
+  const notice = { ...newDoc('notice'), style: 'classic', languages: ['en' as const, 'de' as const], title: { en: 'Hauling', de: 'Aufziehen' },
     blocks: [newBlock('heading'), { ...newBlock('figure', { design: d.id, step: d.steps[0].id }) }, { type: 'callout' as const, id: 'w', tone: 'warning' as const, text: { en: 'Check', de: 'Prüfen' } }, newBlock('table'), newBlock('pageBreak')] }
   const { doc, releases } = approve({ designs: [d], docs: [notice], releases: [] }, notice, 'Lead')
   const lib = { designs: [d], docs: [doc], releases }

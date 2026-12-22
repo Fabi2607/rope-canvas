@@ -1,7 +1,7 @@
-import { FRAMES, carabiner, type Carabiner, type CarabinerKind, type Frame } from './carabiners'
-import { PETZL_PULLEYS } from './petzl-pulleys'
-import { PETZL_ROPE_GRABS } from './petzl-rope-grabs'
-import type { Product } from './products'
+import { FRAMES, carabiner, type Carabiner, type CarabinerKind, type Frame } from '../../src/model/carabiners'
+import { PETZL_PULLEYS } from './pulleys'
+import { PETZL_ROPE_GRABS } from './rope-grabs'
+import type { Product } from '../../src/model/products'
 
 /** Shapes that no generic symbol uses, measured like those in carabiners.ts. */
 export const PETZL_FRAMES = {
