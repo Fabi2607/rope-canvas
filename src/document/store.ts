@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
-import { addBlock, approve, followCurrent, moveBlock, newBlock, removeBlock, reopen, updateBlock, type Block, type BlockType, type Doc, type Library } from '../model/documents'
+import { addBlock, approve, followCurrent, moveBlock, newBlock, removeBlock, reopen, updateBlock, type Block, type BlockType, type Doc, type Library, type Picture } from '../model/documents'
 import { commit, redo, startHistory, undo, type History } from '../model/history'
 import type { Lang } from '../model/types'
-import { saveReleases } from '../storage/db'
+import { savePicture, saveReleases } from '../storage/db'
 
 /** The document being edited, with its own undo history, and what it can refer to. */
 export interface DocState {
@@ -60,6 +60,14 @@ export function insertBlock(type: BlockType): void {
   const b = newBlock(type)
   editDoc((d) => addBlock(d, b, state!.selected ?? undefined))
   set({ selected: b.id, panel: null, picking: type === 'figure' || type === 'compare' || type === 'method' || type === 'include' ? { block: b.id, slot: 0 } : null })
+}
+/** Stores a picture and adds it to a picture block. It is stored first, so a document never shows one that is not kept. */
+export async function placePicture(block: string, p: Picture): Promise<boolean> {
+  try { await savePicture(p) } catch { set({ saving: 'failed' }); return false }
+  if (!state) return false
+  if (!state.lib.pictures.some((x) => x.id === p.id)) set({ lib: { ...state.lib, pictures: [...state.lib.pictures, p] } })
+  editBlock(block, (b) => (b.type === 'picture' ? { ...b, pictures: [...b.pictures, { picture: p.id }] } : b))
+  return true
 }
 export const deleteBlock = (id: string) => { editDoc((d) => removeBlock(d, id)); set({ selected: null }) }
 export const shiftBlock = (id: string, by: -1 | 1) => editDoc((d) => moveBlock(d, id, by))

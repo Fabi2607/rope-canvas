@@ -14,11 +14,37 @@ export interface FigureRef { design: string; step: string; pin?: number }
 
 export type CalloutTone = 'warning' | 'note' | 'tip'
 
+/**
+ * A photo or other picture. It is stored once, in the library: its id is made from its content (`pictureId`), so
+ * documents only refer to it, copies share it, and the same picture imported twice is one picture.
+ */
+export interface Picture { id: string; src: string; width: number; height: number }
+
+/** How wide a picture is shown: across the column, two thirds of it, or half. */
+export type PictureWidth = 'full' | 'wide' | 'half'
+
+/** What is cut off a picture where it is shown, as shares of its width and height (0.1 is a tenth). */
+export interface Crop { left: number; top: number; right: number; bottom: number }
+
+/** A picture as a figure shows it: which one, and how it is cropped. */
+export interface Shown { picture: string; crop?: Crop }
+
+/** One point of a list; `level` 0 is the top, 1 and 2 are points under the one above. */
+export interface ListItem { text: Words; level: number }
+
 export type Block =
   | { type: 'heading'; id: string; level: 1 | 2 | 3; text: Words }
   | { type: 'paragraph'; id: string; text: Words }
   | { type: 'figure'; id: string; ref: FigureRef; caption: Words; crop?: Box }
   | { type: 'compare'; id: string; figures: { ref: FigureRef; caption: Words }[] }
+  /**
+   * Photos as one figure, side by side, numbered with the figures. `credit` names who took or made them, as written,
+   * in no particular language.
+   */
+  | { type: 'picture'; id: string; pictures: Shown[]; caption: Words; credit: string; width: PictureWidth }
+  | { type: 'list'; id: string; ordered: boolean; items: ListItem[] }
+  /** Labelled facts, such as the head of a chapter: what it applies to, the training module, its authors, its date. */
+  | { type: 'facts'; id: string; rows: { label: Words; value: Words }[] }
   /** A whole design, laid out as the sheet lays it out. */
   | { type: 'method'; id: string; design: string; pin?: number }
   | { type: 'callout'; id: string; tone: CalloutTone; text: Words }
@@ -83,6 +109,9 @@ export function newBlock(type: BlockType, at: { design?: string; step?: string; 
     case 'method': return { type, id, design: at.design ?? '' }
     case 'callout': return { type, id, tone: 'warning', text: {} }
     case 'table': return { type, id, rows: [[{}, {}], [{}, {}]] }
+    case 'picture': return { type, id, pictures: [], caption: {}, credit: '', width: 'full' }
+    case 'list': return { type, id, ordered: false, items: [{ text: {}, level: 0 }] }
+    case 'facts': return { type, id, rows: [{ label: {}, value: {} }] }
     case 'include': return { type, id, doc: at.doc ?? '' }
     case 'glossary': return { type, id, entries: [{ term: {}, text: {} }] }
     default: return { type, id }
@@ -123,9 +152,11 @@ export function withText(t: Words, lang: Lang, value: string): Words {
 export function textsOf(b: Block): Words[] {
   switch (b.type) {
     case 'heading': case 'paragraph': case 'callout': return [b.text]
-    case 'figure': return [b.caption]
+    case 'figure': case 'picture': return [b.caption]
     case 'compare': return b.figures.map((f) => f.caption)
     case 'table': return b.rows.flat()
+    case 'list': return b.items.map((i) => i.text)
+    case 'facts': return b.rows.flatMap((r) => [r.label, r.value])
     case 'glossary': return b.entries.flatMap((e) => [e.term, e.text])
     default: return []
   }
@@ -204,7 +235,24 @@ export const docRefs = (d: Doc): { doc: string; pin?: number }[] =>
   d.blocks.flatMap((b) => (b.type === 'include' && b.doc ? [{ doc: b.doc, pin: b.pin }] : []))
 
 /** What a document can look up: designs and documents as they are now, and their releases. */
-export interface Library { designs: Design[]; docs: Doc[]; releases: Release[] }
+export interface Library { designs: Design[]; docs: Doc[]; releases: Release[]; pictures: Picture[] }
+
+/**
+ * The id of a picture: a hash of its data URL (64-bit FNV-1a, twice over, with different seeds). It names a picture;
+ * it is no protection against someone making a picture with the same id on purpose.
+ */
+export function pictureId(src: string): string {
+  const hash = (seed: bigint) => {
+    let h = seed
+    for (let i = 0; i < src.length; i++) h = ((h ^ BigInt(src.charCodeAt(i))) * 0x100000001b3n) & 0xffffffffffffffffn
+    return h.toString(16).padStart(16, '0')
+  }
+  return `p${hash(0xcbf29ce484222325n)}${hash(0x84222325cbf29ce4n)}`
+}
+
+/** The pictures a document shows itself, by id. */
+export const picturesOf = (d: Doc): string[] => d.blocks.flatMap((b) => (b.type === 'picture' ? b.pictures.map((p) => p.picture) : []))
+
 
 const releaseOf = (lib: Library, of: Release['of'], id: string, n: number) => lib.releases.find((r) => r.of === of && r.id === id && r.number === n)
 export const latestRelease = (lib: Library, of: Release['of'], id: string): number =>
@@ -298,7 +346,9 @@ export const changedRefs = (lib: Library, d: Doc): RefAt[] =>
 export function missingRefs(lib: Library, d: Doc): string[] {
   const empty = d.blocks.filter((b) => (b.type === 'figure' && !b.ref.design) || (b.type === 'compare' && b.figures.some((f) => !f.ref.design)) || (b.type === 'method' && !b.design) || (b.type === 'include' && !b.doc))
   const gone = refsOf(d).filter((r) => !(r.of === 'design' ? designFor(lib, r.id, r.pin).design : docFor(lib, r.id, r.pin).doc))
-  return [...new Set([...empty.map((b) => b.id), ...gone.map((r) => r.block)])]
+  // A picture block without pictures, or with one that is not in the library.
+  const lost = d.blocks.filter((b) => b.type === 'picture' && (!b.pictures.length || b.pictures.some((s) => !lib.pictures.some((p) => p.id === s.picture))))
+  return [...new Set([...empty.map((b) => b.id), ...gone.map((r) => r.block), ...lost.map((b) => b.id)])]
 }
 
 /** Lets references follow the current drawings again: in one block, or in all of them. Approving pins them anew. */
@@ -354,6 +404,8 @@ export function copyOfBundle(lib: Library, root: string): { lib: Library; root: 
       designs: lib.designs.map((d) => ({ ...d, id: id(d.id), updated: now })),
       docs: lib.docs.map((d) => ({ ...d, id: id(d.id), blocks: blocks(d), meta: { ...d.meta, status: 'draft', approvedBy: '' }, updated: now })),
       releases: [],
+      // Named by their content, pictures are the same in the copy.
+      pictures: lib.pictures,
     },
   }
 }
@@ -363,11 +415,12 @@ export function copyOfBundle(lib: Library, root: string): { lib: Library; root: 
  * now, and the releases they are pinned to.
  */
 export function bundleOf(lib: Library, root: Doc): Library {
-  const docs = new Map<string, Doc>(), designs = new Map<string, Design>(), releases = new Map<string, Release>()
+  const docs = new Map<string, Doc>(), designs = new Map<string, Design>(), releases = new Map<string, Release>(), pictures = new Map<string, Picture>()
   const keep = (r: Release | undefined) => { if (r) releases.set(`${r.of} ${r.id} ${r.number}`, r) }
   const walk = (d: Doc) => {
     if (docs.has(d.id)) return
     docs.set(d.id, d)
+    for (const id of picturesOf(d)) { const p = lib.pictures.find((x) => x.id === id); if (p) pictures.set(id, p) }
     for (const { design, pin } of designRefs(d)) {
       const now = lib.designs.find((x) => x.id === design)
       if (now) designs.set(now.id, now)
@@ -384,7 +437,7 @@ export function bundleOf(lib: Library, root: Doc): Library {
     }
   }
   walk(root)
-  return { docs: [...docs.values()], designs: [...designs.values()], releases: [...releases.values()] }
+  return { docs: [...docs.values()], designs: [...designs.values()], releases: [...releases.values()], pictures: [...pictures.values()] }
 }
 
 // ---------------------------------------------------------------- reading order
@@ -417,7 +470,7 @@ export function readingOrder(lib: Library, root: Doc): Placed[] {
         if (doc && !open.includes(doc.id)) walk(doc, `${key}/`, [...open, doc.id], number)
         continue
       }
-      const n = b.type === 'figure' ? 1 : b.type === 'compare' ? b.figures.length : 0
+      const n = b.type === 'figure' || b.type === 'picture' ? 1 : b.type === 'compare' ? b.figures.length : 0
       const next = () => (chapter ? `${chapter}.${++inChapter}` : String(++figure))
       out.push({ kind: 'block', key, block: b, doc: d, figures: Array.from({ length: n }, next), ...(chapter ? { chapter } : {}) })
     }

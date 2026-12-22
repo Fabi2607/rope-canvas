@@ -36,9 +36,9 @@ it('stores documents and releases, and keeps newer edits when a file is opened',
   expect((await listReleases('design', d.id)).map((r) => [r.number, r.note])).toEqual([[1, '']])
 
   // A file with an older copy of the design changes nothing; a newer copy replaces it.
-  await importLibrary({ designs: [{ ...d, title: 'Old', updated: 5 }], docs: [], releases: [] })
+  await importLibrary({ designs: [{ ...d, title: 'Old', updated: 5 }], docs: [], releases: [], pictures: [] })
   expect((await loadDesign(d.id))?.title).toBe('Haul')
-  await importLibrary({ designs: [{ ...d, title: 'New', updated: 20 }], docs: [{ ...doc, updated: doc.updated + 1, meta: { ...doc.meta, author: 'Kim' } }], releases: [] })
+  await importLibrary({ designs: [{ ...d, title: 'New', updated: 20 }], docs: [{ ...doc, updated: doc.updated + 1, meta: { ...doc.meta, author: 'Kim' } }], releases: [], pictures: [] })
   expect((await loadDesign(d.id))?.title).toBe('New')
   expect((await loadDoc(doc.id))?.meta.author).toBe('Kim')
 

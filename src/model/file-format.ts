@@ -1,4 +1,4 @@
-import type { Block, Doc, Library, Release } from './documents'
+import { pictureId, type Block, type Doc, type Library, type Picture, type Release } from './documents'
 import { newDesign, newId } from './ops'
 import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, type RopeNode, type Step, type Vec, type Words } from './types'
 
@@ -8,15 +8,16 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 4: documents may hold a revisions block.
  * 5: documents may hold a glossary, and text may hold cross-references.
  * 6: documents may name the style they are laid out in.
+ * 7: documents may hold pictures, lists and facts; a bundle holds the pictures they show.
  */
-export const FILE_VERSION = 6
+export const FILE_VERSION = 7
 
 export const toFile = (design: Design): string =>
   JSON.stringify({ format: 'ropecanvas', version: FILE_VERSION, design }, null, 1)
 
 /** A document with everything it uses: see `bundleOf`. */
 export const toBundle = (lib: Library): string =>
-  JSON.stringify({ format: 'ropecanvas', version: FILE_VERSION, documents: lib.docs, designs: lib.designs, releases: lib.releases }, null, 1)
+  JSON.stringify({ format: 'ropecanvas', version: FILE_VERSION, documents: lib.docs, designs: lib.designs, releases: lib.releases, pictures: lib.pictures }, null, 1)
 
 /** Version 1 had two generic end marks; they become the matching figure-eight knots. */
 const currentEnd = (end: unknown): unknown => (end === 'loop' ? 'eight-loop' : end === 'stopper' ? 'eight-stopper' : end)
@@ -105,12 +106,13 @@ export function parseFile(text: string): Design {
 /** Reads any project file: a bundle with documents, or a single design. */
 export function parseLibrary(text: string): Library {
   const raw = readRaw(text)
-  if (isObj(raw.design)) return { designs: [parseDesign(raw.design)], docs: [], releases: [] }
+  if (isObj(raw.design)) return { designs: [parseDesign(raw.design)], docs: [], releases: [], pictures: [] }
   if (!Array.isArray(raw.documents)) throw new FileError('This is not a RopeCanvas project file.')
   return {
     docs: raw.documents.map(parseDoc),
     designs: Array.isArray(raw.designs) ? raw.designs.map(parseDesign) : [],
     releases: Array.isArray(raw.releases) ? raw.releases.map(parseRelease) : [],
+    pictures: Array.isArray(raw.pictures) ? raw.pictures.map(parsePicture) : [],
   }
 }
 
@@ -156,6 +158,15 @@ const figureRef = (v: unknown) => {
 }
 const pin = (v: Obj) => (typeof v.pin === 'number' && v.pin > 0 ? { pin: Math.floor(v.pin) } : {})
 
+/** A crop leaves at least a tenth of the picture in each direction. */
+function crop(v: unknown): { crop?: { left: number; top: number; right: number; bottom: number } } {
+  if (!isObj(v)) return {}
+  const share = (n: unknown) => Math.min(0.9, Math.max(0, num(n, 0)))
+  const c = { left: share(v.left), top: share(v.top), right: share(v.right), bottom: share(v.bottom) }
+  if (c.left + c.right > 0.9 || c.top + c.bottom > 0.9 || !(c.left || c.top || c.right || c.bottom)) return {}
+  return { crop: c }
+}
+
 function parseBlock(v: unknown): Block {
   if (!isObj(v)) throw new FileError('The file contains a document part that cannot be read.')
   const id = str(v.id) || newId()
@@ -173,6 +184,15 @@ function parseBlock(v: unknown): Block {
     case 'callout': return { type: 'callout', id, tone: oneOf(v.tone, ['warning', 'note', 'tip'] as const, 'note'), text: words(v.text) }
     case 'table': return { type: 'table', id, rows: (Array.isArray(v.rows) ? v.rows : []).map((r: unknown) => (Array.isArray(r) ? r.map(words) : [])) }
     case 'include': return { type: 'include', id, doc: str(v.doc), ...pin(v) }
+    case 'picture': return {
+      type: 'picture', id, caption: words(v.caption), credit: str(v.credit), width: oneOf(v.width, ['full', 'wide', 'half'] as const, 'full'),
+      pictures: (Array.isArray(v.pictures) ? v.pictures : []).flatMap((s: unknown) => (isObj(s) && str(s.picture) ? [{ picture: str(s.picture), ...crop(s.crop) }] : [])),
+    }
+    case 'list': return {
+      type: 'list', id, ordered: v.ordered === true,
+      items: (Array.isArray(v.items) ? v.items : []).map((i: unknown) => ({ text: words(isObj(i) ? i.text : {}), level: oneOf(isObj(i) ? i.level : 0, [0, 1, 2] as const, 0) })),
+    }
+    case 'facts': return { type: 'facts', id, rows: (Array.isArray(v.rows) ? v.rows : []).map((r: unknown) => ({ label: words(isObj(r) ? r.label : {}), value: words(isObj(r) ? r.value : {}) })) }
     case 'glossary': return { type: 'glossary', id, entries: (Array.isArray(v.entries) ? v.entries : []).map((e: unknown) => ({ term: words(isObj(e) ? e.term : {}), text: words(isObj(e) ? e.text : {}) })) }
     case 'equipment': case 'contents': case 'pageBreak': case 'revisions': return { type: v.type, id }
     default: throw new FileError(`The file contains an unknown document part (${String(v.type)}).`)
@@ -190,6 +210,14 @@ function parseDoc(v: unknown): Doc {
     updated: num(v.updated, Date.now()),
     ...(typeof v.style === 'string' && v.style ? { style: v.style } : {}),
   }
+}
+
+/** Pictures are held in the file, never fetched: a data URL of a PNG, JPEG or WebP picture, named by its content. */
+const PICTURE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/
+
+function parsePicture(v: unknown): Picture {
+  if (!isObj(v) || typeof v.src !== 'string' || !PICTURE.test(v.src)) throw new FileError('The file contains a picture that cannot be read.')
+  return { id: pictureId(v.src), src: v.src, width: Math.max(1, Math.round(num(v.width, 1))), height: Math.max(1, Math.round(num(v.height, 1))) }
 }
 
 function parseRelease(v: unknown): Release {

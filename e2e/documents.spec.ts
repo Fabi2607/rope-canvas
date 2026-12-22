@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { devices, expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
@@ -386,6 +387,85 @@ test('saves a document and a sheet as web pages that stand alone', async ({ page
   await expect(other.alone.locator('.paper').first()).toContainText('Rig the system')
   await expect(other.alone.locator('.paper svg[role="img"]')).toHaveCount(3)
   await other.context.close()
+})
+
+test('writes a chapter with a photo, lists and facts, and keeps the photo through a reload and a file', async ({ page }, info) => {
+  await withExample(page)
+  await newNotice(page)
+  await add(page, 'Facts')
+  await panel(page).getByRole('textbox', { name: 'Label' }).fill('Module')
+  await panel(page).getByRole('textbox', { name: 'Value' }).fill('H03-1')
+  await panel(page).getByRole('button', { name: 'Add a fact' }).click()
+  await panel(page).getByRole('textbox', { name: 'Label' }).nth(1).fill('As of')
+  await panel(page).getByRole('textbox', { name: 'Value' }).nth(1).fill('3 November 2024')
+
+  await add(page, 'List')
+  await panel(page).getByRole('textbox', { name: 'Point 1' }).fill('At least four rescuers:')
+  await panel(page).getByRole('button', { name: 'Add a point' }).click()
+  await panel(page).getByRole('textbox', { name: 'Point 2' }).fill('one in the shaft')
+  await panel(page).getByRole('button', { name: 'Move point 2 in' }).click()
+  await panel(page).getByRole('button', { name: 'Add a point' }).click()
+  await panel(page).getByRole('textbox', { name: 'Point 3' }).fill('two at the top')
+  await panel(page).getByRole('button', { name: 'Add a point' }).click()
+  await panel(page).getByRole('textbox', { name: 'Point 4' }).fill('Enough rope')
+  await panel(page).getByRole('button', { name: 'Move point 4 out' }).click()
+
+  // A photo, scaled down and stored on this device.
+  await add(page, 'Picture')
+  const photo = await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 3000; c.height = 2000
+    const g = c.getContext('2d')!; g.fillStyle = '#7a6a55'; g.fillRect(0, 0, 3000, 2000); g.fillStyle = '#2a5'; g.fillRect(800, 500, 900, 900)
+    return c.toDataURL('image/png').split(',')[1]
+  })
+  await panel(page).getByLabel('Picture file').setInputFiles({ name: 'tree.png', mimeType: 'image/png', buffer: Buffer.from(photo, 'base64') })
+  await expect(panel(page).getByText('2000 × 1333 pixels')).toBeVisible()
+  // A second picture stands beside the first, in the same figure.
+  const second = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 800; c.height = 1200
+    const g = c.getContext('2d')!; g.fillStyle = '#556'; g.fillRect(0, 0, 800, 1200)
+    return c.toDataURL('image/png').split(',')[1]
+  })
+  await panel(page).getByLabel('Picture file').setInputFiles({ name: 'rock.png', mimeType: 'image/png', buffer: Buffer.from(second, 'base64') })
+  await expect(panel(page).getByText('800 × 1200 pixels')).toBeVisible()
+  await panel(page).getByRole('textbox', { name: 'Caption' }).fill('A thick tree as an anchor')
+  await panel(page).getByRole('textbox', { name: 'Picture by' }).fill('A. N. Other')
+  await panel(page).getByLabel('Width').selectOption('Half')
+
+  const check = async () => {
+    await expect(paper(page).locator('.facts dt')).toHaveText(['Module', 'As of'])
+    await expect(paper(page).locator('ul.doc-list > li')).toHaveCount(2)
+    await expect(paper(page).locator('ul.doc-list > li').first().locator('li')).toHaveText(['one in the shaft', 'two at the top'])
+    const img = paper(page).locator('.block-picture.half img')
+    await expect(img).toHaveCount(2)
+    await expect(img.first()).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
+    await expect(img.first()).toHaveAttribute('alt', 'A thick tree as an anchor (1)')
+    // Side by side, equally high.
+    const [a, b] = await Promise.all([img.first().boundingBox(), img.last().boundingBox()])
+    expect(Math.abs(a!.height - b!.height)).toBeLessThan(1.5)
+    expect(b!.x).toBeGreaterThan(a!.x + a!.width)
+    await expect(paper(page).locator('.block-picture figcaption')).toHaveText('Fig. 1 A thick tree as an anchor (Picture: A. N. Other)')
+  }
+  await check()
+  await saved(page)
+  await shot(page, 'picture-list-facts')
+  await page.reload()
+  await check()
+
+  // The project file carries the photo; opened elsewhere it shows.
+  const download = page.waitForEvent('download')
+  await page.getByText('Export', { exact: true }).click()
+  await page.getByRole('button', { name: 'Document file, with its drawings' }).click()
+  const path = info.outputPath('chapter.json')
+  await (await download).saveAs(path)
+  const text = readFileSync(path, 'utf8')
+  expect(JSON.parse(text).pictures).toHaveLength(2)
+  const other = await page.context().browser()!.newPage()
+  await other.goto('/')
+  await other.getByRole('button', { name: 'Designs' }).click()
+  await other.getByLabel('Project file').setInputFiles(path)
+  await expect(other.locator('article.document .block-picture img')).toHaveCount(2)
+  await expect(other.locator('article.document .block-picture img').first()).toHaveAttribute('src', /^data:image\/jpeg/)
+  await other.close()
 })
 
 test('lays a handbook out in another style, one from a content pack among them', async ({ page }) => {

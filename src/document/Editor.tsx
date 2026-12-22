@@ -5,16 +5,17 @@ import { Label, Menu } from '../editor/TopBar'
 import { download } from '../export/files'
 import { documentHtml } from '../export/html'
 import { stepBox, viewBox } from '../export/render'
-import { REF, bundleOf, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef } from '../model/documents'
+import { REF, bundleOf, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
 import { toBundle } from '../model/file-format'
 import { LANGS, type Design, type Lang, type Words } from '../model/types'
 import { LANG_NAMES } from '../editor/Translate'
 import { useFit } from '../sheet/Sheet'
 import { DocumentView } from './DocumentView'
 import { styleOf, styles } from './styles'
+import { readPicture } from './pictures'
 import { wordsIn } from './words'
 import {
-  approveDoc, deleteBlock, showLanguage, editBlock, editDoc, insertBlock, libraryNow, redoDoc, selectBlock, setDocState, shiftBlock, showCurrentDrawings, undoDoc, useDocStore,
+  approveDoc, deleteBlock, showLanguage, editBlock, editDoc, insertBlock, libraryNow, placePicture, redoDoc, selectBlock, setDocState, shiftBlock, showCurrentDrawings, undoDoc, useDocStore,
   type DocState,
 } from './store'
 
@@ -27,12 +28,12 @@ import {
 const NAMES: Record<BlockType, string> = {
   heading: 'Heading', paragraph: 'Paragraph', figure: 'Figure', compare: 'Comparison', method: 'Method', callout: 'Callout',
   table: 'Table', include: 'Chapter', equipment: 'Equipment list', contents: 'Contents', pageBreak: 'Page break',
-  revisions: 'Revisions', glossary: 'Glossary',
+  revisions: 'Revisions', glossary: 'Glossary', picture: 'Picture', list: 'List', facts: 'Facts',
 }
 /** What the add menu offers. A handbook is made of chapters: notices it includes. */
 const ADDABLE: Record<Doc['kind'], BlockType[]> = {
-  notice: ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'equipment', 'contents', 'glossary', 'revisions', 'pageBreak'],
-  handbook: ['include', 'heading', 'paragraph', 'callout', 'figure', 'table', 'contents', 'equipment', 'glossary', 'revisions', 'pageBreak'],
+  notice: ['heading', 'paragraph', 'list', 'figure', 'picture', 'compare', 'method', 'callout', 'table', 'facts', 'equipment', 'contents', 'glossary', 'revisions', 'pageBreak'],
+  handbook: ['include', 'heading', 'paragraph', 'list', 'callout', 'figure', 'picture', 'table', 'facts', 'contents', 'equipment', 'glossary', 'revisions', 'pageBreak'],
 }
 
 export interface EditorProps {
@@ -153,6 +154,9 @@ function summary(b: Block, doc: Doc, s: DocState): string {
     case 'compare': return b.figures.map((f) => t(f.caption) || design(f.ref.design, f.ref.pin)?.title || '…').join(' | ')
     case 'method': return design(b.design, b.pin)?.title ?? 'No drawing yet'
     case 'table': return b.rows.map((r) => r.map(t).join(', ')).join('; ')
+    case 'picture': return t(b.caption) || (b.pictures.length ? `${b.pictures.length} ${b.pictures.length === 1 ? 'picture' : 'pictures'}` : 'No picture yet')
+    case 'list': return b.items.map((i) => t(i.text)).filter(Boolean).join(' · ')
+    case 'facts': return b.rows.map((r) => t(r.label)).filter(Boolean).join(', ')
     default: return ''
   }
 }
@@ -289,6 +293,88 @@ const stepName = (lib: ReturnType<typeof libraryNow>, ref: FigureRef, lang: Lang
   return d && st ? designText(d, lang, `${st.id}.title`, st.title) : ''
 }
 
+type Put = (fn: (x: Block) => Block, key?: string | null) => void
+
+function PictureEditor({ b, s, put }: { b: Extract<Block, { type: 'picture' }>; s: DocState; put: Put }) {
+  const doc = s.history.now
+  const [error, setError] = useState('')
+  const file = useRef<HTMLInputElement>(null)
+  const shown = b.pictures.map((x) => s.lib.pictures.find((p) => p.id === x.picture))
+  const choose = async (f: File | undefined) => {
+    if (!f) return
+    setError('')
+    try { if (!(await placePicture(b.id, await readPicture(f)))) setError('The picture could not be stored on this device.') }
+    catch (e) { setError(e instanceof Error ? e.message : 'That file is not a picture.') }
+  }
+  return (
+    <>
+      {b.pictures.map((x, i) => (
+        <div key={i} className="picture-slot">
+          {shown[i] ? <img className="picture-preview" src={shown[i]!.src} alt="" /> : <p className="hint">This picture is not stored on this device.</p>}
+          {shown[i] && <span className="hint">{shown[i]!.width} × {shown[i]!.height} pixels{x.crop ? ', cropped' : ''}</span>}
+          <div className="buttons">
+            {i > 0 && <button aria-label={`Move picture ${i + 1} left`} onClick={() => put((y) => (y.type === 'picture' ? { ...y, pictures: y.pictures.map((p, k, all) => (k === i - 1 ? all[i] : k === i ? all[i - 1] : p)) } : y))}>←</button>}
+            <button onClick={() => put((y) => (y.type === 'picture' ? { ...y, pictures: y.pictures.filter((_, k) => k !== i) } : y))}>Remove picture {b.pictures.length > 1 ? i + 1 : ''}</button>
+          </div>
+        </div>
+      ))}
+      <button className="wide" onClick={() => file.current?.click()}>{b.pictures.length ? 'Add a picture beside it…' : 'Choose a picture…'}</button>
+      <input ref={file} type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" aria-label="Picture file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void choose(f) }} />
+      {error && <p className="error" role="alert">{error}</p>}
+      <p className="hint">Pictures are scaled down to 2000 pixels and stored without their camera data. Several pictures stand side by side as one figure.</p>
+      <WordsField label="Caption" area refs value={b.caption} doc={doc} keyName="caption" onChange={(caption) => put((x) => ({ ...x, caption }) as Block, `${b.id} caption`)} />
+      <Field label="Picture by"><input value={b.credit} placeholder="Who took or made it" onChange={(e) => put((x) => ({ ...x, credit: e.target.value }) as Block, `${b.id} credit`)} /></Field>
+      <Field label="Width">
+        <select value={b.width} onChange={(e) => put((x) => ({ ...x, width: e.target.value as PictureWidth }) as Block)}>
+          <option value="full">Across the column</option><option value="wide">Two thirds</option><option value="half">Half</option>
+        </select>
+      </Field>
+      <p className="hint">Use only pictures you may publish: your own, or with the permission of whoever made them.</p>
+    </>
+  )
+}
+
+function ListEditor({ b, doc, put }: { b: Extract<Block, { type: 'list' }>; doc: Doc; put: Put }) {
+  const items = (fn: (all: ListItem[]) => ListItem[], key: string | null = null) => put((x) => (x.type === 'list' ? { ...x, items: fn(x.items) } : x), key)
+  const level = (i: number, by: number) => items((all) => all.map((x, k) => (k === i ? { ...x, level: Math.max(0, Math.min(2, k === 0 ? 0 : all[k - 1].level + 1, x.level + by)) } : x)))
+  return (
+    <>
+      <label className="check"><input type="checkbox" checked={b.ordered} onChange={(e) => put((x) => ({ ...x, ordered: e.target.checked }) as Block)} /> Numbered</label>
+      {b.items.map((it, i) => (
+        <div key={i} className={`list-point level-${it.level}`}>
+          <WordsField label={`Point ${i + 1}`} value={it.text} doc={doc} keyName={`point ${i}`} onChange={(text) => items((all) => all.map((x, k) => (k === i ? { ...x, text } : x)), `${b.id} point ${i}`)} />
+          <div className="buttons">
+            <button aria-label={`Move point ${i + 1} out`} disabled={it.level === 0} onClick={() => level(i, -1)}>←</button>
+            <button aria-label={`Move point ${i + 1} in`} disabled={i === 0 || it.level >= Math.min(2, b.items[i - 1].level + 1)} onClick={() => level(i, 1)}>→</button>
+            {b.items.length > 1 && <button onClick={() => items((all) => all.filter((_, k) => k !== i))}>Remove</button>}
+          </div>
+        </div>
+      ))}
+      <button className="wide" onClick={() => items((all) => [...all, { text: {}, level: all[all.length - 1]?.level ?? 0 }])}>Add a point</button>
+      <p className="hint">Move a point in to put it under the one above it.</p>
+    </>
+  )
+}
+
+function FactsEditor({ b, doc, put }: { b: Extract<Block, { type: 'facts' }>; doc: Doc; put: Put }) {
+  type Row = Extract<Block, { type: 'facts' }>['rows'][number]
+  const rows = (fn: (all: Row[]) => Row[], key: string | null = null) => put((x) => (x.type === 'facts' ? { ...x, rows: fn(x.rows) } : x), key)
+  return (
+    <>
+      {b.rows.map((r, i) => (
+        <fieldset key={i} className="slot">
+          <legend>Fact {i + 1}</legend>
+          <WordsField label="Label" value={r.label} doc={doc} keyName={`label ${i}`} onChange={(label) => rows((all) => all.map((x, k) => (k === i ? { ...x, label } : x)), `${b.id} label ${i}`)} />
+          <WordsField label="Value" area value={r.value} doc={doc} keyName={`value ${i}`} onChange={(value) => rows((all) => all.map((x, k) => (k === i ? { ...x, value } : x)), `${b.id} value ${i}`)} />
+          {b.rows.length > 1 && <button onClick={() => rows((all) => all.filter((_, k) => k !== i))}>Remove this fact</button>}
+        </fieldset>
+      ))}
+      <button className="wide" onClick={() => rows((all) => [...all, { label: {}, value: {} }])}>Add a fact</button>
+      <p className="hint">For the head of a chapter: what it applies to, the training module, its authors and reviewers, its date and sources.</p>
+    </>
+  )
+}
+
 function GlossaryEditor({ b, doc, put }: { b: Extract<Block, { type: 'glossary' }>; doc: Doc; put: (fn: (x: Block) => Block, key?: string | null) => void }) {
   const entries = (fn: (e: Extract<Block, { type: 'glossary' }>['entries']) => Extract<Block, { type: 'glossary' }>['entries'], key: string | null = null) =>
     put((x) => (x.type === 'glossary' ? { ...x, entries: fn(x.entries) } : x), key)
@@ -392,6 +478,9 @@ function BlockPanel({ b, s, onEditDrawing, onOpenDoc }: { b: Block; s: DocState;
         )
       }
       case 'glossary': return <GlossaryEditor b={b} doc={doc} put={put} />
+      case 'picture': return <PictureEditor b={b} s={s} put={put} />
+      case 'list': return <ListEditor b={b} doc={doc} put={put} />
+      case 'facts': return <FactsEditor b={b} doc={doc} put={put} />
     }
   })()
   return (

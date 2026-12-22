@@ -197,6 +197,8 @@ h2:first-child { margin-top: 0; }
 .style-classic .callout > b, .style-classic .callout.warning > b, .style-classic .callout.tip > b { color: #1d2329; }
 .style-classic .figures figcaption b { background: #fff; color: #1d2329; border: 0.3mm solid #1d2329; }
 .piece, .head-wrap { display: flow-root; }
+/* Extra space before a piece counts only after another piece on the page, as pagination counts it. */
+.paper > :not(.piece) + .piece { margin-top: 0 !important; }
 .piece > .notes { margin-top: 0; }
 .piece > .parts { margin-top: 2mm; }
 .document .chapter { font-size: 17pt; margin: 9mm 0 0; padding-bottom: 2mm; border-bottom: 0.4mm solid var(--line); break-after: avoid; }
@@ -209,6 +211,23 @@ h2:first-child { margin-top: 0; }
 .document .block-figure svg, .compare svg { display: block; width: 100%; max-height: 120mm; border: 0.25mm solid var(--line); }
 .document .block-figure figcaption, .compare figcaption { margin-top: 2mm; font-size: 9.5pt; }
 .block-figure figcaption > b, .compare figcaption > b { margin-right: 1.5mm; }
+.document .block-picture { margin: 0; break-inside: avoid; }
+.document .block-picture.wide { width: 67%; }
+.document .block-picture.half { width: 50%; }
+.document .block-picture .shots { display: flex; gap: 3mm; align-items: flex-start; }
+.document .block-picture .shot { position: relative; display: block; flex: 1 1 0; min-width: 0; overflow: hidden; }
+.document .block-picture .shot img { position: absolute; display: block; max-width: none; height: auto; }
+.document .block-picture figcaption { margin-top: 2mm; font-size: 9.5pt; }
+.block-picture figcaption > b { margin-right: 1.5mm; }
+.block-picture .credit { color: var(--soft); white-space: nowrap; }
+.document .doc-list { margin: 0; padding-left: 5.5mm; }
+.document .doc-list ul, .document .doc-list ol { margin: 0.6mm 0 0; padding-left: 5mm; }
+.document .doc-list li + li { margin-top: 0.6mm; }
+.document ol.doc-list ol { list-style: lower-alpha; }
+.document .facts { margin: 0; display: grid; border-top: 0.3mm solid var(--doc-accent, var(--ink)); border-bottom: 0.3mm solid var(--doc-accent, var(--ink)); padding: 1.5mm 0; break-inside: avoid; }
+.document .facts > div { display: grid; grid-template-columns: 38mm 1fr; gap: 4mm; padding: 0.6mm 0; }
+.document .facts dt { font-weight: 600; }
+.document .facts dd { margin: 0; white-space: pre-line; }
 .compare { display: grid; gap: 6mm; align-items: start; }
 .compare.count-2 { grid-template-columns: 1fr 1fr; }
 .compare.count-3 { grid-template-columns: 1fr 1fr 1fr; }
@@ -256,6 +275,13 @@ h2:first-child { margin-top: 0; }
 .add-list button { text-align: left; }
 .doc-panel h2 { margin-top: 0; }
 .doc-panel .slot { margin: 0 0 10px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; }
+.doc-panel .picture-slot { margin: 0 0 10px; }
+.doc-panel .picture-preview { display: block; max-width: 100%; max-height: 180px; margin: 0 0 8px; border: 1px solid var(--line); border-radius: 4px; }
+.doc-panel .list-point { margin: 0 0 8px; }
+.doc-panel .list-point.level-1 { margin-left: 14px; }
+.doc-panel .list-point.level-2 { margin-left: 28px; }
+.doc-panel .list-point .buttons { margin-top: 4px; }
+.doc-panel .error { color: var(--warn, #b00020); }
 .figure-slot { margin-bottom: 10px; }
 .figure-slot .thumb, .doc-panel > p .thumb { display: block; width: 100%; height: 120px; margin-bottom: 6px; background: #fff; border: 1px solid var(--line); border-radius: 5px; }
 .table-edit { display: grid; gap: 3px; margin-bottom: 4px; }

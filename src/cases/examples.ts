@@ -57,7 +57,7 @@ function noticeOf(group: string, here: Example[]): DocExample {
     ]),
   ]
   const doc: Doc = { id, kind: 'notice', title: { en: group }, languages: ['en'], blocks, updated: 0, meta: { author: 'RopeCanvas example', revision: '', status: 'draft', approvedBy: '', validFrom: '' } }
-  return { id, title: group, kind: 'notice', source: sources.length === 1 ? sources[0] : here[0].source, root: id, lib: { designs, docs: [doc], releases: [] } }
+  return { id, title: group, kind: 'notice', source: sources.length === 1 ? sources[0] : here[0].source, root: id, lib: { designs, docs: [doc], releases: [], pictures: [] } }
 }
 
 const design = (id: string) => BUILT_IN.find((e) => e.id === id)!.design

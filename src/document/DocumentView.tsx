@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Scene } from '../draw/Scene'
 import { stepBox, viewBox } from '../export/render'
-import { REF, designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, targetsOf, type Target, textIn, type Block, type Doc, type FigureRef, type Library, type Placed } from '../model/documents'
+import { REF, designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, targetsOf, type Target, textIn, type Block, type Doc, type FigureRef, type Library, type ListItem, type Placed, type Shown } from '../model/documents'
 import { union, type Box } from '../model/geometry'
 import { equipment, type PartRow } from '../model/ops'
 import type { Design, Lang, Step, Words } from '../model/types'
@@ -151,10 +151,16 @@ export function DocumentView({ doc, lib, lang, options = {}, style }: { doc: Doc
   )
 }
 
-/** A part of the document that does not break across pages: a block, a chapter title, or one row of a method. */
-interface DocPiece extends Piece { placed: Placed; part?: { row: Step[]; first: number } | 'notes' }
+/**
+ * A part of the document that does not break across pages: a block, a chapter title, one row of a method, or one
+ * point of a list with the points under it (`points`: where they start and end in the list).
+ */
+interface DocPiece extends Piece { placed: Placed; part?: { row: Step[]; first: number } | 'notes'; points?: [number, number] }
 
-/** The document as pieces. A method becomes its rows of steps and its notes, so that it can run over pages. */
+/**
+ * The document as pieces. A method becomes its rows of steps and its notes, and a list its points, so that they can
+ * run over pages.
+ */
 function piecesOf(order: Placed[], c: Ctx): DocPiece[] {
   return order.flatMap((p): DocPiece[] => {
     // In a handbook each chapter starts a new page.
@@ -170,15 +176,22 @@ function piecesOf(order: Placed[], c: Ctx): DocPiece[] {
       if (!rows.length) rows.push({ key: p.key, placed: p, part: { row: [], first: 0 } })
       return designWord(c, d, 'notes', d.notes) ? [...rows, { key: `${p.key}#notes`, placed: p, part: 'notes', before: 2 }] : rows
     }
+    if (b.type === 'list' && b.items.length > 1) {
+      const starts = b.items.flatMap((it, i) => (i === 0 || it.level === 0 ? [i] : []))
+      return starts.map((start, k): DocPiece => ({ key: `${p.key}#${start}`, placed: p, points: [start, starts[k + 1] ?? b.items.length], before: k ? -GAP + 0.6 : 0 }))
+    }
     return [{ key: p.key, placed: p, keep: b.type === 'heading', breakAfter: b.type === 'pageBreak' }]
   })
 }
 
 function PieceView({ p, c, order }: { p: DocPiece; c: Ctx; order: Placed[] }) {
   const { placed } = p
-  const view = placed.kind === 'block' && placed.block.type === 'method' && p.part
-    ? <MethodPart design={placed.block.design} pin={placed.block.pin} part={p.part} c={c} />
-    : <PlacedView p={placed} order={order} c={c} />
+  const b = placed.kind === 'block' ? placed.block : null
+  const view = b?.type === 'method' && p.part
+    ? <MethodPart design={b.design} pin={b.pin} part={p.part} c={c} />
+    : b?.type === 'list' && p.points && placed.kind === 'block'
+      ? <ListView items={b.items.slice(...p.points)} ordered={b.ordered} start={b.items.slice(0, p.points[0]).filter((it) => it.level === 0).length + 1} doc={placed.doc} c={c} />
+      : <PlacedView p={placed} order={order} c={c} />
   const pick = c.options.pick
   const style = p.before ? { marginTop: `${p.before}mm` } : undefined
   if (!pick) return <div className="piece" data-piece={p.key} style={style}>{view}</div>
@@ -233,6 +246,25 @@ function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures:
         </table>
       )
     }
+    case 'picture': {
+      const caption = marked(c, b.caption, doc)
+      const credit = b.credit && <span className="credit">({c.words.credit}: {b.credit})</span>
+      const alt = say(c, b.caption, doc) || `${c.words.figureLong} ${figures[0]}`
+      return (
+        <figure className={`block-picture ${b.width}`}>
+          <div className="shots">
+            {b.pictures.length ? b.pictures.map((s, i) => <ShotView key={i} shown={s} c={c} alt={b.pictures.length > 1 ? `${alt} (${i + 1})` : alt} />) : <Missing c={c} what="missingPicture" />}
+          </div>
+          <figcaption><b>{c.words.figure} {figures[0]}</b> {caption} {credit}</figcaption>
+        </figure>
+      )
+    }
+    case 'list': return <ListView items={b.items} ordered={b.ordered} doc={doc} c={c} />
+    case 'facts': return (
+      <dl className="facts">
+        {b.rows.map((r, i) => <div key={i}><dt>{marked(c, r.label, doc)}</dt><dd>{marked(c, r.value, doc)}</dd></div>)}
+      </dl>
+    )
     case 'equipment': return <EquipmentView order={order} c={c} />
     case 'contents': return <ContentsView order={order} c={c} />
     case 'revisions': return <RevisionsView doc={doc} c={c} />
@@ -349,6 +381,45 @@ export const Parts = ({ title, rows, where }: { title: string; rows: (PartRow & 
     ))}</tbody>
   </table>
 )
+
+/** No picture is shown taller than this, in millimetres. */
+const PICTURE_HEIGHT = 150
+
+/**
+ * One picture of a figure, cropped: a frame in the proportions of the part shown, with the whole picture moved and
+ * scaled inside it. In a row the frames grow with their proportions, so that pictures side by side are equally high.
+ */
+function ShotView({ shown, c, alt }: { shown: Shown; c: Ctx; alt: string }) {
+  const pic = c.lib.pictures.find((p) => p.id === shown.picture)
+  if (!pic) return <Missing c={c} what="missingPicture" />
+  const k = shown.crop ?? { left: 0, top: 0, right: 0, bottom: 0 }
+  const w = 1 - k.left - k.right, h = 1 - k.top - k.bottom
+  const aspect = (pic.width * w) / (pic.height * h)
+  const frame: CSSProperties = { aspectRatio: `${aspect}`, flexGrow: aspect, maxWidth: `${(PICTURE_HEIGHT * aspect).toFixed(2)}mm` }
+  const image: CSSProperties = { width: `${100 / w}%`, left: `${(-100 * k.left) / w}%`, top: `${(-100 * k.top) / h}%` }
+  return <span className="shot" style={frame}><img src={pic.src} alt={alt} width={pic.width} height={pic.height} style={image} /></span>
+}
+
+/** Points of a list, with those of a deeper level nested under the point above them. */
+function ListView({ items, ordered, start = 1, doc, c }: { items: ListItem[]; ordered: boolean; start?: number; doc: Doc; c: Ctx }) {
+  type Node = { item: ListItem; under: Node[] }
+  const top: Node[] = [], path: Node[] = []
+  for (const item of items) {
+    // A point can only be one level deeper than the one before it.
+    const level = Math.min(item.level, path.length)
+    const node: Node = { item, under: [] }
+    path.length = level
+    ;(level ? path[level - 1].under : top).push(node)
+    path.push(node)
+  }
+  const List = ordered ? 'ol' : 'ul'
+  const show = (nodes: Node[], depth: number): ReactNode => (
+    <List className={depth ? undefined : 'doc-list'} start={ordered && !depth && start > 1 ? start : undefined}>
+      {nodes.map((n, i) => <li key={i}>{shown(c, n.item.text, doc, 'Empty point')}{n.under.length > 0 && show(n.under, depth + 1)}</li>)}
+    </List>
+  )
+  return show(top, 0)
+}
 
 /** Terms and what they mean, in the reading language's alphabetical order. */
 function GlossaryView({ b, doc, c }: { b: Extract<Block, { type: 'glossary' }>; doc: Doc; c: Ctx }) {
