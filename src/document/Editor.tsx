@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Scene } from '../draw/Scene'
 import { useCompact } from '../editor/device'
 import { Label, Menu } from '../editor/TopBar'
@@ -7,6 +7,7 @@ import { documentHtml } from '../export/html'
 import { stepBox, viewBox } from '../export/render'
 import { REF, bundleOf, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
 import { toBundle } from '../model/file-format'
+import { usePacks } from '../packs/content'
 import { LANGS, type Design, type Lang, type Words } from '../model/types'
 import { LANG_NAMES } from '../editor/Translate'
 import { useFit } from '../sheet/Sheet'
@@ -65,14 +66,9 @@ export function DocumentEditor(props: EditorProps) {
     return () => window.removeEventListener('keydown', down)
   }, [])
   if (!s) return null
-  const doc = s.history.now
   const page = (
     <div className="desk doc-desk" ref={desk} onClick={(e) => { if (e.target === e.currentTarget) selectBlock(null) }}>
-      <DocumentView
-        doc={doc} lib={libraryNow(s)} lang={s.lang}
-        style={fit < 1 ? { zoom: fit } : undefined}
-        options={{ screen: true, runningHeader: true, markUntranslated: s.lang !== doc.languages[0], pick: { selected: s.selected, onPick: (id) => { selectBlock(id); if (compact) setDocState({ panel: 'block' }) } } }}
-      />
+      <Pages s={s} fit={fit} compact={compact} />
     </div>
   )
   return (
@@ -200,6 +196,24 @@ function Outline({ s }: { s: DocState }) {
       </div>
     </nav>
   )
+}
+
+/**
+ * The document on the desk. It follows the editor's state when there is time: a long handbook takes a while to lay out,
+ * and the field being typed in must not wait for it. Its props stay the same objects until that state or the installed
+ * packs change, so other renders of the editor skip it. Styles and drawings come from the packs, not from the props.
+ */
+function Pages({ s: now, fit, compact }: { s: DocState; fit: number; compact: boolean }) {
+  const s = useDeferredValue(now)
+  const doc = s.history.now
+  const lib = useMemo(() => libraryNow(s), [s.lib, s.history.now]) // eslint-disable-line react-hooks/exhaustive-deps
+  const onPick = useCallback((id: string) => { selectBlock(id); if (compact) setDocState({ panel: 'block' }) }, [compact])
+  const untranslated = s.lang !== doc.languages[0]
+  const packs = usePacks()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const options = useMemo(() => ({ screen: true, runningHeader: true, markUntranslated: untranslated, pick: { selected: s.selected, onPick } }), [untranslated, s.selected, onPick, packs])
+  const style = useMemo(() => (fit < 1 ? { zoom: fit } : undefined), [fit])
+  return <DocumentView doc={doc} lib={lib} lang={s.lang} style={style} options={options} />
 }
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}</label>
