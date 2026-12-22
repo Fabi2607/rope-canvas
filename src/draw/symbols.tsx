@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { gearType } from '../model/catalog'
 import { CARABINERS } from '../model/carabiners'
 import { CORD, SHARING, TIED, type KnotRun, type Tied } from '../model/knots'
 import { CarabinerArt, type Looks } from './carabiners'
@@ -27,6 +28,20 @@ const Tube = ({ d, w = 6, color = STEEL }: { d: string; w?: number; color?: stri
   </g>
 )
 const Hole = ({ x = 0, y = 0, r = 4 }) => <circle cx={x} cy={y} r={r} fill="#fff" {...line} />
+/** A rigging plate: a trapezoid round its rows of holes, wider at the bottom, one hole spacing wider than each row. */
+const plate = (kind: string): Art => {
+  const holes = gearType(kind)!.ports
+  const half = (y: number) => Math.max(...holes.filter((h) => h.y === y).map((h) => Math.abs(h.x)))
+  const top = half(-12) + 9, bottom = half(11) + 9
+  return {
+    back: (
+      <>
+        <path d={`M${-top} -19H${top}q4 0 7 4L${bottom} 7q3 14 -9 14H${-bottom + 9}q-12 0 -9 -14L${-top - 7} -15q3 -4 7 -4Z`} fill={ORANGE} {...line} />
+        {holes.map((h) => <Hole key={h.id} x={h.x} y={h.y} r={4.6} />)}
+      </>
+    ),
+  }
+}
 const Axle = ({ x = 0, y = 0, r = 4 }) => (
   <g><circle cx={x} cy={y} r={r} fill={STEEL_DARK} {...line} /><circle cx={x} cy={y} r={r * 0.35} fill={INK} /></g>
 )
@@ -135,14 +150,9 @@ export const ART: Record<string, Art> = {
       </>
     ),
   },
-  'rigging-plate': {
-    back: (
-      <>
-        <path d="M-9 -19H9q4 0 7 4L30 7q3 14 -9 14H-21q-12 0 -9 -14L-16 -15q3 -4 7 -4Z" fill={ORANGE} {...line} />
-        <Hole y={-12} r={4.6} /><Hole x={-21} y={11} r={4.6} /><Hole y={11} r={4.6} /><Hole x={21} y={11} r={4.6} />
-      </>
-    ),
-  },
+  'rigging-plate': plate('rigging-plate'),
+  'rigging-plate-8': plate('rigging-plate-8'),
+  'rigging-plate-12': plate('rigging-plate-12'),
   boulder: {
     back: (
       <>
