@@ -3,6 +3,7 @@ import { Scene } from '../draw/Scene'
 import { useCompact } from '../editor/device'
 import { Label, Menu } from '../editor/TopBar'
 import { download } from '../export/files'
+import { documentHtml } from '../export/html'
 import { stepBox, viewBox } from '../export/render'
 import { REF, bundleOf, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef } from '../model/documents'
 import { toBundle } from '../model/file-format'
@@ -107,10 +108,12 @@ export function DocumentEditor(props: EditorProps) {
 function DocBar({ s, onDesigns }: { s: DocState; onDesigns: () => void }) {
   const doc = s.history.now, lang = s.lang, original = doc.languages[0]
   const title = doc.title[lang] ?? ''
-  const exportBundle = () => {
-    const lib = bundleOf(libraryNow(s), doc)
-    const name = (textIn(doc.title, lang, lang) || 'document').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'document'
-    download(`${name}.ropecanvas.json`, new Blob([toBundle(lib)], { type: 'application/json' }))
+  const shown = textIn(doc.title, lang, original)
+  const name = (shown || 'document').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'document'
+  const exportBundle = () => download(`${name}.ropecanvas.json`, new Blob([toBundle(bundleOf(libraryNow(s), doc))], { type: 'application/json' }))
+  const exportHtml = async () => {
+    const html = await documentHtml(doc, libraryNow(s), lang, shown || 'Document')
+    download(`${name}${lang === original ? '' : `-${lang}`}.html`, new Blob([html], { type: 'text/html' }))
   }
   return (
     <header className="topbar">
@@ -130,6 +133,7 @@ function DocBar({ s, onDesigns }: { s: DocState; onDesigns: () => void }) {
       <button onClick={redoDoc} disabled={!s.history.future.length} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Label icon="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" text="Redo" /></button>
       <Menu label={<Label icon="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7" text="Export" />}>
         <button onClick={() => window.print()}>Print or save as PDF</button>
+        <button onClick={() => void exportHtml()}>Web page (HTML), to read anywhere</button>
         <button onClick={exportBundle}>Document file, with its drawings</button>
       </Menu>
     </header>

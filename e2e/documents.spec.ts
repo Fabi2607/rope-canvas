@@ -332,6 +332,62 @@ test('opens the example handbook as a copy of its own, in either language', asyn
   await expect(page.getByRole('dialog', { name: 'Designs' }).locator('.doc-list .design b')).toContainText(['Hauling and lowering', '3:1 haul over an edge', '2:1 haul with a dropped loop', 'Lowering from a tripod'])
 })
 
+/** Opens a saved web page on its own, with no network, and returns its pages. */
+async function openAlone(browser: import('@playwright/test').Browser, html: string) {
+  const context = await browser.newContext({ offline: true })
+  const alone = await context.newPage()
+  const requests: string[] = []
+  alone.on('request', (r) => { if (!r.url().startsWith('data:') && r.url() !== 'about:blank') requests.push(r.url()) })
+  await alone.setContent(html, { waitUntil: 'load' })
+  return { alone, context, requests }
+}
+
+test('saves a document and a sheet as web pages that stand alone', async ({ page, browser }) => {
+  await page.goto('/')
+  await expect(page.getByText('Saved on this device')).toBeAttached()
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await page.getByRole('button', { name: 'Examples' }).click()
+  await page.getByRole('region', { name: 'Notices and handbooks' }).getByRole('button', { name: /^Hauling and lowering\s*Handbook/ }).click()
+  await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'German' }).click()
+  const pages = await paper(page).locator('.paper').count()
+
+  await page.getByText('Export', { exact: true }).click()
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /Web page \(HTML\)/ }).click()])
+  expect(file.suggestedFilename()).toBe('ziehen-und-ablassen-de.html')
+  const html = await readFile((await file.path())!, 'utf8')
+  expect(html).not.toMatch(/<script/i)
+  expect(html).toContain('<title>Ziehen und Ablassen</title>')
+  expect(html).toContain('font/woff2')
+  expect(html.split('</style>')[1]).not.toMatch(/pickable|untranslated/)
+
+  const { alone, context, requests } = await openAlone(browser, html)
+  await expect(alone.locator('.paper')).toHaveCount(pages)
+  await expect(alone.locator('h2.chapter').first()).toHaveText('13:1-Flaschenzug über eine Kante')
+  await expect(alone.locator('.paragraph .xref').first()).toHaveText('Kapitel 1')
+  await expect(alone.locator('.contents li').last()).toContainText(/\d$/)
+  expect(await alone.evaluate(() => document.fonts.check('600 12pt Barlow'))).toBe(true)
+  expect(requests).toEqual([])
+  if (SHOTS) {
+    await alone.screenshot({ path: `${SHOTS}/html-export.png` })
+    await alone.emulateMedia({ media: 'print' })
+    await alone.pdf({ path: `${SHOTS}/html-export.pdf`, preferCSSPageSize: true, printBackground: true })
+  }
+  await context.close()
+
+  // A design's sheet saves the same way.
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await page.getByRole('button', { name: 'My designs' }).click()
+  await page.getByRole('dialog', { name: 'Designs' }).getByRole('button', { name: /^3:1 haul over an edge/ }).first().click()
+  await page.getByRole('button', { name: 'Sheet' }).click()
+  const [sheet] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save as a web page' }).click()])
+  expect(sheet.suggestedFilename()).toBe('3-1-haul-over-an-edge.html')
+  const sheetHtml = await readFile((await sheet.path())!, 'utf8')
+  const other = await openAlone(browser, sheetHtml)
+  await expect(other.alone.locator('.paper').first()).toContainText('Rig the system')
+  await expect(other.alone.locator('.paper svg[role="img"]')).toHaveCount(3)
+  await other.context.close()
+})
+
 test.describe('on a phone', () => {
   const d: Partial<(typeof devices)[string]> = { ...devices['Pixel 7'] }
   delete d.defaultBrowserType
