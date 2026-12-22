@@ -65,6 +65,19 @@ export function plateHoles(upper: number, lower: number): Port[] {
   return [...row(upper, -12, 'top', (s) => `top-${s}`), ...row(lower, 11, 'mid', (s) => s)]
 }
 
+/**
+ * The stretcher with its bridle, tilted head up by `angle` degrees: the bridle's short leg goes to the head end, the long
+ * one to the side of the litter towards the foot, and the master point hangs above the middle.
+ */
+export const INCLINED = (() => {
+  const angle = 50, a = (angle * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a)
+  const turn = (x: number, y: number) => ({ x: Math.round((x * c - y * s) * 10) / 10, y: Math.round((x * s + y * c) * 10) / 10 })
+  const master = { x: 0, y: -96 }
+  const corners = [turn(-84, -18), turn(84, -18), turn(84, 20), turn(-84, 20), master]
+  const box: GearType['box'] = [Math.floor(Math.min(...corners.map((q) => q.x))), master.y - 6, Math.ceil(Math.max(...corners.map((q) => q.x))), Math.ceil(Math.max(...corners.map((q) => q.y)))]
+  return { angle, master, headLeg: turn(-62, -12), footLeg: turn(40, -12), head: turn(-76, 2), foot: turn(76, 2), box }
+})()
+
 export const CATALOG: GearType[] = [
   { kind: 'hanger', name: 'Bolt hanger', category: 'Anchors', box: [-14, -22, 14, 22], ports: [p('eye', 0, 12)], also: 'plate anchor' },
   { kind: 'glue-in', name: 'Glue-in ring', category: 'Anchors', box: [-12, -24, 12, 22], ports: [p('eye', 0, 12)], also: 'bolt resin' },
@@ -121,7 +134,9 @@ export const CATALOG: GearType[] = [
   { kind: 'rescuer-hauling', name: 'Rescuer, hauling', category: 'People & loads', box: [-50, -80, 44, 74], ports: [p('harness', -8, -4), p('hand', 38, -30)], also: 'pulling' },
   { kind: 'rescuer-hanging', name: 'Rescuer, on rope', category: 'People & loads', box: [-20, -78, 46, 62], ports: [p('harness', 10, -4), p('chest', 10, -26), p('hand', 16, -62)], also: 'attendant counterweight' },
   { kind: 'stretcher', name: 'Stretcher with bridle', category: 'People & loads', box: [-84, -72, 84, 20], ports: [p('master', 0, -66), p('head', -76, 2), p('foot', 76, 2)], also: 'litter patient' },
-  { kind: 'stretcher-plain', name: 'Stretcher', category: 'People & loads', box: [-84, -18, 84, 20], ports: [p('head', -76, 2), p('foot', 76, 2)], also: 'litter patient' },
+  { kind: 'stretcher-plain', name: 'Stretcher', category: 'People & loads', box: [-84, -20, 84, 20], ports: [p('head', -76, 2), p('foot', 76, 2), p('side', 40, -15)], also: 'litter patient tyrolean' },
+  { kind: 'stretcher-vertical', name: 'Stretcher, vertical', category: 'People & loads', box: [-20, -84, 18, 84], ports: [p('head', -2, -76), p('foot', -2, 76)], also: 'litter patient upright' },
+  { kind: 'stretcher-inclined', name: 'Stretcher with bridle, inclined', category: 'People & loads', box: INCLINED.box, ports: [p('master', INCLINED.master.x, INCLINED.master.y), p('head', INCLINED.head.x, INCLINED.head.y), p('foot', INCLINED.foot.x, INCLINED.foot.y)], also: 'litter patient tilted near-vertical' },
   { kind: 'load', name: 'Load', category: 'People & loads', box: [-22, -26, 22, 22], ports: [p('eye', 0, -21)], also: 'mass weight' },
   { kind: 'bag', name: 'Rope bag', category: 'People & loads', box: [-15, -36, 15, 30], ports: [p('eye', 0, -32)], also: 'tackle sack' },
 

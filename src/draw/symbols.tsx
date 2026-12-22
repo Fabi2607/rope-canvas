@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { gearType } from '../model/catalog'
+import { INCLINED, gearType } from '../model/catalog'
 import { CARABINERS } from '../model/carabiners'
 import { CORD, END_TIED, SHARING, TIED, type KnotRun, type Tied } from '../model/knots'
 import { CarabinerArt, type Looks } from './carabiners'
@@ -323,7 +323,14 @@ export const ART: Record<string, Art> = {
   stretcher: {
     back: <><path d="M-60 -10L0 -66L60 -10M-24 -11L0 -66L24 -11" fill="none" stroke={INK} strokeWidth={3} /><path d="M-60 -10L0 -66L60 -10M-24 -11L0 -66L24 -11" fill="none" stroke={AMBER} strokeWidth={1.4} /><Litter /><circle cy={-66} r={4.4} fill="#fff" {...line} /></>,
   },
-  'stretcher-plain': { back: <Litter /> },
+  'stretcher-plain': { back: <><Litter /><circle cx={40} cy={-15} r={3} fill="none" stroke={INK} strokeWidth={2.4} /><circle cx={40} cy={-15} r={3} fill="none" stroke={STEEL} strokeWidth={1.2} /></> },
+  'stretcher-vertical': { back: <g transform="rotate(90)"><Litter /></g> },
+  'stretcher-inclined': {
+    back: (() => {
+      const { master: m, headLeg: h, footLeg: f } = INCLINED, legs = `M${h.x} ${h.y}L${m.x} ${m.y}L${f.x} ${f.y}`
+      return <><path d={legs} fill="none" stroke={INK} strokeWidth={3} /><path d={legs} fill="none" stroke={AMBER} strokeWidth={1.4} /><g transform={`rotate(${INCLINED.angle})`}><Litter /></g><circle cx={m.x} cy={m.y} r={4.4} fill="#fff" {...line} /></>
+    })(),
+  },
   load: {
     back: <><path d="M-12 -12H12L20 20H-20Z" fill="#59616a" {...line} /><circle cy={-18} r={6} fill="#fff" {...line} strokeWidth={3} /></>,
   },
