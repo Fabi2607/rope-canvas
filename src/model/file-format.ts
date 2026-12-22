@@ -68,7 +68,7 @@ function parseItem(v: unknown): Item {
         ...(n.flip === true ? { flip: true } : {}),
         ...(n.over === true ? { over: true } : n.under === true ? { under: true } : {}),
       }))
-      const ends = ['none', 'eight-loop', 'bowline', 'overhand-loop', 'slip-loop', 'eight-stopper', 'barrel-stopper', 'arrow'] as const
+      const ends = ['none', 'eight-loop', 'eight-loop-marked', 'eight-loop-marked-twice', 'bowline', 'overhand-loop', 'slip-loop', 'eight-stopper', 'barrel-stopper', 'arrow'] as const
       return {
         ...base, type: 'rope', nodes, color: /^#[0-9a-f]{6}$/i.test(str(v.color)) ? str(v.color) : '#a9afb5',
         weight: oneOf(v.weight, ['rope', 'cord'] as const, 'rope'), start: oneOf(currentEnd(v.start), ends, 'none'), end: oneOf(currentEnd(v.end), ends, 'none'), label: str(v.label),

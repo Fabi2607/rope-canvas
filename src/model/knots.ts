@@ -116,6 +116,8 @@ function build(name: string, id: string): Knot {
 
 export const KNOTS: Partial<Record<RopeEnd, Knot>> = {
   'eight-loop': build('Figure-eight on a bight', 'eight-loop'),
+  'eight-loop-marked': build('Figure-eight, 1 stopper (traction)', 'eight-loop-marked'),
+  'eight-loop-marked-twice': build('Figure-eight, 2 stoppers (belay)', 'eight-loop-marked-twice'),
   bowline: build('Bowline', 'bowline'),
   'overhand-loop': build('Overhand on a bight', 'overhand-loop'),
   'slip-loop': build('Slip knot', 'slip-loop'),

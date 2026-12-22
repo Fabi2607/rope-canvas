@@ -56,7 +56,7 @@ export interface RopeNode extends Vec {
   under?: boolean
 }
 
-export type RopeEnd = 'none' | 'eight-loop' | 'bowline' | 'overhand-loop' | 'slip-loop' | 'eight-stopper' | 'barrel-stopper' | 'arrow'
+export type RopeEnd = 'none' | 'eight-loop' | 'eight-loop-marked' | 'eight-loop-marked-twice' | 'bowline' | 'overhand-loop' | 'slip-loop' | 'eight-stopper' | 'barrel-stopper' | 'arrow'
 
 export interface Rope extends Base {
   type: 'rope'
