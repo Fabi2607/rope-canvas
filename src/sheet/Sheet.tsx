@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { DocumentView } from '../document/DocumentView'
+import { download, slug } from '../export/files'
+import { documentHtml } from '../export/html'
 import { LANG_NAMES } from '../editor/Translate'
 import { edit, langOf, translating, useStore } from '../editor/store'
 import { sheetOf } from '../model/documents'
@@ -12,6 +14,13 @@ export function Sheet() {
   const desk = useRef<HTMLDivElement>(null)
   const fit = useFit(desk)
   const put = (patch: Partial<SheetOptions>) => edit((x) => ({ ...x, sheet: { ...x.sheet, ...patch } }))
+  const lang = langOf(s)
+  const saveHtml = async () => {
+    const doc = sheetOf(d)
+    const title = doc.title[lang] || d.title || 'Sheet'
+    const html = await documentHtml(doc, { designs: [d], docs: [], releases: [] }, lang, title, { branding: d.sheet.branding, date: d.updated })
+    download(`${slug(title)}${lang === (d.language ?? 'en') ? '' : `-${lang}`}.html`, new Blob([html], { type: 'text/html' }))
+  }
   return (
     <main className="sheet-view">
       <aside className="sheet-options" aria-label="Sheet options">
@@ -27,9 +36,10 @@ export function Sheet() {
         <label className="check"><input type="checkbox" checked={d.sheet.equipment} onChange={(e) => put({ equipment: e.target.checked })} />Equipment list</label>
         <label className="check"><input type="checkbox" checked={d.sheet.branding} onChange={(e) => put({ branding: e.target.checked })} />RopeCanvas mark</label>
         <button className="primary wide" onClick={() => window.print()}>Print or save as PDF</button>
+        <button className="wide" onClick={() => void saveHtml()}>Save as a web page</button>
       </aside>
       <div className="desk" ref={desk}>
-        <DocumentView doc={sheetOf(d)} lib={{ designs: [d], docs: [], releases: [] }} lang={langOf(s)} options={{ branding: d.sheet.branding, date: d.updated, markUntranslated: translating(s) }} style={fit < 1 ? { zoom: fit } : undefined} />
+        <DocumentView doc={sheetOf(d)} lib={{ designs: [d], docs: [], releases: [] }} lang={lang} options={{ branding: d.sheet.branding, date: d.updated, markUntranslated: translating(s) }} style={fit < 1 ? { zoom: fit } : undefined} />
       </div>
     </main>
   )

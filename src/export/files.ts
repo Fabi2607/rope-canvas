@@ -2,7 +2,7 @@ import { toFile } from '../model/file-format'
 import type { Design, Step } from '../model/types'
 import { stepBox, stepSvg } from './render'
 
-const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'ropecanvas'
+export const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'ropecanvas'
 
 export function download(name: string, data: Blob): void {
   const url = URL.createObjectURL(data)

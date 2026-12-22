@@ -91,5 +91,5 @@ Each phase is its own branch, merged when it works and `npm run check` passes.
 ## Later
 
 - Exact pagination with page numbers in the contents.
-- Standalone HTML export; DOCX export if teams need to submit Word files (needs a library bundled into the app).
+- ~~Standalone HTML export~~ (done: Export → Web page, and Save as a web page on the sheet); DOCX export if teams need to submit Word files (needs a library bundled into the app).
 - More languages; translating the app's interface.
