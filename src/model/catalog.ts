@@ -49,11 +49,28 @@ const sharingTop = around(sharing)[1]
 const body = (kind: CarabinerKind): Pick<GearType, 'box' | 'ports'> => ({ box: CARABINERS[kind].box, ports: CARABINERS[kind].ports })
 const bar = (id: string, y: number, r: number): Port => ({ id, x: 0, y, r, bar: true })
 
+/** Spacing of a rigging plate's holes. */
+export const PLATE_PITCH = 21
+/**
+ * The holes of a rigging plate: a row of `upper` (the middle one is the main hole, `top`) above a row of `lower`. Named
+ * from the middle outwards, so a larger plate has the ports of a smaller one: `top`, `top-left`, `top-right-2`; `mid`,
+ * `left`, `right-3`.
+ */
+export function plateHoles(upper: number, lower: number): Port[] {
+  const row = (n: number, y: number, middle: string, side: (s: string) => string) => Array.from({ length: n }, (_, i) => {
+    const k = i - (n - 1) / 2, far = Math.abs(k)
+    return p(k === 0 ? middle : side(`${k < 0 ? 'left' : 'right'}${far > 1 ? `-${far}` : ''}`), k * PLATE_PITCH, y)
+  })
+  return [...row(upper, -12, 'top', (s) => `top-${s}`), ...row(lower, 11, 'mid', (s) => s)]
+}
+
 export const CATALOG: GearType[] = [
   { kind: 'hanger', name: 'Bolt hanger', category: 'Anchors', box: [-14, -22, 14, 22], ports: [p('eye', 0, 12)], also: 'plate anchor' },
   { kind: 'glue-in', name: 'Glue-in ring', category: 'Anchors', box: [-12, -24, 12, 22], ports: [p('eye', 0, 12)], also: 'bolt resin' },
   { kind: 'glue-in-side', name: 'Glue-in anchor, side view', category: 'Anchors', box: [-13, -62, 13, 25], ports: [p('eye', 0, 12)], also: 'bolt resin shank' },
-  { kind: 'rigging-plate', name: 'Rigging plate', category: 'Anchors', box: [-32, -22, 32, 22], ports: [p('top', 0, -12), p('left', -21, 11), p('mid', 0, 11), p('right', 21, 11)] },
+  { kind: 'rigging-plate', name: 'Rigging plate, 4 holes', category: 'Anchors', box: [-32, -22, 32, 22], ports: plateHoles(1, 3), also: 'small' },
+  { kind: 'rigging-plate-8', name: 'Rigging plate, 8 holes', category: 'Anchors', box: [-53, -22, 53, 22], ports: plateHoles(3, 5), also: 'medium' },
+  { kind: 'rigging-plate-12', name: 'Rigging plate, 12 holes', category: 'Anchors', box: [-74, -22, 74, 22], ports: plateHoles(5, 7), also: 'large' },
   { kind: 'boulder', name: 'Boulder', category: 'Anchors', box: [-42, -30, 42, 28], ports: [p('sling', 34, 2)], also: 'natural anchor rock' },
   { kind: 'tree', name: 'Tree', category: 'Anchors', only: 'mountain', box: [-38, -84, 38, 60], ports: [p('trunk', 0, 36)], also: 'natural anchor' },
   { kind: 'ice-screw', name: 'Ice screw', category: 'Anchors', only: 'mountain', box: [-12, -24, 12, 34], ports: [p('eye', 0, -14)] },
