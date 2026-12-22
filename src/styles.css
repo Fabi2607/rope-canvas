@@ -261,6 +261,17 @@ h2:first-child { margin-top: 0; }
 .approval .status { font-size: 13px; }
 .approval .status.approved { padding: 7px 9px; border-radius: 6px; background: #e9f6ee; }
 .hint.warn { color: var(--red); }
+.translate-flag { background: #e3effb; color: #0b4f96; }
+.field .original { display: block; margin-bottom: 4px; padding: 5px 8px; border-left: 3px solid var(--line); background: #fff; color: var(--soft); font-size: 13px; white-space: pre-line; }
+.field .original.empty { font-style: italic; }
+.translate h3 { margin: 16px 0 6px; font-size: 13px; }
+.translate h3 .link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: inherit; text-decoration: underline dotted; }
+.translate h3 .link[aria-current] { color: var(--select); }
+.translate-row { display: block; margin-bottom: 8px; }
+.translate-row .original { display: block; margin-bottom: 3px; color: var(--soft); font-size: 13px; white-space: pre-line; }
+.translate-row.to-translate input, .translate-row.to-translate textarea { border-color: #e0b84a; background: #fffbea; }
+.document .untranslated { background: #fff1c2; box-shadow: 0 0 0 0.6mm #fff1c2; border-radius: 0.5mm; }
+.segments.lang button { padding-left: 9px; padding-right: 9px; }
 .release-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
 .release-list li { display: flex; gap: 8px; }
 .release-list b { flex: none; display: grid; place-items: center; min-width: 22px; height: 20px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 11px; }
@@ -276,6 +287,7 @@ h2:first-child { margin-top: 0; }
   .topbar, .sheet-options, .toast, .studio, .doc-outline, .doc-panel, .dock, .drawer { display: none !important; }
   .doc-studio { display: block; }
   .pickable { outline: 0 !important; }
+  .document .untranslated { background: none; box-shadow: none; }
   .paper { height: 297mm; min-height: 0; margin: 0; box-shadow: none; overflow: hidden; break-after: page; }
   .paper:last-child { break-after: auto; }
   .page-break { display: none; }

@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import { DocumentView } from '../document/DocumentView'
-import { edit, useStore } from '../editor/store'
+import { LANG_NAMES } from '../editor/Translate'
+import { edit, langOf, translating, useStore } from '../editor/store'
 import { sheetOf } from '../model/documents'
-import type { SheetOptions } from '../model/types'
+import { LANGS, type Lang, type SheetOptions } from '../model/types'
 
 /** The printable instruction sheet: the design as a document with one method in it. Printing shows only the paper. */
 export function Sheet() {
-  const d = useStore().history.now
+  const s = useStore()
+  const d = s.history.now
   const desk = useRef<HTMLDivElement>(null)
   const fit = useFit(desk)
   const put = (patch: Partial<SheetOptions>) => edit((x) => ({ ...x, sheet: { ...x.sheet, ...patch } }))
@@ -19,12 +21,15 @@ export function Sheet() {
         <label className="field"><span>Figures per row</span>
           <select value={d.sheet.columns} onChange={(e) => put({ columns: e.target.value === '1' ? 1 : 2 })}><option value="1">One</option><option value="2">Two</option></select>
         </label>
+        <label className="field"><span>Written in</span>
+          <select value={d.language ?? 'en'} onChange={(e) => edit((x) => ({ ...x, language: e.target.value as Lang }))}>{LANGS.map((l) => <option key={l} value={l}>{LANG_NAMES[l]}</option>)}</select>
+        </label>
         <label className="check"><input type="checkbox" checked={d.sheet.equipment} onChange={(e) => put({ equipment: e.target.checked })} />Equipment list</label>
         <label className="check"><input type="checkbox" checked={d.sheet.branding} onChange={(e) => put({ branding: e.target.checked })} />RopeCanvas mark</label>
         <button className="primary wide" onClick={() => window.print()}>Print or save as PDF</button>
       </aside>
       <div className="desk" ref={desk}>
-        <DocumentView doc={sheetOf(d)} lib={{ designs: [d], docs: [], releases: [] }} lang={d.language ?? 'en'} options={{ branding: d.sheet.branding, date: d.updated }} style={fit < 1 ? { zoom: fit } : undefined} />
+        <DocumentView doc={sheetOf(d)} lib={{ designs: [d], docs: [], releases: [] }} lang={langOf(s)} options={{ branding: d.sheet.branding, date: d.updated, markUntranslated: translating(s) }} style={fit < 1 ? { zoom: fit } : undefined} />
       </div>
     </main>
   )

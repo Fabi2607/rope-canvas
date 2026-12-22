@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Scene } from '../draw/Scene'
 import { stepBox, viewBox } from '../export/render'
-import { designFor, designRefs, readingOrder, releasesOf, textIn, type Block, type Doc, type FigureRef, type Library, type Placed } from '../model/documents'
+import { designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, textIn, type Block, type Doc, type FigureRef, type Library, type Placed } from '../model/documents'
 import { union, type Box } from '../model/geometry'
 import { equipment, type PartRow } from '../model/ops'
 import type { Design, Lang, Step, Words } from '../model/types'
+import { gearIn } from './gear-words'
 import { GAP, PAGE, pagesOf, paginate, type Piece } from './pages'
 import { dateIn, wordsIn, type Word } from './words'
 
@@ -25,6 +26,8 @@ export interface ViewOptions {
   screen?: boolean
   /** Title and page number at the top of every page. */
   runningHeader?: boolean
+  /** Translating: words that still show the original are marked. */
+  markUntranslated?: boolean
   /** Editing: blocks can be picked, and the picked one is outlined. Blocks of an included document pick the include. */
   pick?: { selected: string | null; onPick: (block: string) => void }
 }
@@ -38,10 +41,15 @@ interface Ctx {
 /** Words in the reading language, else in the language they were written in. */
 const say = (c: Ctx, w: Words, doc: Doc) => textIn(w, c.lang, doc.languages[0])
 /** Text of a block; while editing, an empty one shows what it is for, so it can be found and picked. */
-const shown = (c: Ctx, w: Words, doc: Doc, empty: string): ReactNode => say(c, w, doc) || (c.options.pick ? <span className="placeholder">{empty}</span> : '')
+const shown = (c: Ctx, w: Words, doc: Doc, empty: string): ReactNode => marked(c, w, doc) || (c.options.pick ? <span className="placeholder">{empty}</span> : '')
 /** A word of a design: its translation when there is one. */
-const designWord = (c: Ctx, d: Design, key: string, original: string) =>
-  (c.lang !== (d.language ?? 'en') && d.translations?.[c.lang]?.[key]) || original
+const designWord = (c: Ctx, d: Design, key: string, original: string) => designText(d, c.lang, key, original)
+/** While translating, words still in the original stand out. */
+const fallback = (c: Ctx, translated: boolean, text: string): ReactNode =>
+  c.options.markUntranslated && !translated && text ? <span className="untranslated" title="Not translated yet">{text}</span> : text
+const marked = (c: Ctx, w: Words, doc: Doc) => fallback(c, c.lang === doc.languages[0] || !!w[c.lang], say(c, w, doc))
+const designMarked = (c: Ctx, d: Design, key: string, original: string) =>
+  fallback(c, c.lang === (d.language ?? 'en') || !!d.translations?.[c.lang]?.[key], designWord(c, d, key, original))
 
 export function DocumentView({ doc, lib, lang, options = {}, style }: { doc: Doc; lib: Library; lang: Lang; options?: ViewOptions; style?: CSSProperties }) {
   const ref = useRef<HTMLElement>(null)
@@ -154,7 +162,7 @@ function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures:
       return <H className="heading">{shown(c, b.text, doc, 'Empty heading')}</H>
     }
     case 'paragraph': return <p className="paragraph">{shown(c, b.text, doc, 'Empty paragraph')}</p>
-    case 'figure': return <div className="block-figure"><FigureView at={b.ref} crop={b.crop} caption={say(c, b.caption, doc)} number={figures[0]} c={c} /></div>
+    case 'figure': return <div className="block-figure"><FigureView at={b.ref} crop={b.crop} caption={marked(c, b.caption, doc)} number={figures[0]} c={c} /></div>
     case 'compare': {
       // Figures of one design share a frame, so that they line up and show the scene at one scale.
       const shown = b.figures.map((f) => designFor(c.lib, f.ref.design, f.ref.pin).design)
@@ -162,7 +170,7 @@ function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures:
       const frame = same ? union(b.figures.map((f) => { const d = shown[0]!; const s = d.steps.find((x) => x.id === f.ref.step) ?? d.steps[0]; return stepBox(d, s) })) ?? undefined : undefined
       return (
         <div className={`compare count-${Math.min(3, b.figures.length)}`}>
-          {b.figures.map((f, i) => <FigureView key={i} at={f.ref} crop={frame} caption={say(c, f.caption, doc)} number={figures[i]} c={c} />)}
+          {b.figures.map((f, i) => <FigureView key={i} at={f.ref} crop={frame} caption={marked(c, f.caption, doc)} number={figures[i]} c={c} />)}
         </div>
       )
     }
@@ -174,8 +182,8 @@ function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures:
       const [head, ...rows] = b.rows
       return (
         <table className="doc-table">
-          {head && <thead><tr>{head.map((t, i) => <th key={i} scope="col">{say(c, t, doc)}</th>)}</tr></thead>}
-          <tbody>{rows.map((r, i) => <tr key={i}>{r.map((t, j) => <td key={j}>{say(c, t, doc)}</td>)}</tr>)}</tbody>
+          {head && <thead><tr>{head.map((t, i) => <th key={i} scope="col">{marked(c, t, doc)}</th>)}</tr></thead>}
+          <tbody>{rows.map((r, i) => <tr key={i}>{r.map((t, j) => <td key={j}>{marked(c, t, doc)}</td>)}</tr>)}</tbody>
         </table>
       )
     }
@@ -191,28 +199,28 @@ function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures:
 const Missing = ({ c, what = 'missing' }: { c: Ctx; what?: Word }) => <div className="missing">{c.words[what]}</div>
 const Changed = ({ c }: { c: Ctx }) => (c.options.screen ? <span className="changed">{c.words.changed}</span> : null)
 
-function FigureView({ at, crop, caption, number, c }: { at: FigureRef; crop?: Box; caption: string; number: number; c: Ctx }) {
+function FigureView({ at, crop, caption, number, c }: { at: FigureRef; crop?: Box; caption: ReactNode; number: number; c: Ctx }) {
   const { design, changed } = designFor(c.lib, at.design, at.pin)
   const step = design?.steps.find((s) => s.id === at.step) ?? design?.steps[0]
   if (!design || !step) return <figure><Missing c={c} what={at.design ? 'missing' : 'unchosen'} /><figcaption><b>{c.words.figure} {number}</b> {caption}</figcaption></figure>
-  const text = caption || designWord(c, design, `${step.id}.title`, step.title)
+  const text = caption || designMarked(c, design, `${step.id}.title`, step.title)
   return (
     <figure>
-      <Drawing design={design} step={step} box={crop ?? stepBox(design, step)} label={`${c.words.figureLong} ${number}`} />
+      <Drawing design={design} step={step} lang={c.lang} box={crop ?? stepBox(design, step)} label={`${c.words.figureLong} ${number}`} />
       <figcaption><b>{c.words.figure} {number}</b> {text}{changed && <Changed c={c} />}</figcaption>
     </figure>
   )
 }
 
-const Drawing = ({ design, step, box, label }: { design: Design; step: Step; box: Box; label: string }) => (
-  <svg viewBox={viewBox(box)} role="img" aria-label={label}><Scene items={step.items} layers={design.layers} /></svg>
+const Drawing = ({ design, step, lang, box, label }: { design: Design; step: Step; lang: Lang; box: Box; label: string }) => (
+  <svg viewBox={viewBox(box)} role="img" aria-label={label}><Scene items={itemsIn(design, lang, step.items)} layers={design.layers} /></svg>
 )
 
 /** Part of a whole design as the sheet shows it: a row of numbered steps in one frame, or its notes. */
 function MethodPart({ design: id, pin, part, c }: { design: string; pin?: number; part: NonNullable<DocPiece['part']>; c: Ctx }) {
   const { design: d, changed } = designFor(c.lib, id, pin)
   if (!d) return <Missing c={c} what={id ? 'missing' : 'unchosen'} />
-  if (part === 'notes') return <section className="notes"><h2>{c.words.notes}</h2><p>{designWord(c, d, 'notes', d.notes)}</p></section>
+  if (part === 'notes') return <section className="notes"><h2>{c.words.notes}</h2><p>{designMarked(c, d, 'notes', d.notes)}</p></section>
   // One frame for all figures keeps the scene in place from step to step.
   const frame = union(d.steps.filter((s) => s.items.length).map((s) => stepBox(d, s)))
   const columns = d.steps.length === 1 ? 1 : (c.options.columns ?? d.sheet.columns)
@@ -222,11 +230,11 @@ function MethodPart({ design: id, pin, part, c }: { design: string; pin?: number
       <div className={`figures columns-${columns}`}>
         {part.row.map((s, k) => {
           const i = part.first + k
-          const title = designWord(c, d, `${s.id}.title`, s.title) || `${c.words.step} ${i + 1}`
-          const text = designWord(c, d, `${s.id}.text`, s.text)
+          const title = s.title ? designMarked(c, d, `${s.id}.title`, s.title) : `${c.words.step} ${i + 1}`
+          const text = designMarked(c, d, `${s.id}.text`, s.text)
           return (
             <figure key={s.id}>
-              {frame && <Drawing design={d} step={s} box={frame} label={`${c.words.figureLong} ${i + 1}`} />}
+              {frame && <Drawing design={d} step={s} lang={c.lang} box={frame} label={`${c.words.figureLong} ${i + 1}`} />}
               <figcaption><b>{i + 1}</b><div><h2>{title}</h2>{text && <p>{text}</p>}</div></figcaption>
             </figure>
           )
@@ -259,7 +267,12 @@ function EquipmentView({ designs, c }: { designs: Design[]; c: Ctx }) {
     }
     return [...all.values()].sort((a, b) => a.name.localeCompare(b.name) || a.detail.localeCompare(b.detail))
   }
-  const lists = designs.map(equipment)
+  // Names in the reading language; a rope's label is a word of its design.
+  const lists = designs.map((d) => {
+    const { gear, people } = equipment(d)
+    const say = (r: PartRow): PartRow => ({ ...r, name: gearIn(c.lang, r.name), detail: r.detail && designWord(c, d, itemKey(r.detail), r.detail) })
+    return { gear: gear.map(say), people: people.map(say) }
+  })
   return (
     <section className="parts">
       <Parts title={c.words.equipment} rows={most(lists.map((l) => l.gear))} />

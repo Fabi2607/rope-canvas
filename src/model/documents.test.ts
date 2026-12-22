@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  addBlock, approve, bundleOf, changedRefs, designFor, followCurrent, missingRefs, releasesOf, designRefs, designText, docFor, latestRelease, moveBlock, newBlock, newDoc, releaseDesign, removeBlock,
+  addBlock, approve, bundleOf, itemKey, itemsIn, missingWords, sheetOf, wordsOfDesign, changedRefs, designFor, followCurrent, missingRefs, releasesOf, designRefs, designText, docFor, latestRelease, moveBlock, newBlock, newDoc, releaseDesign, removeBlock,
   reopen, textIn, untranslated, updateBlock, withDesignText, withText, type Block, type Doc, type Library,
 } from './documents'
 import { newDesign } from './ops'
@@ -57,6 +57,32 @@ describe('languages', () => {
     expect(designText(withDesignText(de, 'de', key, ''), 'de', key, 'Haul')).toBe('Haul')
     // A design written in German shows its own words in German.
     expect(designText({ ...de, language: 'de' }, 'de', key, 'Original')).toBe('Original')
+  })
+})
+
+describe('translating designs', () => {
+  const base = newDesign('Haul')
+  const s1 = { ...base.steps[0], title: 'Rig', text: 'Build the anchor.', items: [
+    { id: 'a', type: 'arrow', a: { x: 0, y: 0 }, b: { x: 9, y: 0 }, bend: { x: 0, y: 0 }, style: 'arrow', label: 'PULL' },
+    { id: 'n', type: 'text', x: 0, y: 0, text: '12', size: 12, bold: false },
+  ] } as typeof base.steps[0]
+  // The same arrow says something else in the next step.
+  const s2 = { ...s1, id: 'two', title: '', text: '', items: [{ ...s1.items[0], label: 'RESET' } as typeof s1.items[0]] }
+  const d: Design = { ...base, notes: 'Example.', steps: [s1, s2] }
+
+  it('lists each wording once, leaving out numbers', () => {
+    expect(wordsOfDesign(d).map((w) => w.key)).toEqual(['title', `${s1.id}.title`, `${s1.id}.text`, itemKey('PULL'), itemKey('RESET'), 'notes'])
+  })
+  it('shows items in a language, by their original wording', () => {
+    const de = withDesignText(d, 'de', itemKey('PULL'), 'ZIEHEN')
+    expect(itemsIn(de, 'de', s1.items)[0]).toMatchObject({ label: 'ZIEHEN' })
+    expect(itemsIn(de, 'de', s2.items)[0]).toMatchObject({ label: 'RESET' })
+    expect(itemsIn(de, 'en', s1.items)).toBe(s1.items)
+    expect(missingWords(de, 'de').map((w) => w.original)).toEqual(['Haul', 'Rig', 'Build the anchor.', 'RESET', 'Example.'])
+    expect(missingWords(de, 'en')).toEqual([])
+  })
+  it('gives the sheet its title in every language', () => {
+    expect(sheetOf(withDesignText(d, 'de', 'title', 'Aufziehen')).title).toEqual({ en: 'Haul', de: 'Aufziehen' })
   })
 })
 

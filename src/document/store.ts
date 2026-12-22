@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { addBlock, approve, followCurrent, moveBlock, newBlock, removeBlock, reopen, updateBlock, type Block, type BlockType, type Doc, type Library } from '../model/documents'
 import { commit, redo, startHistory, undo, type History } from '../model/history'
+import type { Lang } from '../model/types'
 import { saveReleases } from '../storage/db'
 
 /** The document being edited, with its own undo history, and what it can refer to. */
@@ -15,6 +16,8 @@ export interface DocState {
   /** A figure slot waiting for a drawing to be picked: the block and, in a comparison, which figure. */
   picking: { block: string; slot: number } | null
   saving: 'saved' | 'saving' | 'failed'
+  /** The language shown and edited: the original, or one of the translations. */
+  lang: Lang
 }
 
 let state: DocState | null = null
@@ -27,7 +30,7 @@ export const useDocStore = (): DocState | null => useSyncExternalStore(subscribe
 export const setDocState = set
 
 export function openDoc(doc: Doc, lib: Library): void {
-  state = { history: startHistory(doc), lib, selected: null, panel: null, picking: null, saving: 'saved' }
+  state = { history: startHistory(doc), lib, selected: null, panel: null, picking: null, saving: 'saved', lang: doc.languages[0] }
   listeners.forEach((l) => l())
 }
 export const closeDoc = () => { state = null; listeners.forEach((l) => l()) }
@@ -79,3 +82,10 @@ export async function approveDoc(approvedBy: string, note: string): Promise<bool
 
 /** Lets a block, or every block, show the current drawings instead of the released ones. */
 export const showCurrentDrawings = (block?: string) => editDoc((d) => followCurrent(d, block))
+
+/** Shows and edits the document in a language, adding it as a translation when it is new. */
+export function showLanguage(lang: Lang): void {
+  if (!state) return
+  if (!state.history.now.languages.includes(lang)) editDoc((d) => ({ ...d, languages: [...d.languages, lang] }))
+  set({ lang })
+}
