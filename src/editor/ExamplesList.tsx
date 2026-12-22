@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { copyOfExample, findDocExamples, findExamples, type DocExample, type Example } from '../cases/examples'
-import { GROUPS } from '../cases/kit'
+import { copyOfExample, findDocExamples, findExamples, groups, type DocExample, type Example } from '../cases/examples'
 import { Scene } from '../draw/Scene'
 import { stepBox, viewBox } from '../export/render'
 import type { Design } from '../model/types'
+import { usePacks } from '../packs/content'
 
 function Card({ e, onOpen }: { e: Example; onOpen: (d: Design) => void }) {
   // The last step usually shows the complete system.
@@ -35,6 +35,8 @@ function DocCard({ x, onOpen }: { x: DocExample; onOpen: (x: DocExample) => void
 /** Loaded on demand, so the examples do not slow down starting the app. */
 export default function ExamplesList({ onOpen, onOpenDoc }: { onOpen: (d: Design) => void; onOpenDoc: (x: DocExample) => void }) {
   const [query, setQuery] = useState('')
+  // Packs bring examples of their own: show them as soon as one is imported.
+  usePacks()
   const found = findExamples(query)
   const docs = findDocExamples(query)
   return (
@@ -42,7 +44,7 @@ export default function ExamplesList({ onOpen, onOpenDoc }: { onOpen: (d: Design
       <p className="hint">Opening an example makes your own copy to change; a document's copy brings its drawings with it. Examples show how to draw a system. They are not operational guidance.</p>
       <input type="search" placeholder="Find an example" aria-label="Find an example" value={query} onChange={(e) => setQuery(e.target.value)} />
       {docs.length > 0 && <section aria-label="Notices and handbooks"><h2>Notices and handbooks</h2><ul className="design-list">{docs.map((x) => <li key={x.id}><DocCard x={x} onOpen={onOpenDoc} /></li>)}</ul></section>}
-      {GROUPS.map((g) => {
+      {groups().map((g) => {
         const here = found.filter((e) => e.group === g)
         return here.length > 0 && <section key={g} aria-label={g}><h2>{g}</h2><ul className="design-list">{here.map((e) => <li key={e.id}><Card e={e} onOpen={onOpen} /></li>)}</ul></section>
       })}

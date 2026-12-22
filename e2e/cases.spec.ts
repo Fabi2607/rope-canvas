@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test'
 import { CASES } from '../src/cases'
 import { OWN } from '../src/examples/own'
 import { toFile } from '../src/model/file-format'
-import { PETZL_PULLEYS } from '../packs/petzl/pulleys'
 
 test('opens every reference case from its project file and shows its sheet', async ({ page }) => {
   test.setTimeout(120_000)
@@ -21,19 +20,24 @@ test('opens every reference case from its project file and shows its sheet', asy
   expect(errors).toEqual([])
 })
 
-test('switches between generic and vendor versions, keeping the rope', async ({ page }) => {
+test('switches between generic and vendor versions from a pack, keeping the rope', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Designs' }).click()
+  await page.getByRole('button', { name: 'Content', exact: true }).click()
+  await page.getByLabel('Content pack file').setInputFiles('e2e/fixtures/test-content.ropecanvas-pack.json')
+  await expect(page.getByRole('listitem', { name: 'Test content' })).toBeVisible()
+  await page.getByRole('button', { name: 'My designs' }).click()
   await page.getByRole('button', { name: 'New design' }).click()
   const box = (await page.locator('#figure').boundingBox())!
   const library = page.getByRole('complementary', { name: 'Symbol library' })
-  await library.getByLabel('Version').selectOption('Petzl products')
-  await library.getByRole('button', { name: 'Petzl STOP' }).click()
+  await library.getByLabel('Version').selectOption('Acme products')
+  await library.getByRole('button', { name: 'Acme T1' }).click()
   await page.mouse.click(box.x + 400, box.y + 250)
-  const stop = page.locator('[data-model="petzl-stop"]')
-  await expect(stop).toHaveCount(1)
+  const t1 = page.locator('[data-model="acme-t1"]')
+  await expect(t1).toHaveCount(1)
 
-  const b = (await stop.boundingBox())!
+  // A rope from above, round the upper sheave and down.
+  const b = (await t1.boundingBox())!
   await page.keyboard.press('r')
   await page.mouse.click(box.x + 400, box.y + 120)
   await page.mouse.click(b.x + b.width * 0.7, b.y + b.height * 0.27)
@@ -44,51 +48,14 @@ test('switches between generic and vendor versions, keeping the rope', async ({ 
   expect(before).toContain('A')
 
   await page.keyboard.press('Escape')
-  await page.mouse.click(b.x + 5, b.y + b.height * 0.4)
+  await page.mouse.click(b.x + 4, b.y + b.height * 0.5)
   const version = page.getByRole('complementary', { name: 'Properties' }).getByLabel('Version')
-  await expect(page.getByText('0°', { exact: true })).toBeVisible()
   await version.selectOption('Generic bobbin descender')
-  await expect(stop).toHaveCount(0)
+  await expect(t1).toHaveCount(0)
   const generic = await rope.getAttribute('d')
   expect(generic).toContain('A')
   expect(generic).not.toBe(before)
-  await version.selectOption('Petzl STOP')
-  expect(await rope.getAttribute('d')).toBe(before)
-})
-
-test('runs a rope around a Petzl pulley and keeps it on the generic one', async ({ page }) => {
-  await page.goto('/')
-  await page.getByRole('button', { name: 'Designs' }).click()
-  await page.getByRole('button', { name: 'New design' }).click()
-  const box = (await page.locator('#figure').boundingBox())!
-  const library = page.getByRole('complementary', { name: 'Symbol library' })
-  await library.getByLabel('Version').selectOption('Petzl products')
-  await library.getByRole('button', { name: 'Petzl RESCUE M' }).click()
-  await page.mouse.click(box.x + 400, box.y + 250)
-  const pulley = page.locator('[data-model="petzl-rescue-m"]')
-  await expect(pulley).toHaveCount(1)
-
-  // The axle is at the origin of the pulley's box: click on the sheave just below it.
-  const [x0, y0, x1, y1] = PETZL_PULLEYS.find((p) => p.id === 'petzl-rescue-m')!.box
-  const at = (x: number, y: number) => [b.x + (b.width * (x - x0)) / (x1 - x0), b.y + (b.height * (y - y0)) / (y1 - y0)] as const
-  const b = (await pulley.boundingBox())!
-  await page.keyboard.press('r')
-  await page.mouse.click(box.x + 330, box.y + 480)
-  await page.mouse.click(...at(0, 7))
-  await page.mouse.click(box.x + 470, box.y + 480)
-  await page.keyboard.press('Enter')
-  const rope = page.locator('[data-kind="rope"]')
-  const before = await rope.getAttribute('d')
-  expect(before).toContain('A')
-
-  await page.keyboard.press('Escape')
-  // The axle, between the two strands.
-  await page.mouse.click(...at(0, 0))
-  const version = page.getByRole('complementary', { name: 'Properties' }).getByLabel('Version')
-  await version.selectOption('Generic pulley')
-  await expect(pulley).toHaveCount(0)
-  expect(await rope.getAttribute('d')).toContain('A')
-  await version.selectOption('Petzl RESCUE M')
+  await version.selectOption('Acme T1')
   expect(await rope.getAttribute('d')).toBe(before)
 })
 

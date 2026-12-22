@@ -1,8 +1,13 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { EXAMPLES, copyOfExample, findExamples } from './examples'
+import { parsePack } from '../model/packs'
+import { installPacks } from '../packs/install'
+import { copyOfExample, docExamples, examples, findExamples, groups } from './examples'
 import { OWN } from '../examples/own'
 import { CASES } from './index'
 import { GROUPS } from './kit'
+
+const EXAMPLES = examples()
 
 it('offers every case, each with a group and its source', () => {
   expect(EXAMPLES).toHaveLength(CASES.length + OWN.length + 1)
@@ -18,13 +23,13 @@ it('opens as an independent copy', () => {
 })
 it('is searchable by title, step and source', () => {
   expect(findExamples('counterweight').map((e) => e.id)).toEqual(['counterweight-haul'])
-  expect(findExamples('maestro fall').length).toBeGreaterThan(3)
   expect(findExamples('figure 157').map((e) => e.id)).toEqual(['glue-in-notch'])
   expect(findExamples('xyz')).toEqual([])
 })
 
 describe('document examples', async () => {
-  const { DOC_EXAMPLES, findDocExamples } = await import('./examples')
+  const { findDocExamples } = await import('./examples')
+  const DOC_EXAMPLES = docExamples()
   const { brokenRefs, copyOfBundle, missingRefs, missingWords, readingOrder, untranslated } = await import('../model/documents')
   it('holds everything each document uses, with every cross-reference pointing somewhere', () => {
     for (const x of DOC_EXAMPLES) {
@@ -56,4 +61,20 @@ describe('document examples', async () => {
     expect(missingRefs(a.lib, a.lib.docs.find((d) => d.id === a.root)!)).toEqual([])
     expect(findDocExamples('tripod').map((e) => e.id)).toEqual(['example-tripod-notice', 'example-handbook'])
   })
+})
+
+it('adds the examples of an installed pack, under its groups and as a notice of each group', () => {
+  installPacks([parsePack(readFileSync('e2e/fixtures/test-content.ropecanvas-pack.json', 'utf8'))])
+  try {
+    const e = examples().find((x) => x.id === 'team-test.t1-lower')!
+    expect(e).toMatchObject({ group: 'Test: lowering', source: 'Test content, figure 1' })
+    expect(e.design.notes).toContain('Not operational guidance.')
+    expect(groups().slice(0, GROUPS.length)).toEqual([...GROUPS])
+    expect(groups()).toContain('Test: lowering')
+    const notice = docExamples().find((x) => x.title === 'Test: lowering')!
+    expect(notice.lib.designs.map((d) => d.title)).toEqual(['Lowering on the T1'])
+    expect(JSON.stringify(notice.lib.docs[0].blocks)).toContain('Redrawn after: Test content, figure 1.')
+    expect(findExamples('T1').map((x) => x.id)).toEqual(['team-test.t1-lower'])
+  } finally { installPacks([]) }
+  expect(examples().some((x) => x.id === 'team-test.t1-lower')).toBe(false)
 })

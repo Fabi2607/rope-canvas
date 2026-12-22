@@ -14,8 +14,8 @@ The sheet becomes the simplest document.
   inside; a method runs over pages row by row; headings stay with what follows; the contents give page numbers.
 - **Languages:** English and German first, others later as dictionaries. **Content only:** what authors write and the
   words documents generate. The app's own interface is not translated in this work.
-- **Examples:** our own sample notice and handbook ship in every build; notices made from Petzl tech tips belong to the
-  Petzl content part only.
+- **Examples:** our own sample notice and handbook ship in every build; notices made from other
+  publications come with their content pack.
 
 The rules in [AGENTS.md](../AGENTS.md) hold: offline only, no judgement (callouts and correct/avoid marks are the
 author's), original artwork, third-party content removable.
@@ -84,8 +84,8 @@ Each phase is its own branch, merged when it works and `npm run check` passes.
 6. **Handbooks.** Notices as chapters, chapter and figure numbers (Fig. 3.2), cross-references that survive reordering,
    contents (with page numbers, since pages are laid out in the app), a combined equipment index, a glossary.
    Cross-references are `[[ref:<block id>]]` tokens in text, inserted from a list; each chapter starts a page.
-7. **Examples.** Our own sample notice and short handbook in every build; Petzl tech-tip notices from the existing case
-   groups in the Petzl content part.
+7. **Examples.** Our own sample notice and short handbook in every build; a notice for each group of reference cases
+   or of a content pack's examples.
    Done as one notice for each source and group of reference cases, built from the cases a build holds.
 
 ## Later

@@ -10,10 +10,11 @@ RopeCanvas is a drawing tool. It does not calculate forces or judge whether a sy
 - **Ropes run around sheaves.** Click a pulley while drawing a rope and it wraps the wheel. Ropes follow the gear they are attached to. A section can also be set to pass in front of gear.
 - **Knots:** rope ends take a figure-eight by default, or another knot such as a slip knot. Knots in the middle of a system (butterfly, clove hitch, load-sharing knot and others) are in the library under Knots.
 - The **Sheet** view turns the steps into an A4 instruction sheet with an equipment list, ready to print or save as PDF.
-- **Examples:** Designs → Examples holds 50 ready-made drawings: cave rescue figures, tyrolean tests and the 14 tips Petzl lists under caving. Opening one makes your own copy.
+- **Examples:** Designs → Examples holds ready-made drawings and example notices and handbooks; content packs add their own. Opening one makes your own copy.
 - Figures export as SVG and PNG. Project files (`.ropecanvas.json`) move designs between devices.
 
-- Symbols come as **generic** or as a **specific product** (so far Petzl STOP, SIMPLE, I'D S, MAESTRO S, CROLL S, MICRO TRAXION, TANDEM and NEST). Choose the set at the top of the library, search by product name, or switch a placed item under "Version"; its ropes stay attached.
+- Symbols come as **generic** or as a **specific product** from a content pack. Choose the set at the top of the library, search by product name, or switch a placed item under "Version"; its ropes stay attached.
+- **Content packs** (`*.ropecanvas-pack.json`, Designs → Content) bring other people's devices, document styles and examples. They hold data only and are checked when imported. Each lives in a repository of its own, such as `rope-canvas-petzl`; with it checked out next to this one, `PACK=../rope-canvas-petzl npm run pack` builds it into `packs/local/`, which the full build then has built in.
 
 ## Run it
 
@@ -25,6 +26,7 @@ npm run check                     # types, lint, unit tests, build, end-to-end t
 npm run cases                     # draws the reference cases into cases-out/index.html
 npm run build && npm run preview  # production build, with offline support
 npm run build:public              # the same without third-party content, in dist-public/
+npm run build:test                # what the end-to-end tests open: no packs/local, in dist-test/
 npm run deploy                    # runs the check, then publishes dist-public/
 npm run icons                     # redraws the PNG app icons in public/
 ```
@@ -39,18 +41,16 @@ On a phone the canvas takes the screen; Symbols, Steps and Details open from the
 
 | Part | Contents |
 |---|---|
-| `petzl-products` | Petzl products in the symbol library |
-| `petzl-caving-tips` | Examples after Petzl's caving tech tips |
-| `petzl-tyrolean-tips` | Examples after Petzl's tyrolean tech tip |
 | `handbook` | Examples after the Cave Rescue handbook |
+| `local-packs` | The content packs in `packs/local/`, built in |
 
 ```bash
-CONTENT=petzl-products npm run build           # only this part
-CONTENT=petzl-products,handbook npm run build  # several
+CONTENT=handbook npm run build                 # only this part
+CONTENT=handbook,local-packs npm run build     # several
 CONTENT=none npm run dev                       # also works for the development server
 ```
 
-**To publish, use `npm run deploy`. It uploads `dist-public/`, never `dist/`.** It contains none of these parts. A design that uses a left-out product shows the generic symbol and keeps the product in its file.
+**To publish, use `npm run deploy`. It uploads `dist-public/`, never `dist/`.** It contains none of these parts. A design that uses a left-out product shows the generic symbol and keeps the product in its file; importing the pack brings the product back.
 
 The site is the Cloudflare Pages project `rope-canvas` (https://rope-canvas.pages.dev). Log in once with `npx wrangler login`. Do not run `wrangler deploy`: it may set the project up as a Worker and publish `dist/`.
 

@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
 import { readdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { content } from './content.ts'
 
@@ -41,5 +42,10 @@ self.addEventListener('fetch', (e) => {
 export default defineConfig({
   base: './',
   plugins: [content(), react(), offline()],
-  test: { include: ['*.test.ts', 'src/**/*.test.{ts,tsx}', 'packs/**/*.test.{ts,tsx}'], setupFiles: ['src/test-setup.ts'] },
+  // React is found from here for a pack's sources in another repository (npm run pack).
+  resolve: { dedupe: ['react', 'react-dom'] },
+  test: {
+    include: ['*.test.ts', 'src/**/*.test.{ts,tsx}', 'packs/**/*.test.{ts,tsx}', ...(process.env.PACK ? [`${resolve(process.env.PACK)}/**/*.test.{ts,tsx}`] : [])],
+    exclude: ['**/node_modules/**'],
+  },
 } as Parameters<typeof defineConfig>[0])

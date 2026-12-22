@@ -131,7 +131,8 @@ function translations(v: unknown): Design['translations'] {
   return out
 }
 
-function parseDesign(d: Obj): Design {
+/** Reads one design as a project file holds it; content packs hold their examples the same way. */
+export function parseDesign(d: Obj): Design {
   if (!Array.isArray(d.steps) || !d.steps.length) throw new FileError('This project file contains no steps.')
   const blank = newDesign()
   const layer = (id: LayerId) => {

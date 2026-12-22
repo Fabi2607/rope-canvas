@@ -28,15 +28,15 @@ export interface Frame {
 const oval: Point[] = [[49.5, 27.5], [47.2, 20], [41.8, 12.8], [34.7, 7.9], [24.3, 5.6], [15, 7.8], [8, 14.5], [5.6, 25], [5.6, 75], [8, 85.5], [15, 92.2], [24.3, 94.4], [34.7, 92], [41.8, 86.6], [46.4, 79]]
 
 export const FRAMES = {
-  /** OK and OXAN: 88 mm inside, and 40 mm wide. */
+  /** A symmetric oval: 88 mm inside, and 40 mm wide. */
   oval: { length: 113, bar: 11, body: oval, gate: [[49.7, 29], [47, 74.5]], axis: 24.3 },
-  /** Am'D. Petzl gives no length: this follows from the TRIACT-LOCK sleeve, the same part as on the OK. */
+  /** An asymmetric D. */
   d: { length: 111, bar: 10.7, body: [[53.6, 30], [50.1, 21.3], [44.7, 14.3], [37.4, 9.2], [28.5, 6.2], [20.5, 5.5], [12.1, 8.1], [7.4, 14], [5.7, 23.5], [5.5, 75], [6.9, 85], [11.2, 91.2], [20, 94.5], [28.5, 93.8], [35.3, 91], [41.8, 85.3], [46, 78]], gate: [[53.3, 31.5], [46.7, 74.8]], axis: 21.5 },
-  /** WILLIAM. The length follows from the sleeve, as for the Am'D. */
+  /** A wide pear for a munter hitch. */
   pear: { length: 112, bar: 11.2, body: [[63.5, 34], [62, 24], [57.3, 17], [49.6, 11.4], [40, 7.6], [28.5, 5.6], [20.3, 6], [12.5, 9.5], [7.7, 15.6], [6, 24.5], [12.5, 77], [15.6, 87.3], [21.7, 92.8], [29.3, 94.3], [39.3, 91.8], [47, 87], [52.8, 80]], gate: [[62.8, 35.5], [54, 77]], axis: 28.2 },
-  /** DJINN: 62 × 100 mm. The spine is bent. */
+  /** A snap carabiner, 62 × 100 mm, with a bent spine. */
   bent: { length: 100, bar: 11.7, body: [[55.8, 35.1], [53, 26.9], [48.2, 19.7], [41.2, 13.3], [33.3, 8.9], [23, 5.9], [16.5, 7], [11.7, 11.8], [9, 20.5], [6, 44.5], [10.2, 79], [12.4, 88], [17.4, 92.9], [23.3, 94.1], [31.9, 91.7], [38.8, 87.2], [44, 81.5]], gate: [[53.6, 35.8], [46, 80]], axis: 22.3 },
-  /** FREINO Z: 77 mm inside, and 37 mm wide. The wire closes the opening for the braking strand. */
+  /** A braking carabiner, 77 mm inside and 37 mm wide: a wire closes the opening for the braking strand. */
   braking: {
     length: 100, bar: 10.8, body: [[71.5, 28], [68.6, 20], [62.5, 13], [54, 8.2], [42.5, 5.6], [34.5, 7.4], [29.3, 12.5], [27.2, 21], [27.3, 50], [29, 73], [31.2, 84], [36, 91], [43, 94.2], [52, 92.5], [60, 86.5], [65.5, 78]], gate: [[71.9, 28.7], [66.5, 73.5]], axis: 42,
     spur: { arm: [[40, 5.8], [24, 7.5], [8, 14]], hook: [[3.2, 51], [4, 62], [7, 72.5], [12, 79.5], [19, 82.5], [30, 82]], wire: [[7, 15.5], [3.8, 53]], port: [9, 77] },
