@@ -103,10 +103,12 @@ test('opens examples as own copies, offline', async ({ page, context }) => {
     await dialog.getByRole('button', { name: 'Examples' }).click()
   }
   await examples()
-  await expect(dialog.locator('.design')).toHaveCount(CASES.length + OWN.length + 1)
+  // Drawings, apart from the documents above them.
+  const drawings = dialog.locator('section:not([aria-label="Notices and handbooks"]) .design')
+  await expect(drawings).toHaveCount(CASES.length + OWN.length + 1)
   await dialog.getByLabel('Find an example').fill('counterweight')
-  await expect(dialog.locator('.design')).toHaveCount(1)
-  await dialog.locator('.design').click()
+  await expect(drawings).toHaveCount(1)
+  await drawings.click()
   await expect(dialog).toBeHidden()
   const title = page.getByRole('textbox', { name: 'Design title' })
   await expect(title).toHaveValue('Opening steps of a counterweight haul')

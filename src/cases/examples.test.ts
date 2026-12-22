@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { EXAMPLES, copyOfExample, findExamples } from './examples'
 import { OWN } from '../examples/own'
 import { CASES } from './index'
@@ -21,4 +21,39 @@ it('is searchable by title, step and source', () => {
   expect(findExamples('maestro fall').length).toBeGreaterThan(3)
   expect(findExamples('figure 157').map((e) => e.id)).toEqual(['glue-in-notch'])
   expect(findExamples('xyz')).toEqual([])
+})
+
+describe('document examples', async () => {
+  const { DOC_EXAMPLES, findDocExamples } = await import('./examples')
+  const { brokenRefs, copyOfBundle, missingRefs, missingWords, readingOrder, untranslated } = await import('../model/documents')
+  it('holds everything each document uses, with every cross-reference pointing somewhere', () => {
+    for (const x of DOC_EXAMPLES) {
+      const root = x.lib.docs.find((d) => d.id === x.root)!
+      expect(root, x.id).toBeDefined()
+      for (const d of x.lib.docs) {
+        expect(missingRefs(x.lib, d), `${x.id}: ${d.id}`).toEqual([])
+        expect(brokenRefs(x.lib, d), `${x.id}: ${d.id}`).toEqual([])
+      }
+      expect(readingOrder(x.lib, root).some((p) => p.kind === 'chapter' && !p.doc), x.id).toBe(false)
+      expect(JSON.stringify(root.blocks), x.id).toContain('Not operational guidance.')
+    }
+  })
+  it('has our own notice and handbook, fully in German too', () => {
+    const own = DOC_EXAMPLES.filter((x) => x.source === 'RopeCanvas')
+    expect(own.map((x) => x.kind).sort()).toEqual(['handbook', 'notice'])
+    for (const x of own) {
+      for (const d of x.lib.docs) expect(untranslated(d, 'de').map((b) => b.id), `${x.id}: ${d.id}`).toEqual([])
+      for (const d of x.lib.designs) expect(missingWords(d, 'de').map((w) => w.key), `${x.id}: ${d.title}`).toEqual([])
+    }
+  })
+  it('makes a notice of each group of reference cases', () => {
+    for (const c of CASES) expect(DOC_EXAMPLES.some((x) => x.lib.designs.some((d) => d.id === c.design.id)), c.id).toBe(true)
+  })
+  it('opens as an independent copy and is searchable', () => {
+    const x = DOC_EXAMPLES.find((e) => e.kind === 'handbook')!
+    const a = copyOfBundle(x.lib, x.root), b = copyOfBundle(x.lib, x.root)
+    expect(a.root).not.toBe(b.root)
+    expect(missingRefs(a.lib, a.lib.docs.find((d) => d.id === a.root)!)).toEqual([])
+    expect(findDocExamples('tripod').map((e) => e.id)).toEqual(['example-tripod-notice', 'example-handbook'])
+  })
 })

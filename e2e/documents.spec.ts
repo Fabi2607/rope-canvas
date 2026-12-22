@@ -302,6 +302,36 @@ test('puts notices together as the chapters of a handbook', async ({ page }) => 
   await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Hauling')
 })
 
+test('opens the example handbook as a copy of its own, in either language', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByText('Saved on this device')).toBeAttached()
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await page.getByRole('button', { name: 'Examples' }).click()
+  const docs = page.getByRole('region', { name: 'Notices and handbooks' })
+  await docs.getByRole('button', { name: /^Hauling and lowering\s*Handbook, 3 chapters/ }).click()
+
+  await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Hauling and lowering')
+  await expect(paper(page).locator('h2.chapter')).toHaveText(['13:1 haul over an edge', '22:1 haul with a dropped loop', '3Lowering from a tripod'])
+  await expect(paper(page).locator('.paragraph .xref')).toHaveText(['Chapter 1', 'Chapter 3', 'Fig. 1.1', 'Fig. 1.2–1.3'])
+  await expect(paper(page).locator('.glossary dt').first()).toHaveText('Descender')
+
+  await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'German' }).click()
+  await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Ziehen und Ablassen')
+  await expect(paper(page).locator('h2.chapter').first()).toHaveText('13:1-Flaschenzug über eine Kante')
+  await expect(paper(page).locator('.paragraph .xref').first()).toHaveText('Kapitel 1')
+  await expect(paper(page).locator('.glossary dt').first()).toHaveText('Abseilgerät')
+  await expect(paper(page).locator('.untranslated')).toHaveCount(0)
+  await expect(paper(page).locator('.parts.index').getByRole('table', { name: 'Ausrüstung' })).toContainText('Seilrolle mit Rücklaufsperre')
+  await saved(page)
+  await shot(page, 'example-handbook-de')
+  if (SHOTS) { await page.emulateMedia({ media: 'print' }); await page.pdf({ path: `${SHOTS}/example-handbook-de.pdf`, preferCSSPageSize: true, printBackground: true }); await page.emulateMedia({ media: 'screen' }) }
+
+  // The copy is stored with its chapters and drawings.
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await page.getByRole('button', { name: 'Documents' }).click()
+  await expect(page.getByRole('dialog', { name: 'Designs' }).locator('.doc-list .design b')).toContainText(['Hauling and lowering', '3:1 haul over an edge', '2:1 haul with a dropped loop', 'Lowering from a tripod'])
+})
+
 test.describe('on a phone', () => {
   const d: Partial<(typeof devices)[string]> = { ...devices['Pixel 7'] }
   delete d.defaultBrowserType
