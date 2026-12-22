@@ -125,6 +125,9 @@ export const KNOTS: Partial<Record<RopeEnd, Knot>> = {
   'barrel-stopper': build('Double overhand stopper', 'barrel-stopper'),
 }
 
+/** Rope ends tied with an eye, which goes round what they are tied to. The others are stoppers. */
+export const LOOPS: ReadonlySet<RopeEnd> = new Set<RopeEnd>(['eight-loop', 'eight-loop-marked', 'eight-loop-marked-twice', 'bowline', 'overhand-loop', 'slip-loop'])
+
 const stretched = new Map<string, Knot>()
 /**
  * A loop knot whose eye reaches `reach` past the point it is tied at, to go round a thicker or thinner bar.
@@ -200,7 +203,17 @@ export const TIED = {
   'load-sharing-knot': tied('load-sharing-knot', ([x, y, z]) => [y * SHARING.scale, SHARING.eye - x * SHARING.scale, z]),
 }
 
+/**
+ * The knots for rope ends as symbols, to place on their own: upright, with the eye (or the knot) at the top round the
+ * origin and the rope leaving downwards. The tail is the first end of the strand, the rope the last.
+ */
+export const END_TIED = Object.fromEntries(Object.entries(KNOTS).map(([end, k]) => {
+  const strands = [k.path.map(([x, y, z]): P3 => [-y, x, z])]
+  const t: Tied = { strands, runs: layered(strands), behind: [] }
+  return [end, LOOPS.has(end as RopeEnd) ? withEye(t) : t]
+})) as Record<string, Tied>
+
 /** Ports that rope runs through or that hold it without a knot. */
-const UNTIED = new Set(['hand', 'rope', 'slot', 'leg1', 'leg2', 'leg3', 'line1', 'line2', 'tail1', 'tail2', 'start-tail', 'end-tail'])
+const UNTIED = new Set(['hand', 'rope', 'slot', 'leg1', 'leg2', 'leg3', 'line', 'line1', 'line2', 'tail', 'tail1', 'tail2', 'start-tail', 'end-tail'])
 export const defaultEnd = (port: { id: string; r: number } | undefined): RopeEnd =>
   port && !port.r && !UNTIED.has(port.id) ? 'eight-loop' : 'none'

@@ -1,5 +1,6 @@
 import { CARABINERS, type CarabinerKind } from './carabiners'
-import { SHARING, TIED, type P3, type Tied } from './knots'
+import { END_TIED, KNOTS, LOOPS, SHARING, TIED, type P3, type Tied } from './knots'
+import type { RopeEnd } from './types'
 import type { Vec } from './types'
 
 export type Category = 'Anchors' | 'Connectors' | 'Knots' | 'Pulleys' | 'Descenders' | 'Rope grabs' | 'People & loads' | 'Site & tools' | 'Marks'
@@ -86,6 +87,12 @@ export const CATALOG: GearType[] = [
   { kind: 'carabiner-braking', name: 'Braking carabiner', category: 'Connectors', only: 'cave', ...body('carabiner-braking'), also: 'friction spur' },
 
   { kind: 'load-sharing-knot', name: 'Load-sharing knot', category: 'Knots', rope: true, box: around(sharing), ports: [p('eye', 0, SHARING.eye), ...[1, 2, 3].map((n) => p(`leg${n}`, (n - 2) * 9, sharingTop + 14))], also: 'anchor three-point equalized master sling figure eight' },
+  // The knots for rope ends, on their own: a connector clips into the eye; ropes tie on at the line and the tail.
+  ...Object.entries(END_TIED).map(([end, t]): GearType => ({
+    kind: end, name: KNOTS[end as RopeEnd]!.name, category: 'Knots', rope: true, box: around(t),
+    ports: [...(LOOPS.has(end as RopeEnd) ? [p('eye', 0, 0)] : []), tip('line', t.strands[0], -1), tip('tail', t.strands[0], 0)],
+    also: 'rope end',
+  })),
   { kind: 'double-eight', name: 'Double figure-eight', category: 'Knots', rope: true, box: around(double), ports: [tip('line1', double.strands[0], 0), tip('line2', double.strands[1], 0), p('leg1', double.strands[1].at(-1)![0], double.strands[1].at(-1)![1] + 2), p('leg2', double.strands[0].at(-1)![0], double.strands[0].at(-1)![1] + 2)], also: 'bunny ears y-knot two loops' },
   { kind: 'bowline-bight', name: 'Bowline on a bight', category: 'Knots', rope: true, box: around(twoLoops), ports: [p('eye', 0, 0), tip('line1', twoLoops.strands[0], 0), tip('line2', twoLoops.strands[0], -1)], also: 'two loops y-knot' },
   { kind: 'butterfly', name: 'Butterfly knot', category: 'Knots', rope: true, box: around(butterfly), ports: [p('eye', 0, -14), tip('line1', butterfly.strands[0], 0), tip('line2', butterfly.strands[0], -1)], also: 'alpine traverse line' },

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { gearType } from '../model/catalog'
 import { CARABINERS } from '../model/carabiners'
-import { CORD, SHARING, TIED, type KnotRun, type Tied } from '../model/knots'
+import { CORD, END_TIED, SHARING, TIED, type KnotRun, type Tied } from '../model/knots'
 import { CarabinerArt, type Looks } from './carabiners'
 
 /*
@@ -205,6 +205,7 @@ export const ART: Record<string, Art> = {
   'carabiner-pear': { back: <CarabinerArt shape={CARABINERS['carabiner-pear']} looks={LOCKING} /> },
   'carabiner-d': { back: <CarabinerArt shape={CARABINERS['carabiner-d']} looks={LOCKING} /> },
   'carabiner-braking': { back: <CarabinerArt shape={CARABINERS['carabiner-braking']} looks={{ ...LOCKING, body: AMBER }} /> },
+  ...Object.fromEntries(Object.entries(END_TIED).map(([end, t]) => [end, tied(t)])),
   'double-eight': tied(TIED['double-eight']),
   'bowline-bight': tied(TIED['bowline-bight']),
   butterfly: tied(TIED.butterfly),
