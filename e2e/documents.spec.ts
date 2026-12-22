@@ -122,6 +122,68 @@ test('opens a document file and keeps the drawings it carries', async ({ page },
   await other.close()
 })
 
+test('approves a notice, keeps its figures as approved, and updates them on request', async ({ page }) => {
+  await withExample(page)
+  await newNotice(page)
+  await add(page, 'Figure')
+  const picker = page.getByRole('dialog', { name: 'Choose a drawing' })
+  await picker.getByRole('button', { name: /3:1 haul over an edge/ }).click()
+  await picker.getByRole('button', { name: /^1\./ }).click()
+  await add(page, 'Revisions')
+  await expect(paper(page).locator('.revisions')).toContainText('Not released yet.')
+  await page.keyboard.press('Escape')
+
+  const approval = panel(page).getByRole('region', { name: 'Approval' })
+  await approval.getByLabel('Approved by').fill('Team lead')
+  await approval.getByLabel('What changed').fill('First issue')
+  await approval.getByRole('button', { name: 'Approve and release' }).click()
+  await expect(approval).toContainText('Approved by Team lead, release 1')
+  await expect(paper(page).locator('.doc-head')).toContainText('Approved by Team lead')
+  await expect(paper(page).locator('.revisions tbody tr')).toHaveCount(1)
+  await expect(paper(page).locator('.revisions')).toContainText('First issue')
+  await saved(page)
+
+  // The drawing changes: the approved figure stays as it was, and says so.
+  await paper(page).locator('.block-figure').click()
+  await expect(panel(page)).toContainText('Shows release 1 of the drawing.')
+  await panel(page).getByRole('button', { name: 'Edit drawing' }).click()
+  await page.getByRole('textbox', { name: 'Design title' }).fill('Edge haul')
+  await saved(page)
+  await page.getByRole('button', { name: 'Back to document' }).click()
+  await expect(outline(page).locator('.outline-item').first()).toContainText('Changed')
+  await expect(outline(page).locator('.outline-item').first()).toContainText('3:1 haul over an edge')
+  await expect(paper(page).getByText('Changed since release')).toBeVisible()
+  await shot(page, 'approval-changed')
+
+  // Updating it makes a draft, and approving again adds a release.
+  await paper(page).locator('.block-figure').click()
+  await panel(page).getByRole('button', { name: 'Use the current drawing' }).click()
+  await expect(outline(page).locator('.outline-item').first()).toContainText('Edge haul')
+  await page.keyboard.press('Escape')
+  await expect(approval).toContainText('Draft.')
+  await approval.getByLabel('What changed').fill('New anchor')
+  await approval.getByRole('button', { name: 'Approve and release' }).click()
+  await expect(paper(page).locator('.revisions tbody tr')).toHaveCount(2)
+  await expect(approval.locator('.release-list li')).toHaveCount(2)
+  await expect(paper(page).getByText('Changed since release')).toBeHidden()
+  await shot(page, 'approval-done')
+})
+
+test('releases a drawing on its own', async ({ page }) => {
+  await withExample(page)
+  const dialog = page.getByRole('dialog', { name: 'Release this drawing' })
+  await page.getByText('Export', { exact: true }).click()
+  await page.getByRole('button', { name: 'Release this drawing…' }).click()
+  await dialog.getByLabel('What changed').fill('First issue')
+  await dialog.getByRole('button', { name: 'Release as release 1' }).click()
+  await expect(dialog).toBeHidden()
+  await page.getByText('Export', { exact: true }).click()
+  await page.getByRole('button', { name: 'Release this drawing…' }).click()
+  await expect(dialog).toContainText('This drawing is unchanged since release 1.')
+  await expect(dialog.locator('.release-list')).toContainText('First issue')
+  await shot(page, 'release-dialog')
+})
+
 test.describe('on a phone', () => {
   const d: Partial<(typeof devices)[string]> = { ...devices['Pixel 7'] }
   delete d.defaultBrowserType

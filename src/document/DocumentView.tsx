@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Scene } from '../draw/Scene'
 import { stepBox, viewBox } from '../export/render'
-import { designFor, designRefs, readingOrder, textIn, type Block, type Doc, type FigureRef, type Library, type Placed } from '../model/documents'
+import { designFor, designRefs, readingOrder, releasesOf, textIn, type Block, type Doc, type FigureRef, type Library, type Placed } from '../model/documents'
 import { union, type Box } from '../model/geometry'
 import { equipment, type PartRow } from '../model/ops'
 import type { Design, Lang, Step, Words } from '../model/types'
@@ -65,6 +65,8 @@ export function DocumentView({ doc, lib, lang, options = {}, style }: { doc: Doc
 
   // Measures every piece where it is shown, then lays the pages out again. Sizes do not depend on the page a piece
   // is on, so the second pass finds the same pages and stops.
+  // After every render on purpose: any change can move a page break.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const root = ref.current
     const page = root?.querySelector('.page')
@@ -179,6 +181,7 @@ function BlockView({ b, doc, figures, order, c }: { b: Block; doc: Doc; figures:
     }
     case 'equipment': return <EquipmentView designs={designsIn(order, c)} c={c} />
     case 'contents': return <ContentsView order={order} c={c} />
+    case 'revisions': return <RevisionsView doc={doc} c={c} />
     // The page itself shows the break; while editing, a mark at the foot of the page can be picked.
     case 'pageBreak': return c.options.pick ? <div className="page-break" aria-hidden><span>{c.words.pageBreak}</span></div> : null
     case 'include': return null
@@ -268,6 +271,24 @@ function EquipmentView({ designs, c }: { designs: Design[]; c: Ctx }) {
 export const Parts = ({ title, rows }: { title: string; rows: PartRow[] }): ReactNode => rows.length > 0 && (
   <table><caption>{title}</caption><tbody>{rows.map((r) => <tr key={r.name + r.detail}><td>{r.count}</td><th scope="row">{r.name}</th><td>{r.detail}</td></tr>)}</tbody></table>
 )
+
+/** The document's releases, oldest first: number, date, who approved it and what changed. */
+function RevisionsView({ doc, c }: { doc: Doc; c: Ctx }) {
+  const rows = releasesOf(c.lib, 'doc', doc.id).reverse()
+  return (
+    <section className="revisions">
+      <h2>{c.words.revisions}</h2>
+      {rows.length ? (
+        <table className="doc-table">
+          <thead><tr><th scope="col">{c.words.release}</th><th scope="col">{c.words.date}</th><th scope="col">{c.words.approvedBy}</th><th scope="col">{c.words.change}</th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.number}><td>{r.number}</td><td>{dateIn(c.lang, r.saved)}</td><td>{r.of === 'doc' ? r.doc.meta.approvedBy : ''}</td><td>{r.note}</td></tr>
+          ))}</tbody>
+        </table>
+      ) : <p>{c.words.notReleased}</p>}
+    </section>
+  )
+}
 
 /** Chapters and the top two heading levels, with the page they start on. */
 function ContentsView({ order, c }: { order: Placed[]; c: Ctx }) {

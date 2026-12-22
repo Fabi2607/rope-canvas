@@ -5,8 +5,9 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
 /**
  * Raise when the file shape changes, and convert older versions in `parseFile`.
  * 3: designs may carry a language and translations; files may hold documents (a bundle).
+ * 4: documents may hold a revisions block.
  */
-export const FILE_VERSION = 3
+export const FILE_VERSION = 4
 
 export const toFile = (design: Design): string =>
   JSON.stringify({ format: 'ropecanvas', version: FILE_VERSION, design }, null, 1)
@@ -169,7 +170,7 @@ function parseBlock(v: unknown): Block {
     case 'callout': return { type: 'callout', id, tone: oneOf(v.tone, ['warning', 'note', 'tip'] as const, 'note'), text: words(v.text) }
     case 'table': return { type: 'table', id, rows: (Array.isArray(v.rows) ? v.rows : []).map((r: unknown) => (Array.isArray(r) ? r.map(words) : [])) }
     case 'include': return { type: 'include', id, doc: str(v.doc), ...pin(v) }
-    case 'equipment': case 'contents': case 'pageBreak': return { type: v.type, id }
+    case 'equipment': case 'contents': case 'pageBreak': case 'revisions': return { type: v.type, id }
     default: throw new FileError(`The file contains an unknown document part (${String(v.type)}).`)
   }
 }

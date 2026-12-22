@@ -4,13 +4,14 @@ import { useCompact } from '../editor/device'
 import { Label, Menu } from '../editor/TopBar'
 import { download } from '../export/files'
 import { stepBox, viewBox } from '../export/render'
-import { bundleOf, designFor, textIn, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef } from '../model/documents'
+import { bundleOf, changedRefs, designFor, latestRelease, missingRefs, releasesOf, textIn, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef } from '../model/documents'
 import { toBundle } from '../model/file-format'
 import type { Design, Words } from '../model/types'
 import { useFit } from '../sheet/Sheet'
 import { DocumentView } from './DocumentView'
 import {
-  deleteBlock, editBlock, editDoc, insertBlock, redoDoc, selectBlock, setDocState, shiftBlock, undoDoc, useDocStore, type DocState,
+  approveDoc, deleteBlock, editBlock, editDoc, insertBlock, libraryNow, redoDoc, selectBlock, setDocState, shiftBlock, showCurrentDrawings, undoDoc, useDocStore,
+  type DocState,
 } from './store'
 
 /*
@@ -22,9 +23,10 @@ import {
 const NAMES: Record<BlockType, string> = {
   heading: 'Heading', paragraph: 'Paragraph', figure: 'Figure', compare: 'Comparison', method: 'Method', callout: 'Callout',
   table: 'Table', include: 'Included document', equipment: 'Equipment list', contents: 'Contents', pageBreak: 'Page break',
+  revisions: 'Revisions',
 }
 /** What the add menu offers. Including documents belongs to handbooks, which come later. */
-const ADDABLE: BlockType[] = ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'equipment', 'contents', 'pageBreak']
+const ADDABLE: BlockType[] = ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'equipment', 'contents', 'revisions', 'pageBreak']
 
 export interface EditorProps {
   /** Opens the drawing editor on a design, at a step. */
@@ -57,7 +59,7 @@ export function DocumentEditor(props: EditorProps) {
   const page = (
     <div className="desk doc-desk" ref={desk} onClick={(e) => { if (e.target === e.currentTarget) selectBlock(null) }}>
       <DocumentView
-        doc={doc} lib={{ ...s.lib, docs: [doc, ...s.lib.docs.filter((d) => d.id !== doc.id)] }} lang={doc.languages[0]}
+        doc={doc} lib={libraryNow(s)} lang={doc.languages[0]}
         style={fit < 1 ? { zoom: fit } : undefined}
         options={{ screen: true, runningHeader: true, pick: { selected: s.selected, onPick: (id) => { selectBlock(id); if (compact) setDocState({ panel: 'block' }) } } }}
       />
@@ -99,7 +101,7 @@ function DocBar({ s, onDesigns }: { s: DocState; onDesigns: () => void }) {
   const doc = s.history.now, lang = doc.languages[0]
   const title = doc.title[lang] ?? ''
   const exportBundle = () => {
-    const lib = bundleOf({ ...s.lib, docs: [doc, ...s.lib.docs.filter((d) => d.id !== doc.id)] }, doc)
+    const lib = bundleOf(libraryNow(s), doc)
     const name = (textIn(doc.title, lang, lang) || 'document').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'document'
     download(`${name}.ropecanvas.json`, new Blob([toBundle(lib)], { type: 'application/json' }))
   }
@@ -141,13 +143,15 @@ function Outline({ s }: { s: DocState }) {
   const doc = s.history.now
   const [adding, setAdding] = useState(false)
   const i = doc.blocks.findIndex((b) => b.id === s.selected)
+  const changed = new Set(changedRefs(libraryNow(s), doc).map((r) => r.block))
+  const missing = new Set(missingRefs(libraryNow(s), doc))
   return (
     <nav className="doc-outline" aria-label="Outline">
       <ol>
         {doc.blocks.map((b) => (
           <li key={b.id}>
             <button className="outline-item" aria-current={b.id === s.selected || undefined} onClick={() => { selectBlock(b.id); document.querySelector(`[data-block="${b.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }}>
-              <b>{NAMES[b.type]}</b><span>{summary(b, doc, s)}</span>
+              <b>{NAMES[b.type]}{changed.has(b.id) && <em className="flag changed-flag">Changed</em>}{missing.has(b.id) && <em className="flag missing-flag">No drawing</em>}</b><span>{summary(b, doc, s)}</span>
             </button>
           </li>
         ))}
@@ -176,10 +180,10 @@ const Field = ({ label, children }: { label: string; children: ReactNode }) => <
 function Panel({ s, onEditDrawing }: { s: DocState } & EditorProps) {
   const doc = s.history.now
   const b = doc.blocks.find((x) => x.id === s.selected)
-  return b ? <BlockPanel key={b.id} b={b} s={s} onEditDrawing={onEditDrawing} /> : <DocPanel doc={doc} />
+  return b ? <BlockPanel key={b.id} b={b} s={s} onEditDrawing={onEditDrawing} /> : <DocPanel doc={doc} s={s} />
 }
 
-function DocPanel({ doc }: { doc: Doc }) {
+function DocPanel({ doc, s }: { doc: Doc; s: DocState }) {
   const meta = (key: keyof Doc['meta'], label: string, placeholder = '') => (
     <Field label={label}><input value={doc.meta[key]} placeholder={placeholder} onChange={(e) => editDoc((d) => ({ ...d, meta: { ...d.meta, [key]: e.target.value } }), `meta ${key}`)} /></Field>
   )
@@ -189,7 +193,8 @@ function DocPanel({ doc }: { doc: Doc }) {
       {meta('author', 'Author or team')}
       {meta('revision', 'Revision', 'e.g. 3')}
       {meta('validFrom', 'Valid from', 'e.g. 1 March 2027')}
-      <p className="hint">Status: {doc.meta.status === 'approved' ? `approved by ${doc.meta.approvedBy}` : 'draft'}. Pick a block on the page or in the outline to change it.</p>
+      <p className="hint">Pick a block on the page or in the outline to change it.</p>
+      <Approval doc={doc} s={s} />
     </>
   )
 }
@@ -236,7 +241,7 @@ function BlockPanel({ b, s, onEditDrawing }: { b: Block; s: DocState; onEditDraw
       )
       case 'figure': return (
         <>
-          <FigureSlot at={b.ref} s={s} onPick={() => setDocState({ picking: { block: b.id, slot: 0 } })} onEditDrawing={onEditDrawing} />
+          <FigureSlot block={b.id} at={b.ref} s={s} onPick={() => setDocState({ picking: { block: b.id, slot: 0 } })} onEditDrawing={onEditDrawing} />
           <WordsField label="Caption" value={b.caption} doc={doc} keyName="caption" onChange={(caption) => put((x) => ({ ...x, caption }) as Block, typed('caption'))} />
           <p className="hint">Without a caption, the figure shows its step's title.</p>
         </>
@@ -246,7 +251,7 @@ function BlockPanel({ b, s, onEditDrawing }: { b: Block; s: DocState; onEditDraw
           {b.figures.map((f, i) => (
             <fieldset key={i} className="slot">
               <legend>Figure {i + 1}</legend>
-              <FigureSlot at={f.ref} s={s} onPick={() => setDocState({ picking: { block: b.id, slot: i } })} onEditDrawing={onEditDrawing} />
+              <FigureSlot block={b.id} at={f.ref} s={s} onPick={() => setDocState({ picking: { block: b.id, slot: i } })} onEditDrawing={onEditDrawing} />
               <WordsField label="Caption" value={f.caption} doc={doc} keyName={`caption ${i}`} onChange={(caption) => put((x) => (x.type === 'compare' ? { ...x, figures: x.figures.map((g, k) => (k === i ? { ...g, caption } : g)) } : x), typed(`caption ${i}`))} />
               {b.figures.length > 2 && <button onClick={() => put((x) => (x.type === 'compare' ? { ...x, figures: x.figures.filter((_, k) => k !== i) } : x))}>Remove this figure</button>}
             </fieldset>
@@ -256,10 +261,11 @@ function BlockPanel({ b, s, onEditDrawing }: { b: Block; s: DocState; onEditDraw
         </>
       )
       case 'method': {
-        const d = designFor(s.lib, b.design, b.pin).design
+        const { design: d, changed } = designFor(s.lib, b.design, b.pin)
         return (
           <>
             <p>{d ? <b>{d.title || 'Untitled method'}</b> : 'No drawing yet.'}</p>
+            <Pinned block={b.id} pin={b.pin} changed={changed} />
             <div className="buttons">
               <button onClick={() => setDocState({ picking: { block: b.id, slot: 0 } })}>{d ? 'Choose another design' : 'Choose a design'}</button>
               {d && <button onClick={() => onEditDrawing(d.id)}>Edit drawing</button>}
@@ -271,6 +277,7 @@ function BlockPanel({ b, s, onEditDrawing }: { b: Block; s: DocState; onEditDraw
       case 'table': return <TableEditor b={b} doc={doc} put={put} />
       case 'equipment': return <p className="hint">Lists the equipment of every drawing in the document.</p>
       case 'contents': return <p className="hint">Lists the sections and subsections, in order.</p>
+      case 'revisions': return <p className="hint">Lists the document's releases: number, date, who approved it and what changed. Approve the document to add one.</p>
       case 'pageBreak': return <p className="hint">The next block starts on a new page when printed.</p>
       case 'include': return <p className="hint">Handbooks come later.</p>
     }
@@ -284,17 +291,76 @@ function BlockPanel({ b, s, onEditDrawing }: { b: Block; s: DocState; onEditDraw
   )
 }
 
-function FigureSlot({ at, s, onPick, onEditDrawing }: { at: FigureRef; s: DocState; onPick: () => void; onEditDrawing: EditorProps['onEditDrawing'] }) {
-  const d = designFor(s.lib, at.design, at.pin).design
+function FigureSlot({ block, at, s, onPick, onEditDrawing }: { block: string; at: FigureRef; s: DocState; onPick: () => void; onEditDrawing: EditorProps['onEditDrawing'] }) {
+  const { design: d, changed } = designFor(s.lib, at.design, at.pin)
   const step = d?.steps.find((x) => x.id === at.step) ?? d?.steps[0]
   return (
     <div className="figure-slot">
       {d && step ? <Thumb d={d} step={step.id} /> : <p className="hint">No drawing yet.</p>}
+      <Pinned block={block} pin={at.pin} changed={changed} />
       <div className="buttons">
         <button onClick={onPick}>{d ? 'Choose another drawing' : 'Choose a drawing'}</button>
         {d && <button onClick={() => onEditDrawing(d.id, step?.id)}>Edit drawing</button>}
       </div>
     </div>
+  )
+}
+
+/** A figure shown as released: which release, and a way to the current drawing when it changed since. */
+function Pinned({ block, pin, changed }: { block: string; pin?: number; changed: boolean }) {
+  if (pin === undefined) return null
+  return (
+    <div className={`pinned${changed ? ' is-changed' : ''}`}>
+      <p>Shows release {pin} of the drawing{changed ? ', which has changed since.' : '.'}</p>
+      {changed && <button onClick={() => showCurrentDrawings(block)}>Use the current drawing</button>}
+    </div>
+  )
+}
+
+const when = (t: number) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+/** Approving and the document's releases. */
+function Approval({ doc, s }: { doc: Doc; s: DocState }) {
+  const lib = libraryNow(s)
+  const [by, setBy] = useState(doc.meta.approvedBy)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const releases = releasesOf(lib, 'doc', doc.id)
+  const changed = changedRefs(lib, doc)
+  const missing = missingRefs(lib, doc)
+  const approved = doc.meta.status === 'approved'
+  const go = async () => { setBusy(true); if (await approveDoc(by, note)) setNote(''); setBusy(false) }
+  return (
+    <section className="approval" aria-label="Approval">
+      <h2>Approval</h2>
+      {approved
+        ? <p className="status approved">Approved by {doc.meta.approvedBy}, release {latestRelease(lib, 'doc', doc.id)}. Editing makes it a draft again; its figures stay as approved until you update them.</p>
+        : <p className="status">Draft. Approving releases the drawings that changed, pins every figure to its release and releases the document.</p>}
+      {changed.length > 0 && (
+        <div className="pinned is-changed">
+          <p>{changed.length === 1 ? 'One figure shows a drawing' : `${changed.length} figures show drawings`} changed since release.</p>
+          <button onClick={() => showCurrentDrawings()}>Use the current drawings</button>
+        </div>
+      )}
+      {!approved && (
+        <>
+          <Field label="Approved by"><input value={by} onChange={(e) => setBy(e.target.value)} placeholder="Name or role" /></Field>
+          <Field label="What changed"><input value={note} onChange={(e) => setNote(e.target.value)} placeholder={releases.length ? 'e.g. New anchor figure' : 'e.g. First issue'} /></Field>
+          {missing.length > 0 && <p className="hint warn">{missing.length === 1 ? 'One block has' : `${missing.length} blocks have`} no drawing.</p>}
+          <button className="primary wide" disabled={!by.trim() || busy} onClick={go}>Approve and release</button>
+        </>
+      )}
+      {releases.length > 0 && (
+        <>
+          <h3>Releases</h3>
+          <ol className="release-list">
+            {releases.map((r) => (
+              <li key={r.number}><b>{r.number}</b><span>{when(r.saved)}{r.of === 'doc' && r.doc.meta.approvedBy ? `, ${r.doc.meta.approvedBy}` : ''}{r.note ? `: ${r.note}` : ''}</span></li>
+            ))}
+          </ol>
+        </>
+      )}
+    </section>
   )
 }
 
