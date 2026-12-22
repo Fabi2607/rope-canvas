@@ -43,6 +43,8 @@ const GEAR: Partial<Record<Lang, Record<string, string>>> = {
     'Rescuer, on rope': 'Einsatzkraft am Seil',
     'Stretcher with bridle': 'Trage mit Anschlagspinne',
     Stretcher: 'Trage',
+    'Stretcher, vertical': 'Trage, senkrecht',
+    'Stretcher with bridle, inclined': 'Trage mit Anschlagspinne, schräg',
     Load: 'Last',
     'Rope bag': 'Seilsack',
     Drill: 'Bohrmaschine',
