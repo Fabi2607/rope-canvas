@@ -120,7 +120,24 @@ test('opens a document file and keeps the drawings it carries', async ({ page },
   await other.getByLabel('Project file').setInputFiles(path)
   await expect(other.getByRole('textbox', { name: 'Document title' })).toHaveValue('To share')
   await expect(other.locator('article.document').getByRole('img', { name: /Figure/ })).toHaveCount(3)
+
+  // There it is changed and sent back. It builds on the state sent, so it updates the notice open here, and the editor
+  // does not save the old one over it.
+  await other.getByRole('textbox', { name: 'Document title' }).fill('Shared and changed')
+  await expect(other.getByText('Saved on this device')).toBeVisible()
+  const back = other.waitForEvent('download')
+  await other.getByText('Export', { exact: true }).click()
+  await other.getByRole('button', { name: 'Document file, with its drawings' }).click()
+  const returned = info.outputPath('returned.json')
+  await (await back).saveAs(returned)
   await other.close()
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await page.getByLabel('Project file').setInputFiles(returned)
+  await expect(page.getByText('Imported: 1 updated, 1 unchanged.')).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Shared and changed')
+  await saved(page)
+  await page.reload()
+  await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Shared and changed')
 })
 
 test('approves a notice, keeps its figures as approved, and updates them on request', async ({ page }) => {

@@ -10,15 +10,69 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 6: documents may name the style they are laid out in.
  * 7: documents may hold pictures, lists and facts; a bundle holds the pictures they show.
  * 8: documents may name their organisation, and a handbook may have a cover picture.
+ * 9: files may say which states of their designs and documents have been exchanged before (`known`, see exchange.ts).
  */
-export const FILE_VERSION = 8
+export const FILE_VERSION = 9
 
-export const toFile = (design: Design): string =>
-  JSON.stringify({ format: 'ropecanvas', version: FILE_VERSION, design }, null, 1)
+/**
+ * Of each design and document, by `design:<id>` or `doc:<id>`: the fingerprints of the states it has been exchanged in,
+ * oldest first. An import compares them to tell which side changed (see exchange.ts).
+ */
+export type Known = Record<string, string[]>
+
+const withKnown = (known?: Known) => (known && Object.keys(known).length ? { known } : {})
+
+export const toFile = (design: Design, known?: Known): string =>
+  JSON.stringify({ format: 'ropecanvas', version: FILE_VERSION, design, ...withKnown(known) }, null, 1)
 
 /** A document with everything it uses: see `bundleOf`. */
-export const toBundle = (lib: Library): string =>
-  JSON.stringify({ format: 'ropecanvas', version: FILE_VERSION, documents: lib.docs, designs: lib.designs, releases: lib.releases, pictures: lib.pictures }, null, 1)
+export const toBundle = (lib: Library, known?: Known): string =>
+  JSON.stringify({ format: 'ropecanvas', version: FILE_VERSION, documents: lib.docs, designs: lib.designs, releases: lib.releases, pictures: lib.pictures, ...withKnown(known) }, null, 1)
+
+/** The most fingerprints kept of one design or document. */
+export const KNOWN_KEEP = 50
+const FINGERPRINT = /^[0-9a-f]{16}$/
+
+/** The `known` of a project file: only well-formed entries, at most `KNOWN_KEEP` of each. */
+export function knownIn(text: string): Known {
+  const raw = readRaw(text)
+  const out: Known = {}
+  if (!isObj(raw.known)) return out
+  for (const [key, list] of Object.entries(raw.known)) {
+    if (!/^(design|doc):./.test(key) || !Array.isArray(list)) continue
+    const prints = [...new Set(list.filter((x): x is string => typeof x === 'string' && FINGERPRINT.test(x)))].slice(-KNOWN_KEEP)
+    if (prints.length) out[key] = prints
+  }
+  return out
+}
+
+/** JSON with the keys of every object in order, so that equal content gives equal text. */
+function stable(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`
+  if (isObj(v)) return `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${JSON.stringify(k)}:${stable(v[k])}`).join(',')}}`
+  return JSON.stringify(v) ?? 'null'
+}
+
+/** A 64-bit hash of text, as 16 hexadecimal digits (two 32-bit FNV-1a variants). */
+function hash64(text: string): string {
+  let a = 0x811c9dc5, b = 0x01000193 ^ 0x9e3779b9
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i)
+    a = Math.imul(a ^ c, 0x01000193)
+    b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 15)
+  }
+  return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0')
+}
+
+/**
+ * What a design or document holds, as a fingerprint: equal for equal content, whatever its save time. It is taken of
+ * the form a file is read back in, so a stored copy and the same copy read from a file always agree.
+ */
+export function fingerprint(x: { of: 'design'; item: Design } | { of: 'doc'; item: Doc }): string {
+  const plain = JSON.parse(JSON.stringify(x.item)) as Obj
+  const content = (x.of === 'design' ? parseDesign(plain) : parseDoc(plain)) as unknown as Obj
+  return hash64(stable({ ...content, updated: undefined }))
+}
 
 /** Version 1 had two generic end marks; they become the matching figure-eight knots. */
 const currentEnd = (end: unknown): unknown => (end === 'loop' ? 'eight-loop' : end === 'stopper' ? 'eight-stopper' : end)

@@ -1,6 +1,7 @@
 import type { Doc, Library, Picture, Release } from '../model/documents'
 import type { Pack } from '../model/packs'
-import { upgrade } from '../model/file-format'
+import { upgrade, type Known } from '../model/file-format'
+import { exported, type ImportResult } from '../model/exchange'
 import type { Design } from '../model/types'
 
 /** Local storage for designs and their earlier versions, documents, releases of both, and pictures. Nothing leaves the device. */
@@ -12,7 +13,7 @@ let opening: Promise<IDBDatabase> | null = null
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('rope-canvas-studio', 4)
+    const req = indexedDB.open('rope-canvas-studio', 5)
     req.onupgradeneeded = (e) => {
       const db = req.result
       if (e.oldVersion < 1) {
@@ -25,6 +26,8 @@ function open(): Promise<IDBDatabase> {
       }
       if (e.oldVersion < 3) db.createObjectStore('packs', { keyPath: 'id' })
       if (e.oldVersion < 4) db.createObjectStore('pictures', { keyPath: 'id' })
+      // The states each design and document was exchanged in, apart from them: the editors save those as they are.
+      if (e.oldVersion < 5) db.createObjectStore('exchange', { keyPath: 'key' })
     }
     req.onsuccess = () => {
       // A newer version of the app in another tab needs to upgrade: step aside, and open again when next needed.
@@ -143,6 +146,39 @@ export async function importLibrary(lib: Library): Promise<void> {
   for (const p of lib.pictures) tx.objectStore('pictures').put(p)
   await finished(tx)
   await saveReleases(lib.releases)
+}
+
+/** The states designs and documents were exchanged in (see model/exchange.ts), by `design:<id>` or `doc:<id>`. */
+export async function loadKnown(): Promise<Known> {
+  const all: { key: string; known: string[] }[] = await result((await open()).transaction('exchange').objectStore('exchange').getAll())
+  return Object.fromEntries(all.map((x) => [x.key, x.known]))
+}
+export async function saveKnown(known: Known): Promise<void> {
+  const tx = (await open()).transaction('exchange', 'readwrite')
+  for (const [key, list] of Object.entries(known)) tx.objectStore('exchange').put({ key, known: list })
+  await finished(tx)
+}
+
+/**
+ * Marks designs and documents as exported in their state now, and returns what the file should say about them. When
+ * storage fails, the file still says it; this side then asks, not updates, when the file comes back.
+ */
+export async function markExported(items: Parameters<typeof exported>[1]): Promise<Known> {
+  let known: Known
+  try { known = exported(await loadKnown(), items) } catch { known = exported({}, items) }
+  try { await saveKnown(known) } catch { /* the file carries it all the same */ }
+  return known
+}
+
+/** Stores an import as `resolveImport` made it, in one go: designs, documents, pictures and their known states. */
+export async function storeImport(r: ImportResult): Promise<void> {
+  const tx = (await open()).transaction(['designs', 'documents', 'pictures', 'exchange'], 'readwrite')
+  for (const d of r.designs) tx.objectStore('designs').put(d)
+  for (const d of r.docs) tx.objectStore('documents').put(d)
+  for (const p of r.pictures) tx.objectStore('pictures').put(p)
+  for (const [key, list] of Object.entries(r.known)) tx.objectStore('exchange').put({ key, known: list })
+  await finished(tx)
+  await saveReleases(r.releases)
 }
 
 /** Pictures that documents show. They are kept when a document is deleted: another document or a release may show them. */

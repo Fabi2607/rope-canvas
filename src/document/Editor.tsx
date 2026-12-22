@@ -7,6 +7,7 @@ import { documentHtml } from '../export/html'
 import { stepBox, viewBox } from '../export/render'
 import { REF, bundleOf, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
 import { toBundle } from '../model/file-format'
+import { markExported } from '../storage/db'
 import { usePacks } from '../packs/content'
 import { LANGS, type Design, type Lang, type Words } from '../model/types'
 import { LANG_NAMES } from '../editor/Translate'
@@ -108,7 +109,12 @@ function DocBar({ s, onDesigns }: { s: DocState; onDesigns: () => void }) {
   const title = doc.title[lang] ?? ''
   const shown = textIn(doc.title, lang, original)
   const name = (shown || 'document').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'document'
-  const exportBundle = () => download(`${name}.ropecanvas.json`, new Blob([toBundle(bundleOf(libraryNow(s), doc))], { type: 'application/json' }))
+  // The file says which states of its designs and documents have been exchanged, so they can come back as updates.
+  const exportBundle = async () => {
+    const lib = bundleOf(libraryNow(s), doc)
+    const known = await markExported([...lib.designs.map((item) => ({ of: 'design' as const, item })), ...lib.docs.map((item) => ({ of: 'doc' as const, item }))])
+    download(`${name}.ropecanvas.json`, new Blob([toBundle(lib, known)], { type: 'application/json' }))
+  }
   const exportHtml = async () => {
     const html = await documentHtml(doc, libraryNow(s), lang, shown || 'Document')
     download(`${name}${lang === original ? '' : `-${lang}`}.html`, new Blob([html], { type: 'text/html' }))
@@ -132,7 +138,7 @@ function DocBar({ s, onDesigns }: { s: DocState; onDesigns: () => void }) {
       <Menu label={<Label icon="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7" text="Export" />}>
         <button onClick={() => window.print()}>Print or save as PDF</button>
         <button onClick={() => void exportHtml()}>Web page (HTML), to read anywhere</button>
-        <button onClick={exportBundle}>Document file, with its drawings</button>
+        <button onClick={() => void exportBundle()}>Document file, with its drawings</button>
       </Menu>
     </header>
   )
