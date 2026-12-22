@@ -1,4 +1,4 @@
-import { KNOTS } from './knots'
+import { KNOTS, LOOPS } from './knots'
 import { shapeOf } from './products'
 import type { Arrow, Attach, Gear, Item, Rope, RopeEnd, Vec } from './types'
 
@@ -69,7 +69,7 @@ export interface PathNode extends Vec { r: number; bend?: Vec; flip?: boolean; l
 /** Width of a strand as drawn, with its outline. */
 export const strandWidth = (r: Rope) => (r.weight === 'cord' ? 4.4 : 6)
 /** Knots with an eye that a connector goes through. */
-export const LOOPS: ReadonlySet<RopeEnd> = new Set<RopeEnd>(['eight-loop', 'eight-loop-marked', 'eight-loop-marked-twice', 'bowline', 'overhand-loop', 'slip-loop'])
+export { LOOPS }
 /**
  * How far from the centre of a bar the rope lies. The port's radius leaves 2.5 for the rope at scale 1.
  * Ropes that share a bar lie side by side: the first one is next to the bar.
