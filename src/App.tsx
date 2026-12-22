@@ -6,15 +6,16 @@ import { DesignsDialog } from './editor/DesignsDialog'
 import { Dock, Drawer } from './editor/Dock'
 import { useCompact } from './editor/device'
 import { Inspector } from './editor/Inspector'
+import { TranslatePanel } from './editor/Translate'
 import { Library } from './editor/Library'
 import { Steps } from './editor/Steps'
 import { Toolbar } from './editor/Toolbar'
 import { TopBar } from './editor/TopBar'
-import { getState, goToStep, openDesign, set, useStore } from './editor/store'
+import { getState, goToStep, openDesign, set, translating, useStore } from './editor/store'
 import { fitView } from './editor/view'
 import { zRigExample } from './examples/z-rig'
 import type { Doc } from './model/documents'
-import type { Design } from './model/types'
+import type { Design, Lang } from './model/types'
 import { Sheet } from './sheet/Sheet'
 import { listDesigns, loadDesign, loadDoc, loadLibrary, saveDesign, saveDoc, saveVersion } from './storage/db'
 
@@ -66,7 +67,8 @@ async function start(): Promise<Design> {
 }
 
 export function App() {
-  const { history, mode, message, stepId } = useStore()
+  const store = useStore()
+  const { history, mode, message, stepId } = store
   const compact = useCompact()
   const [ready, setReady] = useState(false)
   const [designs, setDesigns] = useState<false | 'mine' | 'docs'>(false)
@@ -129,13 +131,14 @@ export function App() {
     setDrawing(false)
   }, [])
   /** From a document to one of its drawings, at a step. */
-  const editDrawing = useCallback(async (id: string, step?: string) => {
+  const editDrawing = useCallback(async (id: string, step?: string, lang?: Lang) => {
     await saveDocNow()
     const d = id === getState().history.now.id ? getState().history.now : await loadDesign(id)
     if (!d) { set({ message: 'That drawing is no longer stored.' }); return }
     if (d !== getState().history.now) { await saveNow(); openDesign(d) }
     if (step && d.steps.some((x) => x.id === step)) goToStep(step)
-    set({ mode: 'draw' })
+    // Translating from a document opens the drawing in that language, so its words can be translated too.
+    set({ mode: 'draw', lang: lang && lang !== (d.language ?? 'en') ? lang : null })
     setDrawing(true)
   }, [])
   /** Back to the document, showing the drawing as it is now. */
@@ -163,7 +166,7 @@ export function App() {
           <main className="studio">
             <Library />
             <div className="stage"><Canvas /><Toolbar /></div>
-            <Inspector />
+            {translating(store) ? <TranslatePanel /> : <Inspector />}
             <Steps />
           </main>
         )

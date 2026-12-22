@@ -1,18 +1,20 @@
 import { Inspector } from './Inspector'
+import { TranslatePanel } from './Translate'
 import { Library } from './Library'
 import { Steps } from './Steps'
-import { designOf, goToStep, set, useStore, type Panel } from './store'
+import { designOf, getState, goToStep, set, translating, useStore, type Panel } from './store'
 
 const NAMES: Record<Exclude<Panel, null>, string> = { library: 'Symbols', steps: 'Steps', inspector: 'Details' }
+const nameOf = (p: Exclude<Panel, null>) => (p === 'inspector' && translating(getState()) ? 'Translation' : NAMES[p])
 
 /** On a small screen: the one open panel, over the canvas. */
 export function Drawer() {
   const { panel } = useStore()
   if (!panel) return null
   return (
-    <section className={`drawer ${panel}`} aria-label={NAMES[panel]}>
-      <header><h2>{NAMES[panel]}</h2><button onClick={() => set({ panel: null })}>Close</button></header>
-      {panel === 'library' ? <Library /> : panel === 'steps' ? <Steps /> : <Inspector />}
+    <section className={`drawer ${panel}`} aria-label={nameOf(panel)}>
+      <header><h2>{nameOf(panel)}</h2><button onClick={() => set({ panel: null })}>Close</button></header>
+      {panel === 'library' ? <Library /> : panel === 'steps' ? <Steps /> : translating(getState()) ? <TranslatePanel /> : <Inspector />}
     </section>
   )
 }
@@ -33,7 +35,7 @@ export function Dock() {
         <b>{at + 1}</b><span>{step?.title || 'Untitled step'}</span>
       </button>
       <button onClick={() => go(at + 1)} disabled={at >= d.steps.length - 1} aria-label="Next step">›</button>
-      <button aria-pressed={s.panel === 'inspector'} onClick={() => toggle('inspector')}>{s.selected.size ? `Edit${s.selected.size > 1 ? ` ${s.selected.size}` : ''}` : 'Details'}</button>
+      <button aria-pressed={s.panel === 'inspector'} onClick={() => toggle('inspector')}>{translating(s) ? 'Translate' : s.selected.size ? `Edit${s.selected.size > 1 ? ` ${s.selected.size}` : ''}` : 'Details'}</button>
     </nav>
   )
 }

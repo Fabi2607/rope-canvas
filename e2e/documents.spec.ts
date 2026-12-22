@@ -184,6 +184,67 @@ test('releases a drawing on its own', async ({ page }) => {
   await shot(page, 'release-dialog')
 })
 
+test('translates a drawing and prints its sheet in German', async ({ page }) => {
+  await withExample(page)
+  const lang = page.getByRole('group', { name: 'Language' })
+  await lang.getByRole('button', { name: 'German' }).click()
+  const panel = page.getByRole('complementary', { name: 'Translation' })
+  await expect(panel).toContainText('still to translate')
+  await panel.getByRole('textbox', { name: 'Title: 3:1 haul over an edge' }).fill('3:1-Flaschenzug über eine Kante')
+  await panel.getByRole('textbox', { name: 'Words in the drawing: Progress capture' }).fill('Rücklaufsperre')
+  await expect(page.locator('#figure text', { hasText: 'Rücklaufsperre' }).first()).toBeAttached()
+  await saved(page)
+
+  await page.getByRole('button', { name: 'Sheet', exact: true }).click()
+  const sheet = page.locator('article.document')
+  await expect(sheet.locator('h1')).toHaveText('3:1-Flaschenzug über eine Kante')
+  await expect(sheet.getByRole('table', { name: 'Ausrüstung' })).toContainText('Seilrolle')
+  // Words not translated yet show the original, marked on screen.
+  await expect(sheet.locator('.untranslated', { hasText: 'Rig the system' })).toBeVisible()
+  await shot(page, 'sheet-de')
+
+  await lang.getByRole('button', { name: 'English' }).click()
+  await expect(sheet.locator('h1')).toHaveText('3:1 haul over an edge')
+  await expect(sheet.locator('.untranslated')).toHaveCount(0)
+})
+
+test('translates a notice beside its original', async ({ page }) => {
+  await withExample(page)
+  await newNotice(page)
+  await page.getByRole('textbox', { name: 'Document title' }).fill('Hauling over an edge')
+  await add(page, 'Heading')
+  await panel(page).getByLabel('Text').fill('Setting up')
+  await add(page, 'Figure')
+  const picker = page.getByRole('dialog', { name: 'Choose a drawing' })
+  await picker.getByRole('button', { name: /3:1 haul over an edge/ }).click()
+  await picker.getByRole('button', { name: /^1\./ }).click()
+
+  await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'German' }).click()
+  await expect(outline(page).locator('.outline-item').first()).toContainText('To translate')
+  await page.getByRole('textbox', { name: 'Document title' }).fill('Aufziehen über eine Kante')
+  await paper(page).getByText('Setting up').click()
+  await expect(panel(page).locator('.original')).toHaveText('Setting up')
+  await panel(page).getByLabel('Text, German').fill('Aufbau')
+  await expect(paper(page).locator('.heading')).toHaveText('Aufbau')
+  await expect(outline(page).locator('.outline-item').first()).not.toContainText('To translate')
+  await expect(paper(page).locator('.doc-head h1')).toHaveText('Aufziehen über eine Kante')
+  await shot(page, 'notice-de-editor')
+
+  // The drawing's words are translated in the drawing editor, opened in German.
+  await paper(page).locator('.block-figure').click()
+  await panel(page).getByRole('button', { name: 'Translate the drawing' }).click()
+  await expect(page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'German' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('complementary', { name: 'Translation' }).getByRole('textbox', { name: 'Title: Rig the system' }).fill('System aufbauen')
+  await saved(page)
+  await page.getByRole('button', { name: 'Back to document' }).click()
+  await expect(paper(page).locator('.block-figure figcaption')).toContainText('System aufbauen')
+
+  // Back in English, the original shows.
+  await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'English' }).click()
+  await expect(paper(page).locator('.heading')).toHaveText('Setting up')
+  await expect(paper(page).locator('.block-figure figcaption')).toContainText('Rig the system')
+})
+
 test.describe('on a phone', () => {
   const d: Partial<(typeof devices)[string]> = { ...devices['Pixel 7'] }
   delete d.defaultBrowserType

@@ -1,6 +1,6 @@
 import type { Box } from './geometry'
 import { newId } from './ops'
-import type { Design, Lang, Words } from './types'
+import { LANGS, type Design, type Item, type Lang, type Words } from './types'
 
 /*
  * Documents assemble designs: technical notices, and handbooks made of notices.
@@ -135,6 +135,47 @@ export function withDesignText(d: Design, lang: Lang, key: string, value: string
   if (value) words[key] = value
   else delete words[key]
   return { ...d, translations: { ...d.translations, [lang]: words } }
+}
+
+/**
+ * Words in a design's items (labels and text) are translated by their original wording, `text:<original>`, so that
+ * each wording is translated once however many steps show it, and an edited original asks for a new translation.
+ */
+export const itemKey = (original: string) => `text:${original}`
+
+/** A word of a design to translate: where it is, and what it says in the original. */
+export interface DesignWord { key: string; original: string; step?: string; long?: boolean }
+
+/** Every word of a design worth translating, in reading order. Item words without a letter (numbers) are left out. */
+export function wordsOfDesign(d: Design): DesignWord[] {
+  const out: DesignWord[] = []
+  const seen = new Set<string>()
+  const add = (w: DesignWord) => { if (w.original.trim() && !seen.has(w.key)) { seen.add(w.key); out.push(w) } }
+  add({ key: 'title', original: d.title })
+  for (const s of d.steps) {
+    add({ key: `${s.id}.title`, original: s.title, step: s.id })
+    add({ key: `${s.id}.text`, original: s.text, step: s.id, long: true })
+  }
+  for (const s of d.steps) for (const t of itemWords(s.items)) if (/\p{L}/u.test(t)) add({ key: itemKey(t), original: t, step: s.id, long: t.includes('\n') })
+  add({ key: 'notes', original: d.notes, long: true })
+  return out
+}
+const itemWords = (items: Item[]): string[] => items.flatMap((i) => (i.type === 'text' ? [i.text] : i.type === 'gear' || i.type === 'rope' || i.type === 'arrow' ? [i.label] : []))
+
+/** Words of a design not yet translated into `lang`. Nothing is missing in its own language. */
+export const missingWords = (d: Design, lang: Lang): DesignWord[] =>
+  lang === (d.language ?? 'en') ? [] : wordsOfDesign(d).filter((w) => !d.translations?.[lang]?.[w.key])
+
+/** A step's items with their words in `lang`, where translated. */
+export function itemsIn(d: Design, lang: Lang, items: Item[]): Item[] {
+  const words = d.translations?.[lang]
+  if (!words || lang === (d.language ?? 'en')) return items
+  const say = (t: string) => (t && words[itemKey(t)]) || t
+  return items.map((i) => {
+    if (i.type === 'text') { const text = say(i.text); return text === i.text ? i : { ...i, text } }
+    if (i.type === 'gear' || i.type === 'rope' || i.type === 'arrow') { const label = say(i.label); return label === i.label ? i : { ...i, label } }
+    return i
+  })
 }
 
 // ---------------------------------------------------------------- references and releases
@@ -336,11 +377,13 @@ export function readingOrder(lib: Library, root: Doc): Placed[] {
   return out
 }
 
+const titles = (d: Design): Words => Object.fromEntries(LANGS.flatMap((l) => (d.translations?.[l]?.title ? [[l, d.translations[l]!.title]] : [])))
+
 /** The sheet of a design: a document with the design as its one method, and its equipment when the sheet lists it. */
 export function sheetOf(d: Design): Doc {
   const lang = d.language ?? 'en'
   return {
-    id: d.id, kind: 'notice', title: d.title ? { [lang]: d.title } : {}, languages: [lang],
+    id: d.id, kind: 'notice', title: d.title ? { ...titles(d), [lang]: d.title } : {}, languages: [lang],
     blocks: [{ type: 'method', id: 'method', design: d.id }, ...(d.sheet.equipment ? [{ type: 'equipment' as const, id: 'equipment' }] : [])],
     meta: { author: d.author, revision: '', status: 'draft', approvedBy: '', validFrom: '' }, updated: d.updated,
   }

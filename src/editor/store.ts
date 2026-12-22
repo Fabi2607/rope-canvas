@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { commit, redo, startHistory, undo, type History } from '../model/history'
 import { cloneItems, layerOf, newDesign, removeItems, updateStep, withGroups } from '../model/ops'
-import type { Design, Item, Step } from '../model/types'
+import type { Design, Item, Lang, Step } from '../model/types'
 
 export type Tool = 'select' | 'rope' | 'terrain' | 'arrow' | 'dimension' | 'text' | 'inset' | 'place'
 /** On a small screen one panel at a time opens over the canvas. */
@@ -24,13 +24,15 @@ export interface State {
   message: string | null
   /** The rope section the pointer or focus is on in the properties panel, highlighted on the canvas. */
   section: { rope: string; index: number } | null
+  /** Shown in another language than the design's own: its words are translated in the translation panel. */
+  lang: Lang | null
 }
 
 const NONE: ReadonlySet<string> = new Set()
 const first = newDesign()
 let state: State = {
   history: startHistory(first), draft: null, stepId: first.steps[0].id, selected: NONE, tool: 'select', placing: null,
-  mode: 'draw', panel: null, grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null, section: null,
+  mode: 'draw', panel: null, grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null, section: null, lang: null,
 }
 const listeners = new Set<() => void>()
 
@@ -52,7 +54,11 @@ function settle(history: History<Design>): Partial<State> {
   return { history, draft: null, stepId: step.id, selected: new Set([...state.selected].filter((id) => ids.has(id))) }
 }
 
-export const openDesign = (d: Design) => set({ history: startHistory(d), draft: null, stepId: d.steps[0].id, selected: NONE, tool: 'select', placing: null, panel: null })
+export const openDesign = (d: Design) => set({ history: startHistory(d), draft: null, stepId: d.steps[0].id, selected: NONE, tool: 'select', placing: null, panel: null, lang: null })
+/** The language a design is shown in: the one chosen, or its own. */
+export const langOf = (s: State): Lang => s.lang ?? designOf(s).language ?? 'en'
+/** Translating: shown in a language other than its own. */
+export const translating = (s: State): boolean => langOf(s) !== (designOf(s).language ?? 'en')
 
 export function edit(fn: (d: Design) => Design, key: string | null = null): void {
   const now = fn(state.history.now)

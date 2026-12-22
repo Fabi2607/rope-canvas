@@ -4,20 +4,21 @@ import { useCompact } from '../editor/device'
 import { Label, Menu } from '../editor/TopBar'
 import { download } from '../export/files'
 import { stepBox, viewBox } from '../export/render'
-import { bundleOf, changedRefs, designFor, latestRelease, missingRefs, releasesOf, textIn, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef } from '../model/documents'
+import { bundleOf, changedRefs, designFor, designText, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef } from '../model/documents'
 import { toBundle } from '../model/file-format'
-import type { Design, Words } from '../model/types'
+import { LANGS, type Design, type Lang, type Words } from '../model/types'
+import { LANG_NAMES } from '../editor/Translate'
 import { useFit } from '../sheet/Sheet'
 import { DocumentView } from './DocumentView'
 import {
-  approveDoc, deleteBlock, editBlock, editDoc, insertBlock, libraryNow, redoDoc, selectBlock, setDocState, shiftBlock, showCurrentDrawings, undoDoc, useDocStore,
+  approveDoc, deleteBlock, showLanguage, editBlock, editDoc, insertBlock, libraryNow, redoDoc, selectBlock, setDocState, shiftBlock, showCurrentDrawings, undoDoc, useDocStore,
   type DocState,
 } from './store'
 
 /*
  * The document editor: an outline of blocks, the page as it prints, and a panel for the picked block.
  * Phones get the page alone, with the outline and the block panel opening over it one at a time.
- * Text is edited in the document's original language; translating comes with the language switcher.
+ * Text is edited in the language chosen in the top bar: the original, or a translation with the original beside it.
  */
 
 const NAMES: Record<BlockType, string> = {
@@ -29,8 +30,8 @@ const NAMES: Record<BlockType, string> = {
 const ADDABLE: BlockType[] = ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'equipment', 'contents', 'revisions', 'pageBreak']
 
 export interface EditorProps {
-  /** Opens the drawing editor on a design, at a step. */
-  onEditDrawing: (design: string, step?: string) => void
+  /** Opens the drawing editor on a design, at a step, shown in a language. */
+  onEditDrawing: (design: string, step?: string, lang?: Lang) => void
   /** Opens the list of designs and documents. */
   onDesigns: () => void
 }
@@ -59,9 +60,9 @@ export function DocumentEditor(props: EditorProps) {
   const page = (
     <div className="desk doc-desk" ref={desk} onClick={(e) => { if (e.target === e.currentTarget) selectBlock(null) }}>
       <DocumentView
-        doc={doc} lib={libraryNow(s)} lang={doc.languages[0]}
+        doc={doc} lib={libraryNow(s)} lang={s.lang}
         style={fit < 1 ? { zoom: fit } : undefined}
-        options={{ screen: true, runningHeader: true, pick: { selected: s.selected, onPick: (id) => { selectBlock(id); if (compact) setDocState({ panel: 'block' }) } } }}
+        options={{ screen: true, runningHeader: true, markUntranslated: s.lang !== doc.languages[0], pick: { selected: s.selected, onPick: (id) => { selectBlock(id); if (compact) setDocState({ panel: 'block' }) } } }}
       />
     </div>
   )
@@ -98,7 +99,7 @@ export function DocumentEditor(props: EditorProps) {
 }
 
 function DocBar({ s, onDesigns }: { s: DocState; onDesigns: () => void }) {
-  const doc = s.history.now, lang = doc.languages[0]
+  const doc = s.history.now, lang = s.lang, original = doc.languages[0]
   const title = doc.title[lang] ?? ''
   const exportBundle = () => {
     const lib = bundleOf(libraryNow(s), doc)
@@ -109,8 +110,16 @@ function DocBar({ s, onDesigns }: { s: DocState; onDesigns: () => void }) {
     <header className="topbar">
       <svg className="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M19 58V28a13 13 0 0 1 26 0v30" fill="none" stroke="#fff" strokeWidth="6" /><circle cx="32" cy="28" r="8" fill="#e5383d" /></svg>
       <button onClick={onDesigns} aria-label="Designs"><Label icon="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" text="Designs" /></button>
-      <input className="title" aria-label="Document title" placeholder="Untitled notice" value={title} onChange={(e) => editDoc((d) => ({ ...d, title: withText(d.title, lang, e.target.value) }), 'doc title')} />
+      <input className="title" aria-label="Document title" placeholder={lang === original ? 'Untitled notice' : textIn(doc.title, original, original) || 'Untitled notice'} value={title} onChange={(e) => editDoc((d) => ({ ...d, title: withText(d.title, lang, e.target.value) }), 'doc title')} />
       <span className={`saved ${s.saving}`} role="status">{s.saving === 'failed' ? 'Not saved. Export the document file to keep your work.' : s.saving === 'saving' ? 'Saving…' : 'Saved on this device'}</span>
+      <div className="segments dark lang" role="group" aria-label="Language">
+        {LANGS.map((l) => (
+          <button
+            key={l} aria-pressed={lang === l} onClick={() => showLanguage(l)} aria-label={LANG_NAMES[l]}
+            title={l === original ? `${LANG_NAMES[l]}, the original` : doc.languages.includes(l) ? `The ${LANG_NAMES[l]} translation` : `Add a ${LANG_NAMES[l]} translation`}
+          >{l.toUpperCase()}</button>
+        ))}
+      </div>
       <button onClick={undoDoc} disabled={!s.history.past.length} title="Undo (Ctrl+Z)" aria-label="Undo"><Label icon="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" text="Undo" /></button>
       <button onClick={redoDoc} disabled={!s.history.future.length} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Label icon="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" text="Redo" /></button>
       <Menu label={<Label icon="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7" text="Export" />}>
@@ -123,8 +132,8 @@ function DocBar({ s, onDesigns }: { s: DocState; onDesigns: () => void }) {
 
 /** A short line naming a block, for the outline. */
 function summary(b: Block, doc: Doc, s: DocState): string {
-  const t = (w: Words) => textIn(w, doc.languages[0], doc.languages[0])
-  const design = (id: string, pin?: number) => designFor(s.lib, id, pin).design
+  const t = (w: Words) => textIn(w, s.lang, doc.languages[0])
+  const design = (id: string, pin?: number) => { const d = designFor(s.lib, id, pin).design; return d && { ...d, title: designText(d, s.lang, 'title', d.title) } }
   switch (b.type) {
     case 'heading': case 'paragraph': case 'callout': return t(b.text)
     case 'figure': { const d = design(b.ref.design, b.ref.pin); return t(b.caption) || (d ? `${d.title}${stepTitle(d, b.ref)}` : 'No drawing yet') }
@@ -145,13 +154,14 @@ function Outline({ s }: { s: DocState }) {
   const i = doc.blocks.findIndex((b) => b.id === s.selected)
   const changed = new Set(changedRefs(libraryNow(s), doc).map((r) => r.block))
   const missing = new Set(missingRefs(libraryNow(s), doc))
+  const toTranslate = new Set(s.lang === doc.languages[0] ? [] : untranslated(doc, s.lang).map((b) => b.id))
   return (
     <nav className="doc-outline" aria-label="Outline">
       <ol>
         {doc.blocks.map((b) => (
           <li key={b.id}>
             <button className="outline-item" aria-current={b.id === s.selected || undefined} onClick={() => { selectBlock(b.id); document.querySelector(`[data-block="${b.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }}>
-              <b>{NAMES[b.type]}{changed.has(b.id) && <em className="flag changed-flag">Changed</em>}{missing.has(b.id) && <em className="flag missing-flag">No drawing</em>}</b><span>{summary(b, doc, s)}</span>
+              <b>{NAMES[b.type]}{changed.has(b.id) && <em className="flag changed-flag">Changed</em>}{missing.has(b.id) && <em className="flag missing-flag">No drawing</em>}{toTranslate.has(b.id) && <em className="flag translate-flag">To translate</em>}</b><span>{summary(b, doc, s)}</span>
             </button>
           </li>
         ))}
@@ -201,12 +211,18 @@ function DocPanel({ doc, s }: { doc: Doc; s: DocState }) {
 
 /** One text of a block, in the document's original language. */
 function WordsField({ label, value, doc, onChange, area, keyName }: { label: string; value: Words; doc: Doc; onChange: (w: Words) => void; area?: boolean; keyName: string }) {
-  const lang = doc.languages[0]
+  const lang = useDocStore()?.lang ?? doc.languages[0]
+  const original = doc.languages[0]
   const v = value[lang] ?? ''
   const change = (text: string) => onChange(withText(value, lang, text))
+  const field = area
+    ? <textarea rows={5} lang={lang} value={v} onChange={(e) => change(e.target.value)} data-key={keyName} />
+    : <input lang={lang} value={v} onChange={(e) => change(e.target.value)} data-key={keyName} />
+  if (lang === original) return <Field label={label}>{field}</Field>
   return (
-    <Field label={label}>
-      {area ? <textarea rows={5} value={v} onChange={(e) => change(e.target.value)} data-key={keyName} /> : <input value={v} onChange={(e) => change(e.target.value)} data-key={keyName} />}
+    <Field label={`${label}, ${LANG_NAMES[lang]}`}>
+      <span className={`original${value[original] ? '' : ' empty'}`} lang={original}>{value[original] || `Empty in ${LANG_NAMES[original]}`}</span>
+      {field}
     </Field>
   )
 }
@@ -270,6 +286,7 @@ function BlockPanel({ b, s, onEditDrawing }: { b: Block; s: DocState; onEditDraw
               <button onClick={() => setDocState({ picking: { block: b.id, slot: 0 } })}>{d ? 'Choose another design' : 'Choose a design'}</button>
               {d && <button onClick={() => onEditDrawing(d.id)}>Edit drawing</button>}
             </div>
+            {d && <DrawingWords d={d} s={s} onEditDrawing={onEditDrawing} />}
             <p className="hint">Shows every step of the design, as its sheet does.</p>
           </>
         )
@@ -302,6 +319,19 @@ function FigureSlot({ block, at, s, onPick, onEditDrawing }: { block: string; at
         <button onClick={onPick}>{d ? 'Choose another drawing' : 'Choose a drawing'}</button>
         {d && <button onClick={() => onEditDrawing(d.id, step?.id)}>Edit drawing</button>}
       </div>
+      {d && <DrawingWords d={d} s={s} step={step?.id} onEditDrawing={onEditDrawing} />}
+    </div>
+  )
+}
+
+/** While translating: how much of a drawing's words are translated, and the way to translate them. */
+function DrawingWords({ d, s, step, onEditDrawing }: { d: Design; s: DocState; step?: string; onEditDrawing: EditorProps['onEditDrawing'] }) {
+  if (s.lang === (d.language ?? 'en')) return null
+  const left = missingWords(d, s.lang).length
+  return (
+    <div className={`pinned${left ? ' is-changed' : ''}`}>
+      <p>{left ? `${left} ${left === 1 ? 'word' : 'words'} of this drawing still in ${LANG_NAMES[d.language ?? 'en']}.` : `The drawing is translated into ${LANG_NAMES[s.lang]}.`}</p>
+      <button onClick={() => onEditDrawing(d.id, step, s.lang)}>Translate the drawing</button>
     </div>
   )
 }
@@ -347,6 +377,7 @@ function Approval({ doc, s }: { doc: Doc; s: DocState }) {
           <Field label="Approved by"><input value={by} onChange={(e) => setBy(e.target.value)} placeholder="Name or role" /></Field>
           <Field label="What changed"><input value={note} onChange={(e) => setNote(e.target.value)} placeholder={releases.length ? 'e.g. New anchor figure' : 'e.g. First issue'} /></Field>
           {missing.length > 0 && <p className="hint warn">{missing.length === 1 ? 'One block has' : `${missing.length} blocks have`} no drawing.</p>}
+          {doc.languages.slice(1).map((l) => { const n = untranslated(doc, l).length; return n > 0 && <p key={l} className="hint warn">{n === 1 ? 'One block is' : `${n} blocks are`} not translated into {LANG_NAMES[l]}.</p> })}
           <button className="primary wide" disabled={!by.trim() || busy} onClick={go}>Approve and release</button>
         </>
       )}
@@ -370,7 +401,8 @@ const Thumb = ({ d, step }: { d: Design; step: string }) => {
 }
 
 function TableEditor({ b, doc, put }: { b: Extract<Block, { type: 'table' }>; doc: Doc; put: (fn: (x: Block) => Block, key?: string | null) => void }) {
-  const lang = doc.languages[0]
+  const lang = useDocStore()?.lang ?? doc.languages[0]
+  const original = doc.languages[0]
   const cols = Math.max(1, ...b.rows.map((r) => r.length))
   const rows = (fn: (r: Words[][]) => Words[][]) => put((x) => (x.type === 'table' ? { ...x, rows: fn(x.rows) } : x))
   return (
@@ -378,7 +410,7 @@ function TableEditor({ b, doc, put }: { b: Extract<Block, { type: 'table' }>; do
       <div className="table-edit" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {b.rows.map((r, i) => Array.from({ length: cols }, (_, j) => (
           <input
-            key={`${i} ${j}`} aria-label={`Row ${i + 1}, column ${j + 1}`} className={i === 0 ? 'head' : ''} value={r[j]?.[lang] ?? ''}
+            key={`${i} ${j}`} aria-label={`Row ${i + 1}, column ${j + 1}`} className={i === 0 ? 'head' : ''} value={r[j]?.[lang] ?? ''} placeholder={lang === original ? '' : r[j]?.[original] ?? ''}
             onChange={(e) => put((x) => (x.type === 'table' ? { ...x, rows: x.rows.map((rr, k) => (k === i ? Array.from({ length: cols }, (_, c) => (c === j ? withText(rr[c] ?? {}, lang, e.target.value) : rr[c] ?? {})) : rr)) } : x), `${b.id} cell ${i} ${j}`)}
           />
         )))}

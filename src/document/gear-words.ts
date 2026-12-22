@@ -1,0 +1,53 @@
+import type { Lang } from '../model/types'
+
+/*
+ * Names in the equipment list, in the languages documents are written in. Keys are the English names the equipment
+ * list uses (catalog names and the few it makes up). Product names are names, not words, and are never translated.
+ */
+const GEAR: Partial<Record<Lang, Record<string, string>>> = {
+  de: {
+    Rope: 'Seil',
+    'Cord or sling': 'Reepschnur oder Bandschlinge',
+    'Natural anchor (boulder)': 'Naturanker (Felsblock)',
+    'Natural anchor (tree)': 'Naturanker (Baum)',
+    'Bolt hanger': 'Bohrhakenlasche',
+    'Glue-in ring': 'Klebehaken',
+    'Glue-in anchor, side view': 'Klebehaken',
+    'Rigging plate': 'Verteilerplatte',
+    'Ice screw': 'Eisschraube',
+    Tripod: 'Dreibein',
+    Carabiner: 'Karabiner',
+    'Carabiner, gate open': 'Karabiner',
+    'Locking carabiner': 'Verschlusskarabiner',
+    Maillon: 'Schraubglied',
+    Swivel: 'Wirbel',
+    'Pear-shaped locking carabiner': 'HMS-Verschlusskarabiner',
+    'D-shaped locking carabiner': 'D-Verschlusskarabiner',
+    'Braking carabiner': 'Bremskarabiner',
+    Pulley: 'Seilrolle',
+    'Double pulley': 'Doppelseilrolle',
+    'Progress-capture pulley': 'Seilrolle mit Rücklaufsperre',
+    'Tyrolean trolley': 'Seilbahnrolle',
+    'Edge roller': 'Kantenrolle',
+    'Self-braking descender': 'Selbstbremsendes Abseilgerät',
+    'Bobbin descender': 'Rollen-Abseilgerät',
+    'Figure-eight descender': 'Abseilachter',
+    'Belay plate': 'Sicherungsplatte',
+    'Hand ascender': 'Handsteigklemme',
+    'Chest ascender': 'Bruststeigklemme',
+    'Rope clamp': 'Seilklemme',
+    'Rescuer, standing': 'Einsatzkraft, stehend',
+    'Rescuer, hauling': 'Einsatzkraft, ziehend',
+    'Rescuer, on rope': 'Einsatzkraft am Seil',
+    'Stretcher with bridle': 'Trage mit Anschlagspinne',
+    Stretcher: 'Trage',
+    Load: 'Last',
+    'Rope bag': 'Seilsack',
+    Drill: 'Bohrmaschine',
+    'Radio node': 'Funkknoten',
+  },
+}
+
+/** An equipment name in `lang`; names it does not know, such as products, stay as they are. */
+export const gearIn = (lang: Lang, name: string): string => GEAR[lang]?.[name] ?? name
+export const gearWordsKnown = (lang: Lang) => Object.keys(GEAR[lang] ?? {})

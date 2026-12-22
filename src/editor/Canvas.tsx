@@ -3,13 +3,14 @@ import { Scene, terrainPath } from '../draw/Scene'
 import {
   add, arrowCtrl, boxOf, dist, findPort, gearBox, gearPoint, gearPorts, itemBox, itemsBox, mid, overlaps, resolveNodes, ropePorts, ropeShape, sectionPoints, sub, type Box,
 } from '../model/geometry'
+import { itemsIn } from '../model/documents'
 import { defaultEnd } from '../model/knots'
 import { moveItems, nearestPort, newGear, newId, newRope, nextSectionLayer, sectionLayer, setSectionLayer, snapMove, connectedGear, type MoveSnap } from '../model/ops'
 import { choiceOf } from '../model/products'
 import type { Arrow, Gear, Item, Rope, RopeNode, Vec } from '../model/types'
 import { onKey } from './shortcuts'
 import {
-  addItem, commitDraft, designOf, dropDraft, editItem, editItems, editable, getState, previewItems, select, set, setTool, stepOf, useStore,
+  addItem, commitDraft, designOf, dropDraft, editItem, editItems, editable, getState, langOf, previewItems, select, set, setTool, stepOf, translating, useStore,
 } from './store'
 import { useCoarse, useCompact } from './device'
 import { CANVAS_ID, clampZoom, fitView, zoomBy } from './view'
@@ -397,7 +398,7 @@ export function Canvas() {
         </>
       )}
       <g transform={`translate(${view.x} ${view.y}) scale(${view.z})`}>
-        <g pointerEvents="none"><Scene items={items} layers={layers} />{created && <Scene items={[created]} />}</g>
+        <g pointerEvents="none"><Scene items={translating(s) ? itemsIn(designOf(s), langOf(s), items) : items} layers={layers} />{created && <Scene items={[created]} />}</g>
 
         {tool === 'select' && <g className="hits">{[...items].sort((a, b) => depth(a) - depth(b)).filter((i) => canEdit.has(i.id)).map((i) => <Hit key={i.id} item={i} items={items} px={hpx} />)}</g>}
 

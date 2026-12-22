@@ -108,8 +108,9 @@ export interface Design {
   /** The language its words are written in; English when not set. */
   language?: Lang
   /**
-   * Its words in other languages, keyed by where they appear: `<stepId>.title`, `<stepId>.text`, `<itemId>.label`,
-   * `<itemId>.text`, `<itemId>.spec`, `title`, `notes`. Missing ones fall back to the original.
+   * Its words in other languages. The design's own words are keyed by where they appear: `title`, `notes`,
+   * `<stepId>.title`, `<stepId>.text`. Words in items (labels, text) are keyed by their original, `text:<original>`
+   * (see `itemKey`). Missing ones fall back to the original.
    */
   translations?: Partial<Record<Lang, Record<string, string>>>
 }

@@ -1,7 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { exportJson, exportPng, exportSvg } from '../export/files'
 import { ReleaseDialog } from './ReleaseDialog'
-import { edit, redoEdit, say, set, stepOf, undoEdit, useStore } from './store'
+import { LANG_NAMES } from './Translate'
+import { LANGS } from '../model/types'
+import { edit, langOf, redoEdit, say, set, stepOf, undoEdit, useStore } from './store'
 
 export function Menu({ label, children }: { label: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null)
@@ -37,6 +39,15 @@ export function TopBar({ onDesigns, onBack }: { onDesigns: () => void; onBack?: 
       <div className="segments dark" role="group" aria-label="Mode">
         <button aria-pressed={s.mode === 'draw'} onClick={() => set({ mode: 'draw' })}>Draw</button>
         <button aria-pressed={s.mode === 'sheet'} onClick={() => set({ mode: 'sheet' })}>Sheet</button>
+      </div>
+      <div className="segments dark lang" role="group" aria-label="Language">
+        {LANGS.map((l) => (
+          <button
+            key={l} aria-pressed={langOf(s) === l} onClick={() => set({ lang: l === (d.language ?? 'en') ? null : l })}
+            title={l === (d.language ?? 'en') ? `${LANG_NAMES[l]}, the design's own language` : `Show and translate into ${LANG_NAMES[l]}`}
+            aria-label={LANG_NAMES[l]}
+          >{l.toUpperCase()}</button>
+        ))}
       </div>
       <button onClick={undoEdit} disabled={!s.history.past.length} title="Undo (Ctrl+Z)" aria-label="Undo"><Label icon="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" text="Undo" /></button>
       <button onClick={redoEdit} disabled={!s.history.future.length} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Label icon="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" text="Redo" /></button>
