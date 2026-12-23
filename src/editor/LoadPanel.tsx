@@ -6,7 +6,7 @@ import { gearType } from '../model/catalog'
 import { loadsIn, type Loads } from '../simulation/loads'
 import type { Hand } from '../simulation/network'
 import { STRETCH, canGrip, canPull, captures, efficiencyOf, grips, isFixed, massOf } from '../simulation/network'
-import { kN } from './Forces'
+import { kN } from '../draw/Forces'
 import { editItem, set, stepOf, useStore } from './store'
 
 /** A number that may be left empty, for the usual value. */
@@ -44,14 +44,14 @@ export function LoadPanel() {
   const s = useStore(), { items } = stepOf(s), loads = loadsIn(items), name = names(items)
   const one = s.selected.size === 1 ? items.find((i) => s.selected.has(i.id)) : undefined
   return (
-    <aside className="inspector load-panel" aria-label="Loads">
+    <aside className="inspector load-panel" aria-label="Simulation">
       {one?.type === 'gear' ? <GearLoads key={one.id} g={one} loads={loads} name={name(one.id)} /> : one?.type === 'rope' ? <RopeLoads key={one.id} r={one} loads={loads} name={name(one.id)} /> : <Overview loads={loads} name={name} items={items} />}
     </aside>
   )
 }
 
 const Pick = ({ id, children }: { id: string; children: string }) => <button onClick={() => set({ selected: new Set([id]) })}>{children}</button>
-const Back = () => <button onClick={() => set({ selected: new Set() })}>All loads</button>
+const Back = () => <button onClick={() => set({ selected: new Set() })}>Overview</button>
 
 /** Sets how hard a hand pulls; without a value it holds. */
 function pullWith(hand: Hand, items: Item[], pull?: number): void {
@@ -98,7 +98,7 @@ function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => 
   const what = { gear: '', end: ', held end', edge: ', over the edge' }
   return (
     <>
-      <h2>Loads</h2>
+      <h2>Simulation</h2>
       <p>An estimate for a system at rest. It does not say whether a system is safe.</p>
       {!loads.settled && <p className="notice" role="status">No balance was found for this drawing, so no forces are shown.</p>}
       {loads.falling.length > 0 && <p className="notice" role="status">Nothing holds: {loads.falling.map(name).join(', ')}. Attach it to an anchor or a rope to include it.</p>}

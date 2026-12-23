@@ -3,6 +3,7 @@ import { exportJson, exportPng, exportSvg } from '../export/files'
 import { ReleaseDialog } from './ReleaseDialog'
 import { LANG_NAMES } from './Translate'
 import { LANGS } from '../model/types'
+import { useCompact } from './device'
 import { edit, langOf, redoEdit, say, set, setMode, stepOf, undoEdit, useStore } from './store'
 
 export function Menu({ label, children }: { label: ReactNode; children: ReactNode }) {
@@ -24,6 +25,7 @@ export const Icon = ({ d }: { d: string }) => <svg className="icon" viewBox="0 0
 export const Label = ({ icon, text }: { icon: string; text: string }) => <><Icon d={icon} /><span className="label">{text}</span></>
 
 export function TopBar({ onDesigns, onBack }: { onDesigns: () => void; onBack?: () => void }) {
+  const compact = useCompact()
   const s = useStore()
   const d = s.history.now
   const [releasing, setReleasing] = useState(false)
@@ -38,7 +40,7 @@ export function TopBar({ onDesigns, onBack }: { onDesigns: () => void; onBack?: 
       <span className={`saved ${s.saving}`} role="status">{s.saving === 'failed' ? 'Not saved. Export the project file to keep your work.' : s.saving === 'saving' ? 'Saving…' : 'Saved on this device'}</span>
       <div className="segments dark" role="group" aria-label="Mode">
         <button aria-pressed={s.mode === 'draw'} onClick={() => setMode('draw')}>Draw</button>
-        <button aria-pressed={s.mode === 'loads'} onClick={() => setMode('loads')}>Loads</button>
+        <button aria-pressed={s.mode === 'loads'} aria-label="Simulation" onClick={() => setMode('loads')}>{compact ? 'Sim.' : 'Simulation'}</button>
         <button aria-pressed={s.mode === 'sheet'} onClick={() => setMode('sheet')}>Sheet</button>
       </div>
       <div className="segments dark lang" role="group" aria-label="Language">

@@ -9,6 +9,9 @@ const WORDS = {
     untitled: 'Untitled method', untitledPart: 'Untitled', drawnWith: 'Drawn with RopeCanvas',
     part: 'Part', module: 'Module', chapter: 'Chapter', chapters: 'Chapters', page: 'p.', glossary: 'Glossary', brokenRef: 'missing reference', quoteOpen: '“', quoteClose: '”',
     revisions: 'Revisions', release: 'Release', date: 'Date', change: 'Change', notReleased: 'Not released yet.',
+    forces: 'Forces are estimated for a system at rest, with {mass} kg in it. They do not say whether it is safe.', noBalance: 'No forces shown: no balance was found for this drawing.',
+    pull: 'Pull: {force}.', pullRaises: 'The load would go on, with {force} left over. It is shown held back.', pullSinks: 'The load would sink, as {force} are missing. It is shown held.', pullStays: 'The load stays.',
+    counterweightRuns: 'The counterweight does not balance: it would run, with {force} left over. It is shown held back.', pullsHeld: 'Other pulls are taken as held.', notHeld: 'Loads that nothing holds are not counted.',
   },
   de: {
     figure: 'Abb.', figureLong: 'Abbildung', credit: 'Bild', missingPicture: 'Bild fehlt', step: 'Schritt', notes: 'Hinweise', equipment: 'Ausrüstung', people: 'Personen und Lasten', contents: 'Inhalt',
@@ -17,6 +20,9 @@ const WORDS = {
     untitled: 'Unbenannte Methode', untitledPart: 'Ohne Titel', drawnWith: 'Gezeichnet mit RopeCanvas',
     part: 'Teil', module: 'Modul', chapter: 'Kapitel', chapters: 'Kapitel', page: 'S.', glossary: 'Glossar', brokenRef: 'fehlender Verweis', quoteOpen: '„', quoteClose: '“',
     revisions: 'Änderungsverlauf', release: 'Freigabe', date: 'Datum', change: 'Änderung', notReleased: 'Noch nicht freigegeben.',
+    forces: 'Kräfte geschätzt für ein ruhendes System mit {mass} kg. Sie sagen nicht, ob es sicher ist.', noBalance: 'Keine Kräfte gezeigt: Für diese Zeichnung wurde kein Gleichgewicht gefunden.',
+    pull: 'Zug: {force}.', pullRaises: 'Die Last würde sich weiterbewegen, {force} bleiben übrig. Sie ist festgehalten gezeigt.', pullSinks: 'Die Last würde sinken, {force} fehlen. Sie ist festgehalten gezeigt.', pullStays: 'Die Last bleibt stehen.',
+    counterweightRuns: 'Das Gegengewicht gleicht nicht aus: Das Seil würde laufen, {force} bleiben übrig. Es ist festgehalten gezeigt.', pullsHeld: 'Weitere Züge gelten als gehalten.', notHeld: 'Lasten, die nichts hält, sind nicht mitgerechnet.',
   },
 } satisfies Record<Lang, Record<string, string>>
 

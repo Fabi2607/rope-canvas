@@ -1,13 +1,16 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
+import { Forces } from '../draw/Forces'
 import { Scene } from '../draw/Scene'
-import { stepBox, viewBox } from '../export/render'
+import { viewBox } from '../export/render'
 import { parseInline, plainText, type Inline } from '../model/markup'
-import { designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, targetsOf, type Target, textIn, type Block, type DivisionType, type Doc, type FigureRef, type Library, type ListItem, type Placed, type Shown } from '../model/documents'
-import { union, type Box } from '../model/geometry'
+import { designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, targetsOf, type Target, textIn, type Block, type DivisionType, type Doc, type FigureRef, type Library, type ListItem, type LoadsShown, type Placed, type Shown } from '../model/documents'
+import type { Box } from '../model/geometry'
 import { equipment, type PartRow } from '../model/ops'
 import type { Design, Lang, Step, Words } from '../model/types'
 import type { ChapterPage } from '../model/packs'
+import { loadsIn } from '../simulation/loads'
 import { gearIn } from './gear-words'
+import { frameOf, itemsOf, loadsNote, type Shot } from './loads'
 import { GAP, PAGE, pagesOf, paginate, type Piece } from './pages'
 import { columnWidths } from './columns'
 import { styleOf, type PageKind } from './styles'
@@ -323,7 +326,7 @@ function PieceView({ p, c, order }: PieceProps) {
   const { placed } = p
   const b = placed.kind === 'block' ? placed.block : null
   const view = b?.type === 'method' && p.part
-    ? <MethodPart design={b.design} pin={b.pin} part={p.part} c={c} />
+    ? <MethodPart design={b.design} pin={b.pin} loads={b.loads} part={p.part} c={c} />
     : b?.type === 'list' && p.points && placed.kind === 'block'
       ? <ListView items={b.items.slice(...p.points)} ordered={b.ordered} start={b.items.slice(0, p.points[0]).filter((it) => it.level === 0).length + 1} doc={placed.doc} c={c} />
       : b?.type === 'table' && p.row && placed.kind === 'block'
@@ -392,15 +395,15 @@ function BlockView({ b, doc, figures, order, c, lead }: { b: Block; doc: Doc; fi
       return <H className="heading">{shown(c, b.text, doc, 'Empty heading')}</H>
     }
     case 'paragraph': return <p className={`paragraph${lead ? ' lead' : ''}`}>{shown(c, b.text, doc, 'Empty paragraph')}</p>
-    case 'figure': return <div className="block-figure"><FigureView at={b.ref} crop={b.crop} caption={marked(c, b.caption, doc)} number={figures[0]} c={c} /></div>
+    case 'figure': return <div className="block-figure"><FigureView at={b.ref} loads={b.loads} size={[WIDE, 120]} crop={b.crop} caption={marked(c, b.caption, doc)} number={figures[0]} c={c} /></div>
     case 'compare': {
       // Figures of one design share a frame, so that they line up and show the scene at one scale.
-      const shown = b.figures.map((f) => designFor(c.lib, f.ref.design, f.ref.pin).design)
-      const same = shown[0] && shown.every((d) => d?.id === shown[0]!.id)
-      const frame = same ? union(b.figures.map((f) => { const d = shown[0]!; const s = d.steps.find((x) => x.id === f.ref.step) ?? d.steps[0]; return stepBox(d, s) })) ?? undefined : undefined
+      const shots = b.figures.flatMap((f): Shot[] => { const { design, step } = shotAt(c, f.ref); return design && step ? [{ design, step, loads: f.loads }] : [] })
+      const same = shots.length === b.figures.length && shots.every((s) => s.design.id === shots[0].design.id)
+      const n = Math.min(3, b.figures.length), size = [(WIDE - 6 * (n - 1)) / n, 120] as const, frame = same ? frameOf(shots, size, c.lang) ?? undefined : undefined
       return (
         <div className={`compare count-${Math.min(3, b.figures.length)}`}>
-          {b.figures.map((f, i) => <FigureView key={i} at={f.ref} crop={frame} caption={marked(c, f.caption, doc)} number={figures[i]} c={c} />)}
+          {b.figures.map((f, i) => <FigureView key={i} at={f.ref} loads={f.loads} size={size} frame={frame} caption={marked(c, f.caption, doc)} number={figures[i]} c={c} />)}
         </div>
       )
     }
@@ -450,31 +453,42 @@ function BlockView({ b, doc, figures, order, c, lead }: { b: Block; doc: Doc; fi
 const Missing = ({ c, what = 'missing' }: { c: Ctx; what?: Word }) => <div className="missing">{c.words[what]}</div>
 const Changed = ({ c }: { c: Ctx }) => (c.options.screen ? <span className="changed">{c.words.changed}</span> : null)
 
-function FigureView({ at, crop, caption, number, c }: { at: FigureRef; crop?: Box; caption: ReactNode; number: string; c: Ctx }) {
+/** How wide a page's column is, in millimetres. */
+const WIDE = PAGE.width - 2 * PAGE.margin
+/** The step a figure shows. */
+function shotAt(c: Ctx, at: FigureRef) {
   const { design, changed } = designFor(c.lib, at.design, at.pin)
-  const step = design?.steps.find((s) => s.id === at.step) ?? design?.steps[0]
+  return { design, changed, step: design?.steps.find((s) => s.id === at.step) ?? design?.steps[0] }
+}
+const LoadsNote = ({ step, c }: { step: Step; c: Ctx }) => { const note = loadsNote(step, c.lang); return note && <small className="loads-note">{note}</small> }
+
+function FigureView({ at, crop, frame, loads, size, caption, number, c }: { at: FigureRef; crop?: Box; frame?: { box: Box; px: number }; loads?: LoadsShown; size: readonly [number, number]; caption: ReactNode; number: string; c: Ctx }) {
+  const { design, step, changed } = shotAt(c, at)
   if (!design || !step) return <figure><Missing c={c} what={at.design ? 'missing' : 'unchosen'} /><figcaption><b>{c.words.figure} {number}</b> {caption}</figcaption></figure>
   const text = caption || designMarked(c, design, `${step.id}.title`, step.title)
   return (
     <figure>
-      <Drawing design={design} step={step} lang={c.lang} box={crop ?? stepBox(design, step)} label={`${c.words.figureLong} ${number}`} />
-      <figcaption><b>{c.words.figure} {number}</b> {text}{changed && <Changed c={c} />}</figcaption>
+      <Drawing shot={{ design, step, loads }} lang={c.lang} {...(frame ?? frameOf([{ design, step, loads }], size, c.lang, crop)!)} label={`${c.words.figureLong} ${number}`} />
+      <figcaption><b>{c.words.figure} {number}</b> {text}{changed && <Changed c={c} />}{loads && <LoadsNote step={step} c={c} />}</figcaption>
     </figure>
   )
 }
 
-const Drawing = ({ design, step, lang, box, label }: { design: Design; step: Step; lang: Lang; box: Box; label: string }) => (
-  <svg viewBox={viewBox(box)} role="img" aria-label={label}><Scene items={itemsIn(design, lang, step.items)} layers={design.layers} /></svg>
+const Drawing = ({ shot, lang, box, px, label }: { shot: Shot; lang: Lang; box: Box; px: number; label: string }) => (
+  <svg viewBox={viewBox(box)} role="img" aria-label={label}>
+    <Scene items={itemsIn(shot.design, lang, itemsOf(shot))} layers={shot.design.layers} />
+    {shot.loads && <Forces loads={loadsIn(shot.step.items)} px={px} drawn={shot.loads === 'drawn'} lang={lang} />}
+  </svg>
 )
 
 /** Part of a whole design as the sheet shows it: a row of numbered steps in one frame, or its notes. */
-function MethodPart({ design: id, pin, part, c }: { design: string; pin?: number; part: NonNullable<DocPiece['part']>; c: Ctx }) {
+function MethodPart({ design: id, pin, loads, part, c }: { design: string; pin?: number; loads?: LoadsShown; part: NonNullable<DocPiece['part']>; c: Ctx }) {
   const { design: d, changed } = designFor(c.lib, id, pin)
   if (!d) return <Missing c={c} what={id ? 'missing' : 'unchosen'} />
   if (part === 'notes') return <section className="notes"><h2>{c.words.notes}</h2><p>{designMarked(c, d, 'notes', d.notes)}</p></section>
   // One frame for all figures keeps the scene in place from step to step.
-  const frame = union(d.steps.filter((s) => s.items.length).map((s) => stepBox(d, s)))
   const columns = d.steps.length === 1 ? 1 : (c.options.columns ?? d.sheet.columns)
+  const frame = frameOf(d.steps.filter((s) => s.items.length).map((step) => ({ design: d, step, loads })), [columns === 1 ? WIDE : (WIDE - 8) / 2, 150], c.lang)
   return (
     <section className="method">
       {changed && part.first === 0 && <Changed c={c} />}
@@ -485,8 +499,8 @@ function MethodPart({ design: id, pin, part, c }: { design: string; pin?: number
           const text = designMarked(c, d, `${s.id}.text`, s.text)
           return (
             <figure key={s.id}>
-              {frame && <Drawing design={d} step={s} lang={c.lang} box={frame} label={`${c.words.figureLong} ${i + 1}`} />}
-              <figcaption><b>{i + 1}</b><div><h2>{title}</h2>{text && <p>{text}</p>}</div></figcaption>
+              {frame && <Drawing shot={{ design: d, step: s, loads }} lang={c.lang} {...frame} label={`${c.words.figureLong} ${i + 1}`} />}
+              <figcaption><b>{i + 1}</b><div><h2>{title}</h2>{text && <p>{text}</p>}{loads && <LoadsNote step={s} c={c} />}</div></figcaption>
             </figure>
           )
         })}

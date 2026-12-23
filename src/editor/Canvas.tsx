@@ -13,7 +13,7 @@ import {
   addItem, commitDraft, designOf, dropDraft, editItem, editItems, editable, getState, langOf, previewItems, select, set, setTool, stepOf, translating, useStore,
 } from './store'
 import { useCoarse, useCompact } from './device'
-import { Forces } from './Forces'
+import { Forces } from '../draw/Forces'
 import { loadsIn } from '../simulation/loads'
 import { CANVAS_ID, clampZoom, fitView, zoomBy } from './view'
 

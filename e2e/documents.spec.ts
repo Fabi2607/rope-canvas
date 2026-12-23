@@ -384,7 +384,7 @@ test('opens the example handbook as a copy of its own, in either language', asyn
 
   await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Hauling and lowering')
   await expect(paper(page).locator('h2.chapter')).toHaveText(['13:1 haul over an edge', '22:1 haul with a dropped loop', '3Lowering from a tripod'])
-  await expect(paper(page).locator('.paragraph .xref')).toHaveText(['Chapter 1', 'Chapter 3', 'Fig. 1.1', 'Fig. 1.2–1.3'])
+  await expect(paper(page).locator('.paragraph .xref')).toHaveText(['Chapter 1', 'Chapter 3', 'Fig. 1.1', 'Fig. 1.2–1.3', 'Fig. 1.4'])
   await expect(paper(page).locator('.glossary dt').first()).toHaveText('Descender')
 
   await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'German' }).click()
@@ -392,6 +392,7 @@ test('opens the example handbook as a copy of its own, in either language', asyn
   await expect(paper(page).locator('h2.chapter').first()).toHaveText('13:1-Flaschenzug über eine Kante')
   await expect(paper(page).locator('.paragraph .xref').first()).toHaveText('Kapitel 1')
   await expect(paper(page).locator('.glossary dt').first()).toHaveText('Abseilgerät')
+  await expect(paper(page).locator('.forces')).toContainText('0,56 kN')
   await expect(paper(page).locator('.untranslated')).toHaveCount(0)
   await expect(paper(page).locator('.parts.index').getByRole('table', { name: 'Ausrüstung' })).toContainText('Seilrolle mit Rücklaufsperre')
   await saved(page)
