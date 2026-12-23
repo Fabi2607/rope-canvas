@@ -28,10 +28,10 @@ export function Forces({ loads, px }: { loads: Loads; px: number }) {
   })
   const tags = spread([
     ...arrows.map(({ r, f, from, d }, i): Tag => { const text = `${r.kind === 'end' ? 'End ' : ''}${kN(f)}`, back = Math.min((textWidth(text, 12) / 2 + 7) / Math.max(Math.abs(d.x), 1e-6), H / 2 / Math.max(Math.abs(d.y), 1e-6)) + 5; return { key: `r${i}`, at: { x: from.x - d.x * back, y: from.y - d.y * back }, text, line: false } }),
-    ...loads.runs.filter((r) => r.tension > LEAST).map((r, i): Tag => {
+    ...loads.runs.flatMap((r) => r.parts).filter((p) => p.tension > LEAST).map((p, i): Tag => {
       // On a short stretch the label goes beside it, so that it does not cover what is tied there.
-      const text = kN(r.tension), short = r.line.slice(1).every((b, k) => Math.hypot(b.x - r.line[k].x, b.y - r.line[k].y) < 70 * px)
-      return { key: `t${i}`, at: { x: r.at.x / px + (short ? textWidth(text, 12) / 2 + 32 : 0), y: r.at.y / px }, text, line: true }
+      const text = kN(p.tension), short = p.length < 70 * px
+      return { key: `t${i}`, at: { x: p.at.x / px + (short ? textWidth(text, 12) / 2 + 32 : 0), y: p.at.y / px }, text, line: true }
     }),
   ].map((t) => ({ ...t, w: textWidth(t.text, 12) + 14 })))
   return (

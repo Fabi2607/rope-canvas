@@ -116,8 +116,8 @@ function loops(v: unknown): { loops?: Record<string, Vec> } {
 const longer = (key: 'startLoop' | 'endLoop', v: unknown) => { const n = Math.min(400, Math.max(-60, num(v, 0))); return n ? { [key]: n } : {} }
 
 /** The most that can be entered for the load view, and what is read from a file. */
-export const LOAD_LIMITS = { mass: [0, 5000], stretch: [0.01, 50], tension: [0, 50], length: [0.1, 1000], start: [0, 50], end: [0, 50] } as const
-function loadOf(v: unknown, numbers: readonly (keyof typeof LOAD_LIMITS)[], flags: readonly ('fixed' | 'grip')[] = []) {
+export const LOAD_LIMITS = { mass: [0, 5000], stretch: [0.01, 50], tension: [0, 50], length: [0.1, 1000], start: [0, 50], end: [0, 50], pull: [0, 50], efficiency: [5, 100] } as const
+function loadOf(v: unknown, numbers: readonly (keyof typeof LOAD_LIMITS)[], flags: readonly ('fixed' | 'grip' | 'jammed')[] = []) {
   if (!isObj(v)) return {}
   const load = Object.fromEntries([
     ...numbers.flatMap((k) => { const n = v[k], [least, most] = LOAD_LIMITS[k]; return typeof n === 'number' && Number.isFinite(n) ? [[k, Math.min(most, Math.max(least, n))]] : [] }),
@@ -137,7 +137,7 @@ function parseItem(v: unknown): Item {
   switch (v.type) {
     case 'gear': return {
       ...base, type: 'gear', kind: str(v.kind), ...(typeof v.model === 'string' ? { model: v.model } : {}), ...(typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color) ? { color: v.color } : {}), ...loops(v.loops), ...vec(v), rot: num(v.rot, 0), scale: Math.min(10, Math.max(0.1, num(v.scale, 1))), flip: v.flip === true,
-      label: str(v.label), labelSide: oneOf(v.labelSide, ['right', 'left', 'above', 'below'] as const, 'right'), spec: str(v.spec), ...loadOf(v.load, ['mass'], ['fixed', 'grip']),
+      label: str(v.label), labelSide: oneOf(v.labelSide, ['right', 'left', 'above', 'below'] as const, 'right'), spec: str(v.spec), ...loadOf(v.load, ['mass', 'pull', 'efficiency'], ['fixed', 'grip', 'jammed']),
     }
     case 'rope': {
       const raw = Array.isArray(v.nodes) ? v.nodes : []
