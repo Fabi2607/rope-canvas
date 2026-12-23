@@ -1,6 +1,7 @@
 import { add, mul, sub, unit } from '../model/geometry'
 import type { Design, Gear, Item, Vec } from '../model/types'
 import { aim, arrow, at, cord, design, gear, on, portOf, rope, seat, step, terrain, text, v, type Group } from '../cases/kit'
+import { KNOT_EXAMPLES } from './knots'
 
 /** Examples of our own. They follow no publication, so every build contains them. */
 export interface OwnExample { id: string; group: Group; design: Design }
@@ -129,4 +130,5 @@ export const OWN: OwnExample[] = [
   { id: 'drop-loop', group: 'Hauling and lowering', design: dropLoop() },
   { id: 'guided-lower', group: 'Hauling and lowering', design: guidedLower() },
   { id: 'deviation', group: 'Caving: rigging and knots', design: deviation() },
+  ...KNOT_EXAMPLES.map((e): OwnExample => ({ ...e, group: 'Knots and hitches' })),
 ]

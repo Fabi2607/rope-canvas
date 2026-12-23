@@ -1,4 +1,5 @@
 import { Fragment, memo, useId, type ReactNode } from 'react'
+import { backOrder, hitchOn } from '../model/bars'
 import { gearType } from '../model/catalog'
 import {
   ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, boxOf, dist, gearBox, gearLabelAnchor, knotRooms, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit,
@@ -250,7 +251,10 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
   const gear = of('gear')
   const solid = gear.filter((g) => gearType(g.kind)?.category !== 'Marks')
   const marks = gear.filter((g) => gearType(g.kind)?.category === 'Marks')
-  const front = (g: Gear, labels = true) => <Faded key={g.id} item={g}><g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>{artOf(g)?.front}</g>{(labels || labelInside(g.kind)) && <GearLabel g={g} />}</Faded>
+  // Hitches follow the bar they are on.
+  const knots = new Map(solid.map((g) => [g, hitchOn(g, solid)]))
+  const art = (g: Gear) => { const on = knots.get(g); return on ? loopedArt(g, on) : artOf(g) }
+  const front = (g: Gear, labels = true) => <Faded key={g.id} item={g}><g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>{art(g)?.front}</g>{(labels || labelInside(g.kind)) && <GearLabel g={g} />}</Faded>
 
   const ropes = of('rope')
   // Attachments are looked up in all items: hiding the gear layer must not move ropes.
@@ -258,7 +262,7 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
   const back = (g: Gear) => (
     <Faded key={g.id} item={g}>
       <g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>
-        {artOf(g)?.back ?? (!artOf(g) && <rect x={-15} y={-15} width={30} height={30} fill="#fff" stroke={INK} strokeDasharray="3 3" />)}
+        {art(g)?.back ?? (!artOf(g) && <rect x={-15} y={-15} width={30} height={30} fill="#fff" stroke={INK} strokeDasharray="3 3" />)}
       </g>
     </Faded>
   )
@@ -274,7 +278,7 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
       {/* Areas, such as a radio range, lie under everything but the rock. */}
       {marks.map((g) => { const area = artOf(g)?.back; return area && <Faded key={g.id} item={g}><g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>{area}</g></Faded> })}
       {gear.filter((g) => g.highlight).map((g) => <GearHalo key={g.id} g={g} />)}
-      {solid.map(back)}
+      {backOrder(solid).map(back)}
       {ropes.map((r) => (
         <Fragment key={r.id}>
           <Faded item={r}>

@@ -125,10 +125,10 @@ const Runs = ({ runs, pale, scale = 1 }: { runs: KnotRun[]; pale?: number; scale
 const tied = (t: Tied, pale?: number, scale?: number): Art => ({ ...(t.behind.length ? { back: <Runs runs={t.behind} pale={pale} scale={scale} /> } : {}), front: <Runs runs={t.runs} pale={pale} scale={scale} /> })
 /** The rope of a knot that is drawn lighter. */
 const PALE: Record<string, number> = { 'flat-overhand': 1, 'eight-bend-loop': 1 }
-/** A knot whose loops the author has moved. */
-export function loopedArt(g: Gear): Art | undefined {
-  const t = g.loops && withLoops(g.kind, g.loops)
-  return t && tied(t, PALE[g.kind], g.kind === 'load-sharing-knot' ? SHARING.scale : undefined)
+/** A knot whose loops the author has moved, or a hitch as it lies `on` a connector. */
+export function loopedArt(g: Gear, on?: Tied): Art | undefined {
+  const t = on ?? (g.loops && withLoops(g.kind, g.loops))
+  return t && (g.kind === 'halterbund' ? cordHitch(t) : tied(t, PALE[g.kind], g.kind === 'load-sharing-knot' ? SHARING.scale : undefined))
 }
 /** A hitch goes round the bar of a connector: place it before the connector. */
 const hitch = (t: Tied): Art => ({ back: <Runs runs={t.behind} />, front: <Runs runs={t.runs} /> })

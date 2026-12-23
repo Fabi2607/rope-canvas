@@ -50,6 +50,8 @@ const OUTLINE = 1
 export interface Carabiner {
   /** Body, as a path and as points on it. */
   body: string
+  /** The centre of the bar all the way round, gate included, as points close to each other. */
+  line: Point[]
   nose: Point
   hinge: Point
   /** Full thickness of the bar. */
@@ -81,6 +83,19 @@ function curve(p: Point[]): string {
   }).join('')
 }
 
+/** Points on a path made by `curve`. */
+function pointsOn(d: string): Point[] {
+  const n = (d.match(/-?[\d.]+/g) ?? []).map(Number), out: Point[] = [[n[0], n[1]]]
+  for (let i = 2; i + 5 < n.length; i += 6) {
+    const [x, y] = out[out.length - 1]
+    for (let k = 1; k <= 8; k++) {
+      const t = k / 8, u = 1 - t, [a, b, c, e] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t]
+      out.push([a * x + b * n[i] + c * n[i + 2] + e * n[i + 4], a * y + b * n[i + 1] + c * n[i + 3] + e * n[i + 5]])
+    }
+  }
+  return out
+}
+
 /**
  * A frame in symbol coordinates: the load pulls along x = 0, with the gate on the right.
  * Carabiners hang with the nose down unless `noseUp` is set. Then gravity closes a screw sleeve,
@@ -99,7 +114,7 @@ export function carabiner(frame: Frame, { noseUp = false, reach }: { noseUp?: bo
   // A rope in the eye lies 2.5 beyond the edge of the bar, see `onBar`.
   const r = round(half + 2.5)
   return {
-    body: curve(body), nose, hinge, thick,
+    body: curve(body), line: [...pointsOn(curve(body)), ...[0.2, 0.4, 0.6, 0.8, 1].map((t): Point => [hinge[0] + (nose[0] - hinge[0]) * t, hinge[1] + (nose[1] - hinge[1]) * t])], nose, hinge, thick,
     ...(spur && { spur: { arm: curve(spur.arm), hook: curve(spur.hook), wire: spur.wire } }),
     box: [Math.floor(Math.min(...all.map((p) => p[0])) - half), Math.floor(top - half), Math.ceil(right + half), Math.ceil(bottom + half)],
     ports: [{ id: 'top', x: 0, y: top, r, bar: true }, { id: 'bottom', x: 0, y: bottom, r, bar: true }, ...(spur ? [{ id: 'spur', x: round(spur.port[0]), y: round(spur.port[1]), r: 5 }] : [])],
@@ -117,3 +132,8 @@ export const CARABINERS: Record<CarabinerKind, Carabiner> = {
   'carabiner-d': carabiner(FRAMES.d, { reach: REACH }),
   'carabiner-braking': carabiner(FRAMES.braking, { reach: REACH }),
 }
+
+/** A maillon is a long ring: two half circles of 8 round (0, -12) and (0, 12). */
+const MAILLON: Point[] = [[-12, -1], [12, 1]].flatMap(([y, s]) => Array.from({ length: 17 }, (_, i): Point => { const a = (Math.PI * i) / 16; return [-s * -8 * Math.cos(a), y + s * 8 * Math.sin(a)] }))
+/** The centre line of the bar of a generic connector, closed. */
+export const lineOf = (kind: string): Point[] | undefined => (kind === 'maillon' ? MAILLON : Object.hasOwn(CARABINERS, kind) ? CARABINERS[kind as CarabinerKind].line : undefined)

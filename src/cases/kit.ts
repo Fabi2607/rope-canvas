@@ -4,7 +4,7 @@ import { newDesign, newGear, newRope } from '../model/ops'
 import type { Arrow, Design, Gear, Inset, Item, Rope, RopeNode, Step, Terrain, Text, Vec } from '../model/types'
 
 /** Our groups in the examples library, in this order; content packs add groups of their own after them. */
-export const GROUPS = ['Hauling and lowering', 'Anchors and connectors', 'Caving: rigging and knots', 'Symbols and communication'] as const
+export const GROUPS = ['Hauling and lowering', 'Anchors and connectors', 'Knots and hitches', 'Caving: rigging and knots', 'Symbols and communication'] as const
 export type Group = (typeof GROUPS)[number]
 
 /** The scale of drawings that show lengths, such as the sag of a line: pixels per metre. */
