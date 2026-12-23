@@ -275,7 +275,7 @@ h2:first-child { margin-top: 0; }
 .paper .doc-table td, .paper .doc-table td:first-child, .paper .doc-table td:last-child { width: auto; font-weight: 400; color: inherit; }
 .paper .revisions h2 { margin-bottom: 2mm; }
 .chapter-no { display: inline-block; min-width: 9mm; margin-right: 2mm; color: var(--doc-accent); }
-.contents .chapter-no { min-width: 7mm; margin-right: 1mm; font-weight: 600; }
+.contents .chapter-no { min-width: 6mm; margin-right: 2mm; font-weight: 600; }
 .xref { white-space: nowrap; }
 .xref.broken { color: var(--red); font-style: italic; }
 .glossary dl { margin: 0; display: grid; gap: 1.5mm; }

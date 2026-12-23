@@ -1,4 +1,5 @@
 import { pictureId, type Block, type Doc, type Library, type Picture, type Release } from './documents'
+import type { Numbering } from './numbering'
 import { newDesign, newId } from './ops'
 import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, type RopeNode, type Step, type Vec, type Words } from './types'
 
@@ -12,8 +13,9 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 8: documents may name their organisation, and a handbook may have a cover picture.
  * 9: files may say which states of their designs and documents have been exchanged before (`known`, see exchange.ts).
  * 10: handbooks may be divided into parts and modules.
+ * 11: handbooks may say how their numbers are written, and chapters may have a number of their own.
  */
-export const FILE_VERSION = 10
+export const FILE_VERSION = 11
 
 /**
  * Of each design and document, by `design:<id>` or `doc:<id>`: the fingerprints of the states it has been exchanged in,
@@ -223,6 +225,17 @@ function crop(v: unknown): { crop?: { left: number; top: number; right: number; 
   return { crop: c }
 }
 
+/** An author's own number of a part, module or chapter. */
+const ownNumber = (v: Obj): { number?: string } => { const n = str(v.number).trim().slice(0, 12); return n ? { number: n } : {} }
+
+/** How a handbook writes its numbers: the patterns that differ from the usual ones. */
+function numbering(v: unknown): { numbering?: Numbering } {
+  if (!isObj(v)) return {}
+  const out: Numbering = {}
+  for (const k of ['part', 'module', 'chapter', 'figure'] as const) { const p = str(v[k]).trim().slice(0, 40); if (p) out[k] = p }
+  return Object.keys(out).length ? { numbering: out } : {}
+}
+
 function parseBlock(v: unknown): Block {
   if (!isObj(v)) throw new FileError('The file contains a document part that cannot be read.')
   const id = str(v.id) || newId()
@@ -239,8 +252,8 @@ function parseBlock(v: unknown): Block {
     case 'method': return { type: 'method', id, design: str(v.design), ...pin(v) }
     case 'callout': return { type: 'callout', id, tone: oneOf(v.tone, ['warning', 'note', 'tip'] as const, 'note'), text: words(v.text) }
     case 'table': return { type: 'table', id, rows: (Array.isArray(v.rows) ? v.rows : []).map((r: unknown) => (Array.isArray(r) ? r.map(words) : [])) }
-    case 'include': return { type: 'include', id, doc: str(v.doc), ...pin(v), ...(v.endsModule === true ? { endsModule: true as const } : {}) }
-    case 'part': case 'module': return { type: v.type, id, text: words(v.text), ...(str(v.number).trim() ? { number: str(v.number).trim().slice(0, 12) } : {}) }
+    case 'include': return { type: 'include', id, doc: str(v.doc), ...pin(v), ...(v.endsModule === true ? { endsModule: true as const } : {}), ...ownNumber(v) }
+    case 'part': case 'module': return { type: v.type, id, text: words(v.text), ...ownNumber(v) }
     case 'picture': return {
       type: 'picture', id, caption: words(v.caption), credit: str(v.credit), width: oneOf(v.width, ['full', 'wide', 'half'] as const, 'full'),
       pictures: (Array.isArray(v.pictures) ? v.pictures : []).flatMap((s: unknown) => (isObj(s) && str(s.picture) ? [{ picture: str(s.picture), ...crop(s.crop) }] : [])),
@@ -270,6 +283,7 @@ function parseDoc(v: unknown): Doc {
     updated: num(v.updated, Date.now()),
     ...(typeof v.style === 'string' && v.style ? { style: v.style } : {}),
     ...(isObj(v.cover) ? { cover: { ...(str(v.cover.picture) ? { picture: str(v.cover.picture) } : {}), credit: str(v.cover.credit) } } : {}),
+    ...numbering(v.numbering),
   }
 }
 
