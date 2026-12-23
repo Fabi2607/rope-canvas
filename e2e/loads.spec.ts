@@ -57,6 +57,11 @@ test('pulls on a haul without moving it', async ({ page }) => {
   await expect(page.locator('.forces .moves')).toHaveCount(0)
   await panel.getByRole('button', { name: 'Hold instead' }).click()
   await expect(panel.getByRole('status')).toHaveCount(0)
+  // Put in the other way round, the capture stops the team and not the load.
+  await page.locator('#figure [data-item="capture"]').click()
+  await panel.getByLabel('Lets the rope run').selectOption('start')
+  await panel.getByRole('button', { name: 'Overview' }).click()
+  await expect(panel).toContainText('capture stops it')
 })
 
 test('shows the forces in a notice', async ({ page }) => {

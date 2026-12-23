@@ -16,6 +16,9 @@ const GAP = 0.002
 const EASE = 1e-7
 /** Keeps the pull of a rope smooth where a pulley runs right up to what the rope comes from. */
 const TIP = 0.2
+/** How long a stretch counts, and so which way and how hard its rope pulls at its ends for each kN of tension. */
+const long = (a: Vec, b: Vec) => Math.hypot(b.x - a.x, b.y - a.y, TIP)
+export const pullAlong = (a: Vec, b: Vec): Vec => { const l = long(a, b); return { x: (b.x - a.x) / l, y: (b.y - a.y) / l } }
 /** A turn counts as a move of this radius. */
 const RADIUS = 20
 
@@ -113,7 +116,8 @@ function relax(net: Network, falling: Set<number>, limit: number, ask: Ask, from
   type Live = NonNullable<(typeof runs)[number]>
   const pull = (r: Live, pts: Vec[]) => {
     let l = 0
-    for (let k = 1; k < pts.length; k++) l += (r.shares?.[k - 1] ?? 1) * Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y, TIP)
+    // What the smoothing adds to a stretch as drawn is no stretch of the rope.
+    for (let k = 1; k < pts.length; k++) l += (r.shares?.[k - 1] ?? 1) * (long(pts[k - 1], pts[k]) - Math.hypot(r.parts[k - 1], TIP) + r.parts[k - 1])
     if (r.pull !== undefined) return { e: r.pull * l, t: r.pull }
     const { force: t, work } = pullAt(r.give, (100 * (l - r.length)) / r.length)
     return { e: (work * r.length) / 100, t }
@@ -144,8 +148,8 @@ function relax(net: Network, falling: Set<number>, limit: number, ask: Ask, from
       e += own
       if (!slope || !t) continue
       for (let k = 1; k < pts.length; k++) {
-        const dx = pts[k].x - pts[k - 1].x, dy = pts[k].y - pts[k - 1].y, l = Math.hypot(dx, dy, TIP), f = t * (r.shares?.[k - 1] ?? 1)
-        put(r.places[k], (f * dx) / l, (f * dy) / l, v, slope); put(r.places[k - 1], (-f * dx) / l, (-f * dy) / l, v, slope)
+        const u = pullAlong(pts[k - 1], pts[k]), f = t * (r.shares?.[k - 1] ?? 1)
+        put(r.places[k], f * u.x, f * u.y, v, slope); put(r.places[k - 1], -f * u.x, -f * u.y, v, slope)
       }
     }
     return e

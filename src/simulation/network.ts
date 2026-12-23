@@ -32,7 +32,7 @@ export interface Run {
   /** What rope passes between its ends: how much of its tension is left after it has turned back there, and whether it stops rope from running back. */
   passes: Pass[]
 }
-export interface Pass { keeps: number; /** A progress capture. */ stops?: string }
+export interface Pass { /** The same place of the same rope, however the rope is held. */ id: string; keeps: number; /** A progress capture. */ stops?: string; /** The way it lets the rope run: 1 towards the last end, -1 towards the first, 0 if neither is known, so that it holds both ways. */ lets?: 1 | -1 | 0 }
 /** A place that holds a rope and is no gear: an end held by hand, or an edge that rope runs over. */
 export interface Hold { kind: 'end' | 'edge'; rope: string; at: Vec }
 /** Someone or something that holds a rope and could pull on it. */
@@ -54,8 +54,17 @@ export const isFixed = (g: Gear): boolean => g.load?.fixed ?? (FIRM.has(g.kind) 
 /** Its mass in kilograms: as entered, as written on it, or the usual one. */
 export function massOf(g: Gear): number {
   if (g.load?.mass !== undefined) return g.load.mass
-  const written = gearType(g.kind)?.category === 'People & loads' && /(\d+(?:[.,]\d+)?)\s*kg\b/i.exec(g.label)
-  return written ? Number(written[1].replace(',', '.')) : (MASS[g.kind] ?? 0)
+  return (gearType(g.kind)?.category === 'People & loads' ? massIn(g.label) : undefined) ?? MASS[g.kind] ?? 0
+}
+/**
+ * The mass written in a label: "85,5 kg", "2 x 80 kg", "1,200 kg". Three digits after a point or comma are thousands. A
+ * plain space may also stand between a name and the mass ("Load 1 200 kg"), so it only counts at the start.
+ */
+export function massIn(label: string): number | undefined {
+  const m = /(?:(\d+)\s*[x×]\s*)?(^\s*\d{1,3}(?: \d{3})+|\d{1,3}(?:[.,'’\u00a0\u202f]\d{3})+|\d+(?:[.,]\d+)?)\s*kg\b/i.exec(label)
+  if (!m) return undefined
+  const n = m[2].trim(), one = /^\d{1,3}(\D\d{3})+$/.test(n) ? n.replace(/\D/g, '') : n.replace(',', '.')
+  return Number(m[1] ?? 1) * Number(one)
 }
 /** Whether a rope that passes is held, as descenders, rope grabs and hands do, or runs. */
 export const grips = (g: Gear): boolean => g.load?.grip ?? (g.kind === 'hand' || ['Descenders', 'Rope grabs', 'People & loads'].includes(gearType(g.kind)?.category ?? ''))
@@ -157,10 +166,10 @@ export function networkOf(items: Item[]): Network {
   const grabs = gear.flatMap((g, i) => (gearType(g.kind)!.category === 'Rope grabs' ? ports[i].filter((p) => p.id === 'rope').map((port) => ({ g, i, port })) : []))
   for (const rope of ropes) {
     const load = rope.load ?? {}, last = rope.nodes.length - 1
-    interface Stop { at: Vec; place: Place; /** The rope is held here. */ stop: boolean; /** What it runs through moves with the load. */ moves?: boolean; pass?: Pass; hand?: Omit<Hand, 'run' | 'last'> }
+    interface Stop { at: Vec; place: Place; /** The rope is held here. */ stop: boolean; /** What it runs through moves with the load. */ moves?: boolean; pass?: Omit<Pass, 'id'>; hand?: Omit<Hand, 'run' | 'last'> }
     let stops: (Stop & { /** Length of the rope as drawn from the one before. */ way: number })[] = []
     let since = 0
-    const passOf = (g: Gear): Pass => ({ keeps: efficiencyOf(g) / 100, ...(captures(g) && { stops: g.id }) })
+    const passOf = (g: Gear): Omit<Pass, 'id'> => ({ keeps: efficiencyOf(g) / 100, ...(captures(g) && { stops: g.id }) })
     const handOf = (i: number, port: string): Stop['hand'] => (canPull(gear[i]) && ['hand', 'rope'].includes(port) ? { id: gear[i].id, gear: gear[i].id, rope: rope.id, pull: gear[i].load?.pull } : undefined)
     const drawn = rope.nodes.map((n) => { const p = n.attach && findPort(items, n.attach); return p ? { x: p.x, y: p.y } : { x: n.x, y: n.y } })
     rope.nodes.forEach((n, k) => {
@@ -187,6 +196,13 @@ export function networkOf(items: Item[]): Network {
       const { t } = nearSegment(port, stops[k - 1].at, stops[k].at), at = add(stops[k - 1].at, mul(sub(stops[k].at, stops[k - 1].at), t))
       stops = [...stops.slice(0, k), { at, place: placeOn(i, at, 'rope'), stop: grips(g), pass: passOf(g), way: stops[k].way * t }, { ...stops[k], way: stops[k].way * (1 - t) }, ...stops.slice(k + 1)]
     }
+    // A capture lets rope run towards who pulls on it, unless told otherwise.
+    stops.forEach((s, k) => {
+      const g = s.pass?.stops && gear[index.get(s.pass.stops)!]
+      if (!g) return
+      const [before, after] = [stops.slice(0, k), stops.slice(k + 1)].map((side) => side.some((x) => x.hand))
+      s.pass = { ...s.pass!, lets: g.load?.lets ? (g.load.lets === 'end' ? 1 : -1) : before === after ? 0 : after ? 1 : -1 }
+    })
     const give = load.stretch ?? usualStretch(rope)
     for (let a = 0; a < stops.length - 1;) {
       let b = a + 1
@@ -198,7 +214,7 @@ export function networkOf(items: Item[]): Network {
       if (length > 0.5) {
         const drawnLong = part.slice(1).reduce((l, s) => l + s.way, 0) || 1
         for (const [s, last] of [[part[0], false], [part.at(-1)!, true]] as const) if (s.hand) hands.push({ ...s.hand, run: runs.length, last })
-        runs.push({ rope, places: part.map((s) => s.place), length, parts: part.slice(1).map((s) => (length * s.way) / drawnLong), give, passes: part.slice(1, -1).map((s) => s.pass ?? { keeps: 1 }) })
+        runs.push({ rope, places: part.map((s) => s.place), length, parts: part.slice(1).map((s) => (length * s.way) / drawnLong), give, passes: part.slice(1, -1).map((s, k) => ({ keeps: 1, ...s.pass, id: `${rope.id}/${a + 1 + k}` })) })
       }
       a = b
     }

@@ -33,6 +33,8 @@ export interface GearLoad {
   pull?: number
   /** Per cent of the tension left after rope has turned back round it. */
   efficiency?: number
+  /** For a progress capture: towards which end of its rope it lets the rope run. Without a value, towards the side with a hand. */
+  lets?: 'start' | 'end'
   /** A load that is stuck: what a pull has too much ends here. */
   jammed?: boolean
 }

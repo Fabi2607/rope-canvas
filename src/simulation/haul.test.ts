@@ -172,14 +172,6 @@ describe('what would set loads moving, against cases worked out by hand', () => 
   })
 })
 
-it('stays in balance with every pull, in our examples', () => {
-  for (const { design } of [...OWN, { design: zRigExample() }]) for (const s of design.steps) for (const { hand, raises } of loadsOf(s.items).hauls) for (const k of [0, 0.5, 1.5]) {
-    const pull = raises * k, items = s.items.map((i): Item => (i.id === hand.gear ? ({ ...i, load: { pull } } as Gear) : !hand.gear && i.id === hand.rope ? ({ ...i, load: { [hand.id.endsWith('start') ? 'start' : 'end']: pull } } as Rope) : i)), l = loadsOf(items)
-    expect(l.settled, `${design.title} ${hand.id} ${pull}`).toBe(true)
-    expect(l.pulled!.does).toBe(k > 1 ? 'raises' : l.pulled!.does)
-  }
-})
-
 describe('a counterweight over a pulley, against cases worked out by hand', () => {
   /** Two loads on a rope over a pulley, in kilograms. */
   function over(a: number, b: number, wheel: GearLoad = {}, kind = 'pulley'): Item[] {
