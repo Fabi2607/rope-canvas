@@ -33,8 +33,11 @@ export interface ViewOptions {
   runningHeader?: boolean
   /** Translating: words that still show the original are marked. */
   markUntranslated?: boolean
-  /** Editing: blocks can be picked, and the picked one is outlined. Blocks of an included document pick the include. */
-  pick?: { selected: string | null; onPick: (block: string) => void }
+  /**
+   * Editing: blocks can be picked, by `data-block`. Blocks of an included document pick the include. Which one is
+   * picked is not told here: the editor outlines it, so that picking does not draw a long document anew.
+   */
+  pick?: { onPick: (block: string) => void }
 }
 
 interface Ctx {
@@ -336,7 +339,7 @@ function PieceView({ p, c, order }: PieceProps) {
   const block = placed.key.split('/')[0]
   return (
     <div
-      id={id} className={`piece pickable${pick.selected === block ? ' picked' : ''}${placed.key.includes('/') ? ' inside' : ''}`}
+      id={id} className={`piece pickable${placed.key.includes('/') ? ' inside' : ''}`}
       data-piece={p.key} data-block={block} style={style} onClick={() => pick.onPick(block)}
     >{view}</div>
   )

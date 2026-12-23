@@ -220,9 +220,15 @@ function Pages({ s: now, fit, compact }: { s: DocState; fit: number; compact: bo
   const untranslated = s.lang !== doc.languages[0]
   const packs = usePacks()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const options = useMemo(() => ({ screen: true, runningHeader: true, markUntranslated: untranslated, pick: { selected: s.selected, onPick } }), [untranslated, s.selected, onPick, packs])
+  const options = useMemo(() => ({ screen: true, runningHeader: true, markUntranslated: untranslated, pick: { onPick } }), [untranslated, onPick, packs])
   const style = useMemo(() => (fit < 1 ? { zoom: fit } : undefined), [fit])
-  return <DocumentView doc={doc} lib={lib} lang={s.lang} style={style} options={options} />
+  return (
+    <>
+      {/* One rule outlines every piece of the picked block, on however many pages. */}
+      {now.selected && <style>{`.pickable[data-block="${CSS.escape(now.selected)}"] { outline-color: var(--select); }`}</style>}
+      <DocumentView doc={doc} lib={lib} lang={s.lang} style={style} options={options} />
+    </>
+  )
 }
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}</label>

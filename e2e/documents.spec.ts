@@ -517,6 +517,29 @@ test('links web addresses, and sets how deep the contents go', async ({ page }) 
   await expect(entries).toHaveCount(1)
 })
 
+test('outlines the picked chapter on all its pages without drawing the document anew', async ({ page }) => {
+  await withExample(page)
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await page.getByRole('button', { name: 'Examples' }).click()
+  await page.getByRole('region', { name: 'Notices and handbooks' }).getByRole('button', { name: /^Hauling and lowering\s*Handbook/ }).click()
+  await expect(paper(page).locator('h2.chapter').first()).toBeVisible()
+  await saved(page)
+  await page.evaluate(() => {
+    const w = window as unknown as { changes: number }
+    w.changes = 0
+    new MutationObserver((all) => { w.changes += all.length }).observe(document.querySelector('article.document')!, { subtree: true, childList: true, attributes: true, characterData: true })
+  })
+  const color = (at: number) => paper(page).locator('h2.chapter').nth(at).evaluate((h) => getComputedStyle(h.closest('.piece')!).outlineColor)
+  const plain = await color(1)
+  await outline(page).locator('.outline-item').filter({ hasText: /^Chapter/ }).first().click()
+  await shot(page, 'picked-chapter')
+  await expect.poll(() => color(0)).not.toBe(plain)
+  expect(await color(1)).toBe(plain)
+  // A block inside the chapter is outlined with it.
+  expect(await paper(page).locator('.piece.inside').first().evaluate((x) => getComputedStyle(x).outlineColor)).toBe(await color(0))
+  expect(await page.evaluate(() => (window as unknown as { changes: number }).changes)).toBe(0)
+})
+
 test('runs a long table over pages under its header, and keeps headings with their text', async ({ page }) => {
   const en = (t: string) => ({ en: t })
   const long = 'Check every strand by hand and by eye, from one end to the other. '
