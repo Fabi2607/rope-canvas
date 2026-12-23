@@ -14,6 +14,8 @@ export interface Port extends Vec {
   bar?: true
   /** The middle of a hitch: it goes onto the bar of a connector, and no rope is attached to it. */
   hitch?: true
+  /** An eye that connectors are clipped into: the radius of its opening. */
+  hole?: number
   /** The way a strand leaves here. A rope that is attached goes on in this direction. */
   lead?: Vec
 }
@@ -36,6 +38,7 @@ export interface GearType {
 }
 
 const p = (id: string, x: number, y: number, r?: number): Port => (r ? { id, x, y, r } : { id, x, y })
+const eye = (id: string, x: number, y: number, hole = 4): Port => ({ id, x, y, hole })
 /** Where a strand of a tied knot begins or ends. */
 const tip = (id: string, s: P3[], at: 0 | -1): Port => {
   const [x, y] = s.at(at)!, [bx, by] = s.at(at ? -5 : 4)!
@@ -68,7 +71,7 @@ export const PLATE_PITCH = 21
 export function plateHoles(upper: number, lower: number): Port[] {
   const row = (n: number, y: number, middle: string, side: (s: string) => string) => Array.from({ length: n }, (_, i) => {
     const k = i - (n - 1) / 2, far = Math.abs(k)
-    return p(k === 0 ? middle : side(`${k < 0 ? 'left' : 'right'}${far > 1 ? `-${far}` : ''}`), k * PLATE_PITCH, y)
+    return eye(k === 0 ? middle : side(`${k < 0 ? 'left' : 'right'}${far > 1 ? `-${far}` : ''}`), k * PLATE_PITCH, y, 4.6)
   })
   return [...row(upper, -12, 'top', (s) => `top-${s}`), ...row(lower, 11, 'mid', (s) => s)]
 }
@@ -87,22 +90,22 @@ export const INCLINED = (() => {
 })()
 
 export const CATALOG: GearType[] = [
-  { kind: 'hanger', name: 'Bolt hanger', category: 'Anchors', box: [-14, -22, 14, 22], ports: [p('eye', 0, 12)], also: 'plate anchor' },
-  { kind: 'glue-in', name: 'Glue-in ring', category: 'Anchors', box: [-12, -24, 12, 22], ports: [p('eye', 0, 12)], also: 'bolt resin' },
-  { kind: 'glue-in-side', name: 'Glue-in anchor, side view', category: 'Anchors', box: [-13, -62, 13, 25], ports: [p('eye', 0, 12)], also: 'bolt resin shank' },
+  { kind: 'hanger', name: 'Bolt hanger', category: 'Anchors', box: [-14, -22, 14, 22], ports: [eye('eye', 0, 12, 4.6)], also: 'plate anchor' },
+  { kind: 'glue-in', name: 'Glue-in ring', category: 'Anchors', box: [-12, -24, 12, 22], ports: [eye('eye', 0, 12, 5.5)], also: 'bolt resin' },
+  { kind: 'glue-in-side', name: 'Glue-in anchor, side view', category: 'Anchors', box: [-13, -62, 13, 25], ports: [eye('eye', 0, 12, 6)], also: 'bolt resin shank' },
   { kind: 'rigging-plate', name: 'Rigging plate, 4 holes', category: 'Anchors', box: [-32, -22, 32, 22], ports: plateHoles(1, 3), also: 'small' },
   { kind: 'rigging-plate-8', name: 'Rigging plate, 8 holes', category: 'Anchors', box: [-53, -22, 53, 22], ports: plateHoles(3, 5), also: 'medium' },
   { kind: 'rigging-plate-12', name: 'Rigging plate, 12 holes', category: 'Anchors', box: [-74, -22, 74, 22], ports: plateHoles(5, 7), also: 'large' },
-  { kind: 'boulder', name: 'Boulder', category: 'Anchors', box: [-42, -30, 42, 28], ports: [p('sling', 34, 2)], also: 'natural anchor rock' },
-  { kind: 'tree', name: 'Tree', category: 'Anchors', only: 'mountain', box: [-38, -84, 38, 60], ports: [p('trunk', 0, 36)], also: 'natural anchor' },
-  { kind: 'ice-screw', name: 'Ice screw', category: 'Anchors', only: 'mountain', box: [-12, -24, 12, 34], ports: [p('eye', 0, -14)] },
-  { kind: 'tripod', name: 'Tripod', category: 'Anchors', box: [-72, -92, 72, 84], ports: [p('head', 0, -76)] },
+  { kind: 'boulder', name: 'Boulder', category: 'Anchors', box: [-42, -30, 42, 28], ports: [eye('sling', 34, 2, 5)], also: 'natural anchor rock' },
+  { kind: 'tree', name: 'Tree', category: 'Anchors', only: 'mountain', box: [-38, -84, 38, 60], ports: [eye('trunk', 0, 36, 5)], also: 'natural anchor' },
+  { kind: 'ice-screw', name: 'Ice screw', category: 'Anchors', only: 'mountain', box: [-12, -24, 12, 34], ports: [eye('eye', 0, -14)] },
+  { kind: 'tripod', name: 'Tripod', category: 'Anchors', box: [-72, -92, 72, 84], ports: [eye('head', 0, -76)] },
 
   { kind: 'carabiner', name: 'Carabiner', category: 'Connectors', ...body('carabiner'), also: 'non-locking snap' },
   { kind: 'carabiner-open', name: 'Carabiner, gate open', category: 'Connectors', ...body('carabiner-open') },
   { kind: 'carabiner-lock', name: 'Locking carabiner', category: 'Connectors', ...body('carabiner-lock'), also: 'screwgate oval' },
   { kind: 'maillon', name: 'Maillon', category: 'Connectors', box: [-13, -23, 13, 23], ports: [bar('top', -20, 5.5), bar('bottom', 20, 5.5)], also: 'quick link' },
-  { kind: 'swivel', name: 'Swivel', category: 'Connectors', box: [-11, -25, 11, 25], ports: [p('top', 0, -16), p('bottom', 0, 16)] },
+  { kind: 'swivel', name: 'Swivel', category: 'Connectors', box: [-11, -25, 11, 25], ports: [eye('top', 0, -16, 5), eye('bottom', 0, 16, 5)] },
   { kind: 'carabiner-pear', name: 'Pear-shaped locking carabiner', category: 'Connectors', ...body('carabiner-pear'), also: 'screwgate hms' },
   { kind: 'carabiner-d', name: 'D-shaped locking carabiner', category: 'Connectors', ...body('carabiner-d'), also: 'screwgate asymmetric' },
   { kind: 'carabiner-braking', name: 'Braking carabiner', category: 'Connectors', only: 'cave', ...body('carabiner-braking'), also: 'friction spur' },
@@ -129,32 +132,32 @@ export const CATALOG: GearType[] = [
   { kind: 'eight-three-loops', name: 'Figure-eight with three loops', category: 'Knots', rope: true, box: around(threeLoops), ports: [...eyesIn(threeLoops), tip('line1', threeLoops.strands[0], 0), tip('line2', threeLoops.strands[0], -1)], also: 'triple y-knot anchor achter drei schlaufen' },
   { kind: 'eight-bend-loop', name: 'Figure-eight bend with a loop', category: 'Knots', rope: true, box: around(loopedBend), ports: [p('eye', 0, 0), tip('line1', loopedBend.strands[0], -1), tip('line2', loopedBend.strands[1], 0), tip('tail1', loopedBend.strands[0], 0), tip('tail2', loopedBend.strands[1], -1)], also: 'join two ropes knot passing flemish achter' },
 
-  { kind: 'pulley', name: 'Pulley', category: 'Pulleys', box: [-19, -32, 19, 26], ports: [p('eye', 0, -24), p('wheel', 0, 6, 14)] },
-  { kind: 'pulley-double', name: 'Double pulley', category: 'Pulleys', box: [-21, -36, 21, 40], ports: [p('eye', 0, -28), p('outer', 0, 2, 17), p('inner', 0, 2, 10), p('becket', 0, 32)] },
-  { kind: 'pulley-capture', name: 'Progress-capture pulley', category: 'Pulleys', box: [-21, -32, 21, 28], ports: [p('eye', 0, -24), p('wheel', 0, 6, 14)], also: 'ratchet self-jamming' },
-  { kind: 'trolley', name: 'Tyrolean trolley', category: 'Pulleys', box: [-34, -20, 34, 26], ports: [p('left', -19, -6, 10), p('right', 19, -6, 10), p('eye', 0, 18)], also: 'carriage' },
+  { kind: 'pulley', name: 'Pulley', category: 'Pulleys', box: [-19, -32, 19, 26], ports: [eye('eye', 0, -24), p('wheel', 0, 6, 14)] },
+  { kind: 'pulley-double', name: 'Double pulley', category: 'Pulleys', box: [-21, -36, 21, 40], ports: [eye('eye', 0, -28), p('outer', 0, 2, 17), p('inner', 0, 2, 10), eye('becket', 0, 32)] },
+  { kind: 'pulley-capture', name: 'Progress-capture pulley', category: 'Pulleys', box: [-21, -32, 21, 28], ports: [eye('eye', 0, -24), p('wheel', 0, 6, 14)], also: 'ratchet self-jamming' },
+  { kind: 'trolley', name: 'Tyrolean trolley', category: 'Pulleys', box: [-34, -20, 34, 26], ports: [p('left', -19, -6, 10), p('right', 19, -6, 10), eye('eye', 0, 18)], also: 'carriage' },
   { kind: 'edge-roller', name: 'Edge roller', category: 'Pulleys', box: [-26, -16, 26, 20], ports: [p('roller', 0, -2, 12)], also: 'protection' },
 
-  { kind: 'descender', name: 'Self-braking descender', category: 'Descenders', box: [-20, -32, 24, 32], ports: [p('eye', 0, -24), p('cam', 0, 2, 9)], also: 'lowering device' },
-  { kind: 'bobbin', name: 'Bobbin descender', category: 'Descenders', only: 'cave', box: [-15, -30, 18, 34], ports: [p('upper', 0, -14, 8), p('lower', 0, 8, 8), p('eye', 0, 26)], also: 'abseil rappel' },
-  { kind: 'figure-eight', name: 'Figure-eight descender', category: 'Descenders', box: [-19, -33, 19, 31], ports: [p('ring', 0, -14, 16), p('eye', 0, 20)] },
-  { kind: 'belay-plate', name: 'Belay plate', category: 'Descenders', only: 'mountain', box: [-17, -14, 17, 26], ports: [p('slot', 0, 0), p('eye', 0, 18)], also: 'tube' },
+  { kind: 'descender', name: 'Self-braking descender', category: 'Descenders', box: [-20, -32, 24, 32], ports: [eye('eye', 0, -24), p('cam', 0, 2, 9)], also: 'lowering device' },
+  { kind: 'bobbin', name: 'Bobbin descender', category: 'Descenders', only: 'cave', box: [-15, -30, 18, 34], ports: [p('upper', 0, -14, 8), p('lower', 0, 8, 8), eye('eye', 0, 26)], also: 'abseil rappel' },
+  { kind: 'figure-eight', name: 'Figure-eight descender', category: 'Descenders', box: [-19, -33, 19, 31], ports: [p('ring', 0, -14, 16), eye('eye', 0, 20, 7)] },
+  { kind: 'belay-plate', name: 'Belay plate', category: 'Descenders', only: 'mountain', box: [-17, -14, 17, 26], ports: [p('slot', 0, 0), eye('eye', 0, 18, 4.5)], also: 'tube' },
 
-  { kind: 'hand-ascender', name: 'Hand ascender', category: 'Rope grabs', box: [-16, -32, 18, 34], ports: [p('rope', -6, -18), p('eye', 2, 27)], also: 'jammer' },
-  { kind: 'chest-ascender', name: 'Chest ascender', category: 'Rope grabs', only: 'cave', box: [-15, -23, 15, 23], ports: [p('rope', -5, 0), p('eye', 3, 17)] },
-  { kind: 'rope-clamp', name: 'Rope clamp', category: 'Rope grabs', box: [-9, -26, 24, 20], ports: [p('rope', 0, -5), p('eye', 15, 10)], also: 'rope grab cam' },
+  { kind: 'hand-ascender', name: 'Hand ascender', category: 'Rope grabs', box: [-16, -32, 18, 34], ports: [p('rope', -6, -18), eye('eye', 2, 27, 3.4)], also: 'jammer' },
+  { kind: 'chest-ascender', name: 'Chest ascender', category: 'Rope grabs', only: 'cave', box: [-15, -23, 15, 23], ports: [p('rope', -5, 0), eye('eye', 3, 17, 3.6)] },
+  { kind: 'rope-clamp', name: 'Rope clamp', category: 'Rope grabs', box: [-9, -26, 24, 20], ports: [p('rope', 0, -5), eye('eye', 15, 10)], also: 'rope grab cam' },
   { kind: 'friction-hitch', name: 'Friction hitch', category: 'Rope grabs', rope: true, box: around(prusik), ports: [p('rope', 0, 0), legsOf(prusik)], also: 'prusik knot cord' },
   { kind: 'autoblock', name: 'Autoblock', category: 'Rope grabs', rope: true, box: around(autoblock), ports: [p('rope', 0, 0), legsOf(autoblock)], also: 'friction hitch machard french prusik cord' },
 
-  { kind: 'rescuer-standing', name: 'Rescuer, standing', category: 'People & loads', box: [-24, -82, 36, 74], ports: [p('harness', 7, -6), p('hand', 30, -22)], also: 'belayer controller' },
-  { kind: 'rescuer-hauling', name: 'Rescuer, hauling', category: 'People & loads', box: [-50, -80, 44, 74], ports: [p('harness', -8, -4), p('hand', 38, -30)], also: 'pulling' },
-  { kind: 'rescuer-hanging', name: 'Rescuer, on rope', category: 'People & loads', box: [-20, -78, 46, 62], ports: [p('harness', 10, -4), p('chest', 10, -26), p('hand', 16, -62)], also: 'attendant counterweight' },
-  { kind: 'stretcher', name: 'Stretcher with bridle', category: 'People & loads', box: [-84, -72, 84, 20], ports: [p('master', 0, -66), p('head', -76, 2), p('foot', 76, 2)], also: 'litter patient' },
-  { kind: 'stretcher-plain', name: 'Stretcher', category: 'People & loads', box: [-84, -20, 84, 20], ports: [p('head', -76, 2), p('foot', 76, 2), p('side', 40, -15)], also: 'litter patient tyrolean' },
-  { kind: 'stretcher-vertical', name: 'Stretcher, vertical', category: 'People & loads', box: [-20, -84, 18, 84], ports: [p('head', -2, -76), p('foot', -2, 76)], also: 'litter patient upright' },
-  { kind: 'stretcher-inclined', name: 'Stretcher with bridle, inclined', category: 'People & loads', box: INCLINED.box, ports: [p('master', INCLINED.master.x, INCLINED.master.y), p('head', INCLINED.head.x, INCLINED.head.y), p('foot', INCLINED.foot.x, INCLINED.foot.y)], also: 'litter patient tilted near-vertical' },
-  { kind: 'load', name: 'Load', category: 'People & loads', box: [-22, -26, 22, 22], ports: [p('eye', 0, -21)], also: 'mass weight' },
-  { kind: 'bag', name: 'Rope bag', category: 'People & loads', box: [-15, -36, 15, 30], ports: [p('eye', 0, -32)], also: 'tackle sack' },
+  { kind: 'rescuer-standing', name: 'Rescuer, standing', category: 'People & loads', box: [-24, -82, 36, 74], ports: [eye('harness', 7, -6, 4.2), p('hand', 30, -22)], also: 'belayer controller' },
+  { kind: 'rescuer-hauling', name: 'Rescuer, hauling', category: 'People & loads', box: [-50, -80, 44, 74], ports: [eye('harness', -8, -4, 4.2), p('hand', 38, -30)], also: 'pulling' },
+  { kind: 'rescuer-hanging', name: 'Rescuer, on rope', category: 'People & loads', box: [-20, -78, 46, 62], ports: [eye('harness', 10, -4, 4.2), eye('chest', 10, -26, 4.2), p('hand', 16, -62)], also: 'attendant counterweight' },
+  { kind: 'stretcher', name: 'Stretcher with bridle', category: 'People & loads', box: [-84, -72, 84, 20], ports: [eye('master', 0, -66), eye('head', -76, 2, 4.2), eye('foot', 76, 2, 4.2)], also: 'litter patient' },
+  { kind: 'stretcher-plain', name: 'Stretcher', category: 'People & loads', box: [-84, -20, 84, 20], ports: [eye('head', -76, 2, 4.2), eye('foot', 76, 2, 4.2), eye('side', 40, -15, 4.2)], also: 'litter patient tyrolean' },
+  { kind: 'stretcher-vertical', name: 'Stretcher, vertical', category: 'People & loads', box: [-20, -84, 18, 84], ports: [eye('head', -2, -76, 4.2), eye('foot', -2, 76, 4.2)], also: 'litter patient upright' },
+  { kind: 'stretcher-inclined', name: 'Stretcher with bridle, inclined', category: 'People & loads', box: INCLINED.box, ports: [eye('master', INCLINED.master.x, INCLINED.master.y), eye('head', INCLINED.head.x, INCLINED.head.y, 4.2), eye('foot', INCLINED.foot.x, INCLINED.foot.y, 4.2)], also: 'litter patient tilted near-vertical' },
+  { kind: 'load', name: 'Load', category: 'People & loads', box: [-22, -29, 22, 22], ports: [eye('eye', 0, -21, 4.5)], also: 'mass weight' },
+  { kind: 'bag', name: 'Rope bag', category: 'People & loads', box: [-15, -42, 15, 30], ports: [eye('eye', 0, -32, 5)], also: 'tackle sack' },
 
   { kind: 'hand', name: 'Gripping hand', category: 'Site & tools', box: [-15, -13, 15, 13], ports: [p('rope', 0, 0)], also: 'fist hold' },
   { kind: 'rock', name: 'Loose rock', category: 'Site & tools', box: [-17, -14, 17, 14], ports: [], also: 'rubble stone rockfall' },

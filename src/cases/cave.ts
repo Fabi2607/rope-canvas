@@ -155,7 +155,7 @@ function shaftExit(): Case {
   const clip = seat('clip', 'carabiner-lock', 'top', portOf(boulder, 'sling'), { rot: -90 })
   const capture = seat('capture', 'pulley-capture', 'eye', portOf(clip, 'bottom'), { rot: -90 })
   const clamp = gear('clamp', 'rope-clamp', 540, 381, { rot: 92, flip: true })
-  const travel = gear('travel', 'pulley', 450, 340, { rot: 112 })
+  const link = seat('link', 'carabiner-lock', 'top', portOf(clamp, 'eye'), { rot: 108 }), travel = seat('travel', 'pulley', 'eye', portOf(link, 'bottom'), { rot: 108 })
   const team = [seat('haul1', 'rescuer-hauling', 'hand', v(206, 296)), seat('haul2', 'rescuer-hauling', 'hand', v(140, 300))]
   const rubble = [[612, 388], [636, 404], [592, 384], [655, 426], [628, 432], [650, 456]].map(([x, y], i) => gear(`rubble${i}`, 'rock', x, y, { rot: i * 50 }))
   const falling = [[690, 560], [676, 650], [700, 740]].flatMap(([x, y], i) => [gear(`fall${i}`, 'rock', x, y, { rot: i * 70 }), arrow(`speed${i}`, v(x, y - 56), v(x, y - 22), '', { style: 'line' })])
@@ -165,8 +165,8 @@ function shaftExit(): Case {
       terrain('roof', 'rock', [[0, 0], [560, 6], [556, 90], [572, 170], [420, 190], [200, 186], [0, 196]]),
       terrain('floor', 'rock', [[0, 404], [160, 398], [420, 404], [570, 396], [640, 440], [650, 560], [640, 700], [654, 960], [0, 960]]),
       terrain('ground', 'rock', [[654, 960], [920, 956], [920, 980], [0, 980], [0, 960]]),
-      ...a.gear, ...legs(a.clips, M), top, controller, below, stretcher, boulder, clip, capture, clamp, travel, ...team, ...rubble, ...falling, plate,
-      cord('tie-in', [on(plate, 'mid'), on(stretcher, 'head')]), cord('link', [on(clamp, 'eye'), on(travel, 'eye')]), cord('cowstail', [at(M.x, M.y), on(controller, 'harness')]),
+      ...a.gear, ...legs(a.clips, M), top, controller, below, stretcher, boulder, clip, capture, clamp, link, travel, ...team, ...rubble, ...falling, plate,
+      cord('tie-in', [on(plate, 'mid'), on(stretcher, 'head')]), cord('cowstail', [at(M.x, M.y), on(controller, 'harness')]),
       rope('main', [on(plate, 'left'), on(capture, 'wheel'), on(travel, 'wheel'), on(team[0], 'hand'), on(team[1], 'hand', v(-12, 26)), at(30, 394)], { start: 'eight-loop' }),
       rope('shaft', [on(plate, 'right'), on(top, 'wheel'), on(below, 'hand', v(-16, 30)), at(850, 950)], { start: 'eight-loop' }),
       gear('danger', 'caution', 900, 480, { scale: 3 }),

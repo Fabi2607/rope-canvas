@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { backOrder, knotOn } from './bars'
+import { backOrder, clipsOf, knotOn } from './bars'
 import { lineOf } from './carabiners'
 import { CATALOG } from './catalog'
-import { gearPorts } from './geometry'
+import { barHalf, dist, gearPorts, linkPoint } from './geometry'
 import { TIED, isHitch, loopsOf, type Tied } from './knots'
-import { newGear } from './ops'
+import { connectedGear, newGear, snapMove } from './ops'
 import type { Vec } from './types'
 
 const HITCHES = Object.keys(TIED).filter(isHitch)
@@ -69,6 +69,35 @@ describe.each(CONNECTORS)('loops on a %s', (kind) => {
         expect(inside(ends[near], ring), `${what} in`).toBe(true)
         expect(inside(ends[1 - near], ring), `${what} out`).toBe(false)
       })
+    }
+  })
+})
+
+describe('connectors in eyes', () => {
+  const EYES = CATALOG.flatMap((c) => c.ports.filter((p) => p.hole).map((p) => [c.kind, p.id] as const))
+  const port = (g: ReturnType<typeof newGear>, id: string) => gearPorts(g).find((p) => p.id === id)!
+  it('knows an eye on all gear that is clipped to something', () => {
+    // Nothing is clipped into these: they only touch rope, or have no port at all.
+    const without = CATALOG.filter((c) => !['Knots', 'Marks'].includes(c.category) && !c.rope && !c.ports.some((p) => p.hole || p.bar)).map((c) => c.kind)
+    expect(without).toEqual(['edge-roller', 'hand', 'rock', 'drill', 'radio-node'])
+  })
+  it.each(EYES)('every connector goes through the %s at its %s, in either order', (kind, id) => {
+    const g = newGear(kind, { x: 40, y: 30 }, { id: 'g', rot: 20 }), p = port(g, id)
+    for (const k of CONNECTORS) for (const end of ['top', 'bottom']) {
+      const c = newGear(k, { x: 0, y: 0 }, { id: 'c' }), q = port(c, end), on = { ...c, x: p.x - q.x, y: p.y - q.y }
+      for (const order of [[g, on], [on, g]]) expect(clipsOf(order).filter((x) => dist(x.at, p) < 0.01).map((x) => [x.connector.id, x.gear.id])).toEqual([['c', 'g']])
+      expect(clipsOf([g, { ...on, ghost: true }])).toEqual([])
+      expect(clipsOf([g, { ...on, x: on.x + 30 }]).filter((x) => dist(x.at, p) < 0.01)).toEqual([])
+    }
+  })
+  it('links connectors when one is dragged to the end of another', () => {
+    for (const a of CONNECTORS) for (const b of CONNECTORS) {
+      const upper = newGear(a, { x: 0, y: 0 }, { id: 'a' }), low = port(upper, 'bottom'), lower = newGear(b, { x: 0, y: 0 }, { id: 'b' }), top = port(lower, 'top')
+      const s = snapMove([upper, lower], new Set(['b']), { x: low.x - top.x + 2, y: low.y - top.y + 1 }, 12, 0)
+      const placed = { ...lower, x: s.delta.x, y: s.delta.y }, to = linkPoint(upper, low, barHalf(lower, top))
+      expect(dist(port(placed, 'top'), to), `${b} in ${a}`).toBeLessThan(0.01)
+      expect(clipsOf([upper, placed])).toHaveLength(1)
+      expect(connectedGear([upper, placed], 'a').has('b'), `${b} in ${a}`).toBe(true)
     }
   })
 })

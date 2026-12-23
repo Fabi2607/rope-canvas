@@ -1,6 +1,6 @@
 import { lineOf } from './carabiners'
 import { gearType } from './catalog'
-import { dist, gearLocal, gearPoint, gearPorts } from './geometry'
+import { barHalf, dist, gearLocal, gearPoint, gearPorts, mid, sub, unit } from './geometry'
 import { isHitch, onConnectors, withLoops, type BarIn, type Tied } from './knots'
 import { productOf } from './products'
 import type { Gear, Vec } from './types'
@@ -17,6 +17,47 @@ function lines(c: Gear): Vec[][] {
     const p = own?.find((q) => q.id === g.id) ?? g
     return line.map(([x, y]) => gearPoint(c, { x: x + p.x - g.x, y: y + p.y - g.y }))
   })
+}
+
+/** A connector through the eye of a piece of gear, or through another connector. */
+export interface Clip {
+  /** The one on top on the left side of `at`; on the right side it goes behind `gear`. */
+  connector: Gear
+  gear: Gear
+  /** Which way the right side is. */
+  side: Vec
+  at: Vec
+  /** The opening, where the connector shows all the way across. */
+  hole: number
+  /** The bar of the connector, all the way round. */
+  ring: Vec[]
+  /** How far the rim reaches, where the eye is a ring or a loop on something big: the connector lies in front of the rest. */
+  rim?: number
+}
+const BIG = new Set(['boulder', 'tree'])
+/** So wide is an eye whose size is not known, such as an own hole of a product. */
+const HOLE = 3.5
+
+/** Finds every connector that goes through an eye or through another connector. Pale and solid gear do not touch. */
+export function clipsOf(gear: Gear[]): Clip[] {
+  const solid = gear.filter((g) => !g.ghost), connectors = solid.filter((g) => gearType(g.kind)?.ports.some((p) => p.bar)), out: Clip[] = []
+  const eyes = solid.flatMap((g) => {
+    const known = gearType(g.kind)!
+    if (!known || known.category === 'Knots' || known.category === 'Marks') return []
+    return gearPorts(g).flatMap((p) => { const rim = known.category === 'People & loads' || BIG.has(g.kind); const own = known.ports.find((q) => q.id === p.id); return own?.hole ? [{ g, p, hole: (productOf(g) ? Math.min(own.hole, HOLE) : own.hole) * g.scale, ...(rim && { rim: (own.hole + (BIG.has(g.kind) ? 4 : 2.8)) * g.scale }) }] : [] })
+  })
+  connectors.forEach((c, k) => {
+    const right = gearPoint(c, { x: 1, y: 0 }), side = unit(sub(right, c)), bars = gearPorts(c).filter((p) => p.bar)
+    bars.forEach((bar, n) => {
+      const ring = lines(c)[n]
+      if (!ring) return
+      for (const { g, p, hole, rim } of eyes) if (g !== c && dist(p, bar) < ON * 0.8 * Math.max(c.scale, g.scale)) out.push({ connector: c, gear: g, side, at: { x: p.x, y: p.y }, hole, ring, ...(rim && { rim }) })
+      for (const other of connectors.slice(k + 1)) for (const p of gearPorts(other).filter((q) => q.bar)) {
+        if (dist(p, bar) < 1.5 * (barHalf(c, bar) + barHalf(other, p))) out.push({ connector: c, gear: other, side, at: mid(p, bar), hole: 0, ring })
+      }
+    })
+  })
+  return out
 }
 
 /** The bar that a hitch goes round: the connector, and its bar in the hitch's coordinates, from left to right. */
@@ -51,7 +92,7 @@ function barsIn(g: Gear, knot: Tied, gear: Gear[]): Record<string, { on: Gear; b
       gearPorts(c).filter((p) => p.bar).forEach((port, n) => {
         const d = dist(port, eye), ring = d < ON && (!best || d < best.d) ? lines(c)[n] : undefined
         // A port lies as far out as rope in an eye does, 2.5 beyond the bar.
-        if (ring) best = { on: c, d, bar: { ring: ring.map((p) => gearLocal(g, p)), half: ((port.r ?? 5.5) - 2.5 * c.scale) / g.scale } }
+        if (ring) best = { on: c, d, bar: { ring: ring.map((p) => gearLocal(g, p)), half: barHalf(c, port) / g.scale } }
       })
     }
     return best ? [[l.id, { on: best.on, bar: best.bar }]] : []
