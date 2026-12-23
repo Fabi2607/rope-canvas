@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { at, on, portOf, rope, seat, v } from '../cases/kit'
+import { CASES } from '../cases'
 import { OWN } from '../examples/own'
 import { zRigExample } from '../examples/z-rig'
 import { newGear } from '../model/ops'
@@ -118,4 +119,64 @@ it('stays in balance with every pull, in our examples', () => {
     expect(l.settled, `${design.title} ${hand.id} ${pull}`).toBe(true)
     expect(l.pulled!.does).toBe(k > 1 ? 'raises' : l.pulled!.does)
   }
+})
+
+describe('a counterweight over a pulley, against cases worked out by hand', () => {
+  /** Two loads on a rope over a pulley, in kilograms. */
+  function over(a: number, b: number, wheel: GearLoad = {}, kind = 'pulley'): Item[] {
+    const top = seat('top', kind, 'eye', v(0, 0), { load: { fixed: true, ...wheel } }), hub = portOf(top, 'wheel')
+    const m = seat('m', 'load', 'eye', v(hub.x - 11, 400), { load: { mass: a } }), c = seat('c', 'rescuer-hanging', 'harness', v(hub.x + 11, 250), { load: { mass: b } })
+    return [top, m, c, rope('r', [on(m, 'eye'), on(top, 'wheel'), on(c, 'harness')], { load: { stretch: 0.5 } })]
+  }
+  const y = (all: Item[], id: string) => all.find((i): i is Gear => i.id === id)!.y
+  it('stays where it is drawn, and says which side goes down', () => {
+    const items = over(100, 60, none), l = loadsOf(items)
+    expect(l.settled).toBe(true)
+    expect(l.balances).toEqual([expect.objectContaining({ does: 'runs', down: ['m'], up: ['c'], surplus: expect.closeTo(40 * 0.00981, 3) })])
+    for (const id of ['m', 'c']) expect(Math.abs(y(l.items, id) - y(items, id))).toBeLessThan(6)
+    // As it begins to run, the rope carries 2 m₁ m₂ g / (m₁ + m₂), and the pulley twice that.
+    expect(l.runs[0].tension).toBeCloseTo((2 * 100 * 60 * 0.00981) / 160, 3)
+    expect(force(items, 'top')).toBeCloseTo((4 * 100 * 60 * 0.00981) / 160, 2)
+    expect(loadsOf(over(60, 100, none)).balances[0]).toMatchObject({ down: ['c'], up: ['m'] })
+  })
+  it('is held by friction while the difference is small', () => {
+    const items = over(100, 95, { efficiency: 90 }), l = loadsOf(items)
+    expect(l.balances[0]).toMatchObject({ does: 'stays', by: 'friction' })
+    // Each side carries its own load.
+    expect(l.runs[0].parts.map((p) => p.tension)).toEqual([expect.closeTo(0.981, 2), expect.closeTo(0.932, 2)])
+    expect(force(items, 'top')).toBeCloseTo(195 * 0.00981, 2)
+    expect(loadsOf(over(100, 91, { efficiency: 90 })).balances[0].does).toBe('stays')
+    expect(loadsOf(over(100, 88, { efficiency: 90 })).balances[0].does).toBe('runs')
+    expect(loadsOf(over(100, 100, none)).balances[0].does).toBe('stays')
+  })
+  it('is held by a progress capture', () => {
+    const items = over(100, 60, {}, 'pulley-capture'), l = loadsOf(items)
+    expect(l.settled).toBe(true)
+    expect(l.balances).toEqual([expect.objectContaining({ does: 'stays', by: 'capture' })])
+    expect(force(items, 'top')).toBeCloseTo(160 * 0.00981, 2)
+  })
+  it('works at half the weight on a load with a pulley of its own', () => {
+    // From an anchor down round a pulley on the load, up over the top and down to the counterweight.
+    const a = seat('a', 'hanger', 'eye', v(-40, 0)), top = seat('top', 'pulley', 'eye', v(0, 0), { load: { fixed: true, ...none } }), hub = portOf(top, 'wheel')
+    const low = seat('low', 'pulley', 'eye', v(-25, 400), { rot: 180, load: none }), m = seat('m', 'load', 'eye', portOf(low, 'eye')), c = seat('c', 'load', 'eye', v(hub.x + 11, 250), { load: { mass: 70 } })
+    const l = loadsOf([a, top, low, m, c, rope('r', [on(a, 'eye'), on(low, 'wheel'), on(top, 'wheel'), on(c, 'eye')], { load: { stretch: 0.5 } })])
+    expect(l.settled).toBe(true)
+    // 70 kg on the rope lift 140 kg, so the counterweight goes down.
+    expect(l.balances[0]).toMatchObject({ does: 'runs', down: ['c'], up: ['m'] })
+  })
+  it('leaves a sling to find its middle', () => {
+    const a = seat('a', 'hanger', 'eye', v(0, 0)), clip = seat('clip', 'carabiner-lock', 'top', v(0, 0)), bar = seat('m', 'stretcher', 'master', v(0, 200))
+    expect(loadsOf([a, clip, bar, rope('r', [on(bar, 'head'), on(clip, 'bottom'), on(bar, 'foot')])]).balances).toEqual([])
+  })
+  it('hangs from slings that are knotted to a master point', () => {
+    const { design } = CASES.find((c) => c.id === 'counterweight-haul')!
+    for (const s of design.steps.slice(1)) {
+      const l = loadsOf(s.items), up = (k: string) => l.reactions.filter((r) => r.id.startsWith(k)).reduce((f, r) => f + r.force.y, 0)
+      expect(l.settled).toBe(true)
+      expect(l.falling).toEqual([])
+      expect(l.balances).toHaveLength(1)
+      expect(l.mass).toBe(280)
+      expect(up('hanger')).toBeGreaterThan(2.6)
+    }
+  })
 })
