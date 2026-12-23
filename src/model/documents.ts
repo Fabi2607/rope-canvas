@@ -92,6 +92,8 @@ export interface Doc {
   languages: Lang[]
   blocks: Block[]
   meta: DocMeta
+  /** What it is filed under in the lists. It is not printed. */
+  topic?: string
   updated: number
   /**
    * The look it is laid out in: a style id. A style a build does not have falls back to the default, so the document

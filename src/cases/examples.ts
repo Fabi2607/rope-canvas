@@ -3,6 +3,7 @@ import { OWN } from '../examples/own'
 import type { Block, Doc, Library } from '../model/documents'
 import { zRigExample } from '../examples/z-rig'
 import { newId } from '../model/ops'
+import { find, wordsOf } from '../model/search'
 import type { Design } from '../model/types'
 import { installedPacks } from '../packs/install'
 import { CASES } from './index'
@@ -13,6 +14,8 @@ export interface Example { id: string; group: string; source: string; design: De
 
 const NOT_GUIDANCE = 'Example drawing. Not operational guidance.'
 const starter = zRigExample()
+/** A copy of an example is filed under the example's topic. */
+const filed = (e: Example): Example => ({ ...e, design: { ...e.design, topic: e.group } })
 const BUILT_IN: Example[] = [
   { id: 'z-rig', group: 'Hauling and lowering', source: 'RopeCanvas', design: starter },
   ...OWN.map((e): Example => ({ ...e, source: 'RopeCanvas', design: { ...e.design, author: 'RopeCanvas example', notes: NOT_GUIDANCE } })),
@@ -21,13 +24,13 @@ const BUILT_IN: Example[] = [
     const notes = [`Redrawn after: ${source}.`, c.simplified ? `Simplified: ${c.simplified}` : '', NOT_GUIDANCE].filter(Boolean).join('\n')
     return { id: c.id, group: c.group, source, design: { ...c.design, notes } }
   }),
-]
+].map(filed)
 
 /** A pack's example says where it comes from and that it is no guidance, whatever its own notes say. */
 const fromPacks = (): Example[] => installedPacks().flatMap((p) => p.examples.map((e): Example => {
   const notes = e.design.notes.includes('Not operational guidance.') ? e.design.notes : [e.design.notes, NOT_GUIDANCE].filter(Boolean).join('\n')
   return { id: `${p.id}.${e.id}`, group: e.group, source: e.source || p.name, design: { ...e.design, notes } }
-}))
+})).map(filed)
 
 /** Worked out again only when the installed packs change. */
 function memo<T>(make: () => T): () => T {
@@ -56,12 +59,12 @@ function noticeOf(group: string, here: Example[]): DocExample {
       { type: 'method', id: `m${i}`, design: designs[i].id },
     ]),
   ]
-  const doc: Doc = { id, kind: 'notice', title: { en: group }, languages: ['en'], blocks, updated: 0, meta: { author: 'RopeCanvas example', revision: '', status: 'draft', approvedBy: '', validFrom: '', organisation: '' } }
+  const doc: Doc = { id, kind: 'notice', title: { en: group }, languages: ['en'], topic: group, blocks, updated: 0, meta: { author: 'RopeCanvas example', revision: '', status: 'draft', approvedBy: '', validFrom: '', organisation: '' } }
   return { id, title: group, kind: 'notice', source: sources.length === 1 ? sources[0] : here[0].source, root: id, lib: { designs, docs: [doc], releases: [], pictures: [] } }
 }
 
 const design = (id: string) => BUILT_IN.find((e) => e.id === id)!.design
-const own = ownDocExamples({ zRig: starter, tripod: design('tripod-lower'), dropLoop: design('drop-loop') })
+const own = ownDocExamples({ zRig: design('z-rig'), tripod: design('tripod-lower'), dropLoop: design('drop-loop') })
 const ours = new Set(['z-rig', ...OWN.map((e) => e.id)])
 
 export const docExamples = memo((): DocExample[] => {
@@ -77,20 +80,14 @@ export const docExamples = memo((): DocExample[] => {
 })
 
 export function findDocExamples(query: string): DocExample[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  return docExamples().filter((x) => {
-    const hay = `${x.title} ${x.source} ${x.lib.designs.map((d) => d.title).join(' ')}`.toLowerCase()
-    return words.every((w) => hay.includes(w))
-  })
+  const words = wordsOf(query)
+  return docExamples().filter((x) => find(words, { title: x.title, more: [x.source, ...x.lib.designs.map((d) => d.title)] }))
 }
 
 /** A new design of the user's own; the example stays as it is. */
 export const copyOfExample = (e: Example): Design => ({ ...e.design, id: newId(), updated: Date.now(), steps: e.design.steps.map((s) => ({ ...s, id: newId() })) })
 
 export function findExamples(query: string): Example[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  return examples().filter((e) => {
-    const hay = `${e.design.title} ${e.group} ${e.source} ${e.design.steps.map((s) => s.title).join(' ')}`.toLowerCase()
-    return words.every((w) => hay.includes(w))
-  })
+  const words = wordsOf(query)
+  return examples().filter((e) => find(words, { title: e.design.title, more: [e.group, e.source, ...e.design.steps.map((s) => s.title)] }))
 }

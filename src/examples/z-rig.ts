@@ -44,6 +44,7 @@ export function zRigExample(): Design {
   return {
     ...newDesign('3:1 haul over an edge'),
     author: 'RopeCanvas example',
+    topic: 'Hauling and lowering',
     notes: 'Example drawing to explore the editor. Not operational guidance.',
     steps: [
       {
