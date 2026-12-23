@@ -9,7 +9,7 @@ import { Label, Menu } from '../editor/TopBar'
 import { download } from '../export/files'
 import { documentHtml } from '../export/html'
 import { plainText, toggleEmphasis, type Emphasis } from '../model/markup'
-import { bundleOf, designRefs, docRefs, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
+import { bundleOf, designRefs, docRefs, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type LoadsShown, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
 import { DEFAULT_NUMBERING, NAMES_IN, exampleNumbers, patternProblem, type Numbered } from '../model/numbering'
 import { toBundle } from '../model/file-format'
 import { markExported } from '../storage/db'
@@ -560,6 +560,7 @@ function BlockPanel({ b, s, onEditDrawing, onOpenDoc }: { b: Block; s: DocState;
         <>
           <FigureSlot block={b.id} at={b.ref} s={s} onPick={() => setDocState({ picking: { block: b.id, slot: 0 } })} onEditDrawing={onEditDrawing} />
           <WordsField label="Caption" value={b.caption} doc={doc} keyName="caption" onChange={(caption) => put((x) => ({ ...x, caption }) as Block, typed('caption'))} />
+          <ForcesField value={b.loads} onChange={(v) => put((x) => ({ ...x, ...v }) as Block)} />
           <p className="hint">Without a caption, the figure shows its step's title.</p>
         </>
       )
@@ -570,6 +571,7 @@ function BlockPanel({ b, s, onEditDrawing, onOpenDoc }: { b: Block; s: DocState;
               <legend>Figure {i + 1}</legend>
               <FigureSlot block={b.id} at={f.ref} s={s} onPick={() => setDocState({ picking: { block: b.id, slot: i } })} onEditDrawing={onEditDrawing} />
               <WordsField label="Caption" value={f.caption} doc={doc} keyName={`caption ${i}`} onChange={(caption) => put((x) => (x.type === 'compare' ? { ...x, figures: x.figures.map((g, k) => (k === i ? { ...g, caption } : g)) } : x), typed(`caption ${i}`))} />
+              <ForcesField value={f.loads} onChange={(v) => put((x) => (x.type === 'compare' ? { ...x, figures: x.figures.map((g, k) => (k === i ? { ...g, ...v } : g)) } : x))} />
               {b.figures.length > 2 && <button onClick={() => put((x) => (x.type === 'compare' ? { ...x, figures: x.figures.filter((_, k) => k !== i) } : x))}>Remove this figure</button>}
             </fieldset>
           ))}
@@ -588,6 +590,7 @@ function BlockPanel({ b, s, onEditDrawing, onOpenDoc }: { b: Block; s: DocState;
               {d && <button onClick={() => onEditDrawing(d.id)}>Edit drawing</button>}
             </div>
             {d && <DrawingWords d={d} s={s} onEditDrawing={onEditDrawing} />}
+            {d && <ForcesField value={b.loads} onChange={(v) => put((x) => ({ ...x, ...v }) as Block)} />}
             <p className="hint">Shows every step of the design, as its sheet does.</p>
           </>
         )
@@ -656,6 +659,20 @@ function BlockPanel({ b, s, onEditDrawing, onOpenDoc }: { b: Block; s: DocState;
       <h2>{NAMES[b.type]}</h2>
       {body}
       <button className="wide" onClick={() => selectBlock(null)}>Done</button>
+    </>
+  )
+}
+
+/** Whether a figure shows forces. What they come from is set in the drawing. */
+function ForcesField({ value, onChange }: { value?: LoadsShown; onChange: (v: { loads?: LoadsShown }) => void }) {
+  return (
+    <>
+      <Field label="Forces">
+        <select value={value ?? ''} onChange={(e) => onChange({ loads: (e.target.value || undefined) as LoadsShown | undefined })}>
+          <option value="">Not shown</option><option value="drawn">On the drawing as drawn</option><option value="rest">On the system under load</option>
+        </select>
+      </Field>
+      {value && <p className="hint">An estimate, which the document says too. Weights, pulls and rope stretch are set in the drawing, under Simulation.</p>}
     </>
   )
 }
@@ -808,7 +825,7 @@ function FigurePicker({ s }: { s: DocState }) {
           }),
         }
       }
-      if (x.type === 'method') return { type: 'method', id: x.id, design: d.id }
+      if (x.type === 'method') return { type: 'method', id: x.id, design: d.id, ...(x.loads && { loads: x.loads }) }
       return x
     })
     ref.current?.close()

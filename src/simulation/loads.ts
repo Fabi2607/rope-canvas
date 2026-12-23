@@ -5,8 +5,8 @@ import { massOf, type Place } from './network'
 import { placeAt } from './solve'
 
 /** A force on something firm: an anchor, a person on the ground, an edge, or an end held by hand. */
-export interface Reaction { kind: 'gear' | 'end' | 'edge'; /** The gear, or the rope. */ id: string; /** At rest. */ at: Vec; /** The pull on it, in kN. */ force: Vec }
-export interface RunLoad { rope: string; /** The highest along it, in kN. */ tension: number; /** Where friction makes it differ, each tension once, and where its label goes. */ parts: { tension: number; at: Vec; length: number }[]; /** Per cent. */ stretch: number; /** Unstretched, in the lengths of the drawing. */ length: number; /** Its line at rest. */ line: Vec[] }
+export interface Reaction { kind: 'gear' | 'end' | 'edge'; /** The gear, or the rope. */ id: string; /** At rest. */ at: Vec; /** As drawn. */ drawn: Vec; /** The pull on it, in kN. */ force: Vec }
+export interface RunLoad { rope: string; /** The highest along it, in kN. */ tension: number; /** Where friction makes it differ, each tension once, and where its label goes. */ parts: { tension: number; at: Vec; /** As drawn. */ drawn: Vec; length: number }[]; /** Per cent. */ stretch: number; /** Unstretched, in the lengths of the drawing. */ length: number; /** Its line at rest. */ line: Vec[] }
 export interface Loads {
   reactions: Reaction[]
   runs: RunLoad[]
@@ -37,12 +37,12 @@ const size = (v: Vec) => Math.hypot(v.x, v.y)
 export function loadsOf(items: Item[]): Loads {
   const box = itemsBox(items) ?? { x: 0, y: 0, w: 0, h: 0 }
   const { net, rest, hauls, balances, pulled, ignored } = pullOn(items, Math.max(600, 1.5 * Math.hypot(box.w, box.h)))
-  const where = (p: Place): Vec => placeAt(net, rest, p)
+  const where = (p: Place): Vec => placeAt(net, rest, p), still = { moves: net.bodies.map(() => ({ x: 0, y: 0, turn: 0 })) }, asDrawn = (p: Place): Vec => placeAt(net, still, p)
 
   // The forces on each piece of gear, by the place they act on, and on each firm point.
-  const on = net.bodies.map(() => new Map<string, { at: Vec; force: Vec }>()), held = net.holds.map(() => ({ x: 0, y: 0 }))
+  const on = net.bodies.map(() => new Map<string, { at: Vec; drawn: Vec; force: Vec }>()), held = net.holds.map(() => ({ x: 0, y: 0 }))
   const push = (p: Place, f: Vec) => {
-    if (p.body !== undefined) { const key = `${Math.round(p.at.x)} ${Math.round(p.at.y)}`, old = on[p.body].get(key); on[p.body].set(key, { at: where(p), force: add(old?.force ?? { x: 0, y: 0 }, f) }) }
+    if (p.body !== undefined) { const key = `${Math.round(p.at.x)} ${Math.round(p.at.y)}`, old = on[p.body].get(key); on[p.body].set(key, { at: where(p), drawn: asDrawn(p), force: add(old?.force ?? { x: 0, y: 0 }, f) }) }
     else { const k = net.holds.findIndex((h) => h.at === p.at); if (k >= 0) held[k] = add(held[k], f) }
   }
   net.joints.forEach((j, k) => { push(j.a, rest.joint[k]); push(j.b, mul(rest.joint[k], -1)) })
@@ -52,20 +52,20 @@ export function loadsOf(items: Item[]): Loads {
     // Stretches with nearly the same tension share a label, on the longest of them.
     const parts: (RunLoad['parts'][number] & { first: number })[] = []
     ts.forEach((tension, i) => {
-      const at = mid(line[i], line[i + 1]), own = parts.at(-1)
-      if (!own || Math.abs(own.first - tension) > 0.03 * Math.max(own.first, tension)) parts.push({ tension, at, length: ls[i], first: tension })
-      else if (ls[i] > own.length) Object.assign(own, { tension, at, length: ls[i] })
+      const at = mid(line[i], line[i + 1]), drawn = mid(asDrawn(r.places[i]), asDrawn(r.places[i + 1])), own = parts.at(-1)
+      if (!own || Math.abs(own.first - tension) > 0.03 * Math.max(own.first, tension)) parts.push({ tension, at, drawn, length: ls[i], first: tension })
+      else if (ls[i] > own.length) Object.assign(own, { tension, at, drawn, length: ls[i] })
     })
-    return { rope: r.rope.id, tension: Math.max(...ts), parts: parts.map(({ tension, at, length }) => ({ tension, at, length })), stretch: whole ? ts.reduce((a, t, i) => a + t * ls[i], 0) / whole * (100 / r.stiff) : 0, length: r.length, line }
+    return { rope: r.rope.id, tension: Math.max(...ts), parts: parts.map(({ tension, at, drawn, length }) => ({ tension, at, drawn, length })), stretch: whole ? ts.reduce((a, t, i) => a + t * ls[i], 0) / whole * (100 / r.stiff) : 0, length: r.length, line }
   })
 
   const reactions: Reaction[] = [
     ...net.bodies.flatMap((b, i): Reaction[] => {
       if (!b.fixed || !on[i].size) return []
       const all = [...on[i].values()], force = all.map((x) => x.force).reduce(add), most = all.reduce((x, y) => (size(y.force) > size(x.force) ? y : x))
-      return [{ kind: 'gear', id: b.gear.id, at: most.at, force }]
+      return [{ kind: 'gear', id: b.gear.id, at: most.at, drawn: most.drawn, force }]
     }),
-    ...net.holds.map((h, k): Reaction => ({ kind: h.kind, id: h.rope, at: h.at, force: held[k] })),
+    ...net.holds.map((h, k): Reaction => ({ kind: h.kind, id: h.rope, at: h.at, drawn: h.at, force: held[k] })),
   ].filter((r) => size(r.force) > LEAST)
 
   const moved = new Map(net.bodies.map((b, i) => [b.gear.id, { ...b.gear, ...where({ body: i, at: { x: 0, y: 0 } }), rot: b.gear.rot + (rest.moves[i].turn * 180) / Math.PI }]))

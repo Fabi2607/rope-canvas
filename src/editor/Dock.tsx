@@ -6,7 +6,7 @@ import { Steps } from './Steps'
 import { designOf, getState, goToStep, set, translating, useStore, type Panel } from './store'
 
 const NAMES: Record<Exclude<Panel, null>, string> = { library: 'Symbols', steps: 'Steps', inspector: 'Details' }
-const nameOf = (p: Exclude<Panel, null>) => (p === 'inspector' && getState().mode === 'loads' ? 'Loads' : p === 'inspector' && translating(getState()) ? 'Translation' : NAMES[p])
+const nameOf = (p: Exclude<Panel, null>) => (p === 'inspector' && getState().mode === 'loads' ? 'Simulation' : p === 'inspector' && translating(getState()) ? 'Translation' : NAMES[p])
 
 /** On a small screen: the one open panel, over the canvas. */
 export function Drawer() {
@@ -36,7 +36,7 @@ export function Dock() {
         <b>{at + 1}</b><span>{step?.title || 'Untitled step'}</span>
       </button>
       <button onClick={() => go(at + 1)} disabled={at >= d.steps.length - 1} aria-label="Next step">›</button>
-      <button aria-pressed={s.panel === 'inspector'} onClick={() => toggle('inspector')}>{s.mode === 'loads' ? 'Loads' : translating(s) ? 'Translate' : s.selected.size ? `Edit${s.selected.size > 1 ? ` ${s.selected.size}` : ''}` : 'Details'}</button>
+      <button aria-pressed={s.panel === 'inspector'} onClick={() => toggle('inspector')}>{s.mode === 'loads' ? 'Simulation' : translating(s) ? 'Translate' : s.selected.size ? `Edit${s.selected.size > 1 ? ` ${s.selected.size}` : ''}` : 'Details'}</button>
     </nav>
   )
 }

@@ -19,7 +19,7 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 14: the loops of knots may be moved and made longer.
  * 15: gear and ropes may say what the load view reckons with.
  */
-export const FILE_VERSION = 15
+export const FILE_VERSION = 16
 
 /**
  * Of each design and document, by `design:<id>` or `doc:<id>`: the fingerprints of the states it has been exchanged in,
@@ -240,6 +240,8 @@ const figureRef = (v: unknown) => {
   const r = isObj(v) ? v : {}
   return { design: str(r.design), step: str(r.step), ...(typeof r.pin === 'number' && r.pin > 0 ? { pin: Math.floor(r.pin) } : {}) }
 }
+/** Whether a figure shows forces. */
+const loadsShown = (v: unknown): { loads?: 'drawn' | 'rest' } => (isObj(v) && (v.loads === 'drawn' || v.loads === 'rest') ? { loads: v.loads } : {})
 const pin = (v: Obj) => (typeof v.pin === 'number' && v.pin > 0 ? { pin: Math.floor(v.pin) } : {})
 
 /** A crop leaves at least a tenth of the picture in each direction. */
@@ -272,10 +274,10 @@ function parseBlock(v: unknown): Block {
       const c = v.crop
       const crop = isObj(c) && [c.x, c.y, c.w, c.h].every((n) => typeof n === 'number' && Number.isFinite(n)) && (c.w as number) > 0 && (c.h as number) > 0
         ? { crop: { x: c.x as number, y: c.y as number, w: c.w as number, h: c.h as number } } : {}
-      return { type: 'figure', id, ref: figureRef(v.ref), caption: words(v.caption), ...crop }
+      return { type: 'figure', id, ref: figureRef(v.ref), caption: words(v.caption), ...crop, ...loadsShown(v) }
     }
-    case 'compare': return { type: 'compare', id, figures: (Array.isArray(v.figures) ? v.figures : []).map((f: unknown) => ({ ref: figureRef(isObj(f) ? f.ref : {}), caption: words(isObj(f) ? f.caption : {}) })) }
-    case 'method': return { type: 'method', id, design: str(v.design), ...pin(v) }
+    case 'compare': return { type: 'compare', id, figures: (Array.isArray(v.figures) ? v.figures : []).map((f: unknown) => ({ ref: figureRef(isObj(f) ? f.ref : {}), caption: words(isObj(f) ? f.caption : {}), ...loadsShown(f) })) }
+    case 'method': return { type: 'method', id, design: str(v.design), ...pin(v), ...loadsShown(v) }
     case 'callout': return { type: 'callout', id, tone: oneOf(v.tone, ['warning', 'note', 'tip'] as const, 'note'), text: words(v.text) }
     case 'table': return { type: 'table', id, rows: (Array.isArray(v.rows) ? v.rows : []).map((r: unknown) => (Array.isArray(r) ? r.map(words) : [])) }
     case 'include': return { type: 'include', id, doc: str(v.doc), ...pin(v), ...(v.endsModule === true ? { endsModule: true as const } : {}), ...ownNumber(v) }

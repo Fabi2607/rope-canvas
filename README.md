@@ -2,7 +2,7 @@
 
 Draw rope systems and step-by-step methods for professional mountain and cave rescue. Runs in the browser, works without a network, and keeps everything on your device.
 
-RopeCanvas is a drawing tool. Its load view estimates the forces in a system at rest, with friction but without falls. It does not judge whether a system is safe.
+RopeCanvas is a drawing tool. Its simulation estimates the forces in a system at rest, with friction but without falls. It does not judge whether a system is safe. Notices can show these forces in their figures.
 
 ## How it works
 

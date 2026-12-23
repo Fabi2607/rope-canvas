@@ -65,6 +65,11 @@ export function ownDocExamples(drawings: Drawings): OwnDocExample[] {
       'A pull ends when the travelling pulley reaches the anchor. The progress-capture pulley then holds the load while the rope clamp goes back to the edge ([[ref:cycle-figures]]).',
       'Ein Zug endet, wenn die Laufrolle den Anschlag erreicht. Dann hält die Seilrolle mit Rücklaufsperre die Last, während die Seilklemme zurück an die Kante kommt ([[ref:cycle-figures]]).') },
     { type: 'compare', id: 'cycle-figures', figures: [{ ref: { design: zRig.id, step: haul.id }, caption: {} }, { ref: { design: zRig.id, step: reset.id }, caption: {} }] },
+    { type: 'heading', id: 'forces', level: 2, text: w('Forces while holding', 'Kräfte beim Halten') },
+    { type: 'paragraph', id: 'forces-text', text: w(
+      'With the stretcher and the attendant on the rope, the team holds about a third of their weight. The edge roller carries the most, as the rope turns there with its whole tension ([[ref:forces-figure]]).',
+      'Hängen Trage und Begleitperson am Seil, hält das Zugteam etwa ein Drittel ihres Gewichts. Am meisten trägt die Kantenrolle, denn dort wird das Seil mit seiner ganzen Spannung umgelenkt ([[ref:forces-figure]]).') },
+    { type: 'figure', id: 'forces-figure', ref: { design: zRig.id, step: haul.id }, caption: w('Forces while the team holds', 'Kräfte, während das Zugteam hält'), loads: 'drawn' },
   ])
 
   const loopNotice = doc('example-drop-loop-notice', 'notice', w('2:1 haul with a dropped loop', '2:1-Flaschenzug mit abgelassener Schlaufe'), [
