@@ -96,6 +96,8 @@ h2:first-child { margin-top: 0; }
 .studio.loads:not(.compact) { grid-template: 'stage inspector' minmax(0, 1fr) 'steps steps' auto / minmax(0, 1fr) 320px; }
 .load-panel p { margin: 0 0 10px; font-size: 13px; color: var(--soft); }
 .load-panel .notice { padding: 8px 10px; border-left: 3px solid var(--ink); background: #fff; color: var(--ink); }
+.load-panel .notice { margin: 0 0 12px; font-size: 13px; }
+.load-panel .notice button { margin-top: 6px; }
 .load-panel table { width: 100%; margin: 0 0 14px; border-collapse: collapse; font-size: 13px; }
 .load-panel th { padding: 2px 0; text-align: left; font-weight: 400; color: var(--soft); }
 .load-panel th:not(:first-child), .load-panel td:not(:first-child) { padding-left: 8px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }

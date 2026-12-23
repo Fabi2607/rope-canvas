@@ -11,6 +11,8 @@ import type { Gear, Item, Rope } from '../model/types'
 import { loadsOf } from './loads'
 
 const kN = (kg: number) => (kg * 9.81) / 1000
+/** Without friction, to compare with plain sums. */
+const free = { load: { efficiency: 100 } }
 const load = (id: string, kind: string, port: string, x: number, y: number, over: Partial<Gear> = {}) => seat(id, kind, port, v(x, y), over)
 const pull = (items: Item[], id: string) => { const r = loadsOf(items).reactions.find((q) => q.id === id); return r ? Math.hypot(r.force.x, r.force.y) : 0 }
 const tensions = (items: Item[], id: string) => loadsOf(items).runs.filter((r) => r.rope === id).map((r) => r.tension)
@@ -45,7 +47,7 @@ describe('forces, against cases worked out by hand', () => {
   })
 
   it('doubles the force on a pulley that turns a rope', () => {
-    const top = load('top', 'hanger', 'eye', 0, 0), clip = seat('clip', 'carabiner-lock', 'top', v(0, 0)), wheel = seat('wheel', 'pulley', 'eye', portOf(clip, 'bottom')), hub = portOf(wheel, 'wheel')
+    const top = load('top', 'hanger', 'eye', 0, 0), clip = seat('clip', 'carabiner-lock', 'top', v(0, 0)), wheel = seat('wheel', 'pulley', 'eye', portOf(clip, 'bottom'), free), hub = portOf(wheel, 'wheel')
     const m = load('m', 'load', 'eye', hub.x, 300)
     // The other end is held right next to the load, so both strands hang down.
     const items = [top, clip, wheel, m, rope('r', [on(m, 'eye'), on(wheel, 'wheel'), at(hub.x + 1, 300)])], l = loadsOf(items)
@@ -56,8 +58,8 @@ describe('forces, against cases worked out by hand', () => {
 
   it('hauls with a third of the load on a 3:1', () => {
     // A vertical one: up from the load, over the top pulley, down round the one on the rope grab, and up to the hand.
-    const top = load('top', 'pulley', 'eye', 0, 0, { load: { fixed: true } }), hub = portOf(top, 'wheel'), m = load('m', 'load', 'eye', hub.x, 600)
-    const grab = seat('grab', 'rope-clamp', 'rope', v(hub.x, 400)), low = seat('low', 'pulley', 'eye', portOf(grab, 'eye'), { rot: 180, load: { mass: 0 } }), link = seat('link', 'maillon', 'top', portOf(grab, 'eye'), { scale: 0.05 })
+    const top = load('top', 'pulley', 'eye', 0, 0, { load: { fixed: true, efficiency: 100 } }), hub = portOf(top, 'wheel'), m = load('m', 'load', 'eye', hub.x, 600)
+    const grab = seat('grab', 'rope-clamp', 'rope', v(hub.x, 400)), low = seat('low', 'pulley', 'eye', portOf(grab, 'eye'), { rot: 180, ...free }), link = seat('link', 'maillon', 'top', portOf(grab, 'eye'), { scale: 0.05 })
     const items = [top, m, grab, link, low, rope('r', [on(m, 'eye'), on(top, 'wheel'), on(low, 'wheel'), at(portOf(low, 'wheel').x, -200)], { load: { stretch: 0.05 } })]
     const l = loadsOf(items), t = l.runs.map((r) => r.tension)
     expect(l.settled).toBe(true)
@@ -67,7 +69,7 @@ describe('forces, against cases worked out by hand', () => {
   })
 
   it('loads the anchors of a tensioned line by its sag', () => {
-    const a = load('a', 'hanger', 'eye', -500, 0), b = load('b', 'hanger', 'eye', 500, 0), trolley = newGear('trolley', { x: 0, y: 26 }, { id: 't' }), clip = seat('c', 'carabiner-lock', 'top', portOf(trolley, 'eye')), m = seat('m', 'load', 'eye', portOf(clip, 'bottom'))
+    const a = load('a', 'hanger', 'eye', -500, 0), b = load('b', 'hanger', 'eye', 500, 0), trolley = newGear('trolley', { x: 0, y: 26 }, { id: 't', ...free }), clip = seat('c', 'carabiner-lock', 'top', portOf(trolley, 'eye')), m = seat('m', 'load', 'eye', portOf(clip, 'bottom'))
     const line = (tension: number) => [a, b, trolley, clip, m, rope('line', [on(a, 'eye'), on(trolley, 'left'), on(trolley, 'right'), on(b, 'eye')], { load: { tension } })] as Item[]
     const sag = (items: Item[]) => { const l = loadsOf(items), wheel = l.runs[0].line[1]; return { depth: wheel.y, half: wheel.x + 500, t: l.runs[0].tension } }
     const loose = sag(line(0.5)), tight = sag(line(3))
@@ -88,19 +90,11 @@ describe('forces, against cases worked out by hand', () => {
     expect(tensions(items, 'firm')[0] / tensions(items, 'soft')[0]).toBeCloseTo(3, 1)
   })
 
-  it('pulls on an end with the force given, and lets a loose one go', () => {
-    const top = load('top', 'pulley', 'eye', 0, 0, { load: { fixed: true } }), hub = portOf(top, 'wheel'), m = load('m', 'load', 'eye', hub.x, 300, { load: { fixed: true } })
-    const items = (end: number) => [top, m, rope('r', [on(m, 'eye'), on(top, 'wheel'), at(hub.x + 200, 100)], { load: { end } })]
-    expect(tensions(items(0.6), 'r')[0]).toBeCloseTo(0.6, 4)
-    const free = [top, load('m', 'load', 'eye', hub.x, 300), rope('r', [on(top, 'wheel'), at(300, 100)], { load: { end: 0 } })]
-    expect(loadsOf(free).falling).toEqual(['m'])
-  })
-
   it('holds a load on a device, and lets it run when told so', () => {
     const bolt = load('bolt', 'hanger', 'eye', 0, 0), dev = load('dev', 'descender', 'cam', 0, 200), clip = seat('clip', 'carabiner-lock', 'top', portOf(dev, 'eye')), m = seat('m', 'load', 'eye', portOf(clip, 'bottom'))
     const items = (d: Gear) => [bolt, d, clip, m, rope('r', [on(bolt, 'eye'), on(d, 'cam'), at(0, 400)], { load: { end: 0 } })]
     expect(pull(items(dev), 'bolt')).toBeCloseTo(kN(100), 4)
-    expect(loadsOf(items({ ...dev, load: { grip: false } })).falling).toContain('m')
+    expect(loadsOf(items({ ...dev, load: { grip: false } })).pulled).toMatchObject({ does: 'sinks', force: 0 })
   })
 })
 

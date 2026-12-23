@@ -4,7 +4,8 @@ import { gearName } from '../model/products'
 import type { Gear, GearLoad, Item, Rope, RopeLoad } from '../model/types'
 import { gearType } from '../model/catalog'
 import { loadsIn, type Loads } from '../simulation/loads'
-import { STRETCH, canGrip, grips, isFixed, massOf } from '../simulation/network'
+import type { Hand } from '../simulation/network'
+import { STRETCH, canGrip, canPull, captures, efficiencyOf, grips, isFixed, massOf } from '../simulation/network'
 import { kN } from './Forces'
 import { editItem, set, stepOf, useStore } from './store'
 
@@ -44,7 +45,7 @@ export function LoadPanel() {
   const one = s.selected.size === 1 ? items.find((i) => s.selected.has(i.id)) : undefined
   return (
     <aside className="inspector load-panel" aria-label="Loads">
-      {one?.type === 'gear' ? <GearLoads key={one.id} g={one} loads={loads} name={name(one.id)} /> : one?.type === 'rope' ? <RopeLoads key={one.id} r={one} loads={loads} name={name(one.id)} /> : <Overview loads={loads} name={name} />}
+      {one?.type === 'gear' ? <GearLoads key={one.id} g={one} loads={loads} name={name(one.id)} /> : one?.type === 'rope' ? <RopeLoads key={one.id} r={one} loads={loads} name={name(one.id)} /> : <Overview loads={loads} name={name} items={items} />}
     </aside>
   )
 }
@@ -52,10 +53,49 @@ export function LoadPanel() {
 const Pick = ({ id, children }: { id: string; children: string }) => <button onClick={() => set({ selected: new Set([id]) })}>{children}</button>
 const Back = () => <button onClick={() => set({ selected: new Set() })}>All loads</button>
 
-function Overview({ loads, name }: { loads: Loads; name: (id: string) => string }) {
+/** Sets how hard a hand pulls; without a value it holds. */
+function pullWith(hand: Hand, items: Item[], pull?: number): void {
+  const i = items.find((x) => x.id === (hand.gear ?? hand.rope))
+  if (i?.type === 'gear') change(i, { pull }, 'pull')
+  if (i?.type === 'rope') change(i, { [hand.id.endsWith('/start') ? 'start' : 'end']: pull }, 'pull')
+}
+const more = (f: number) => Math.ceil(f * 100) / 100
+
+function Pulling({ loads, name, items }: { loads: Loads; name: (id: string) => string; items: Item[] }) {
+  const { hauls, pulled, ignored } = loads
+  const who = (h: Hand) => (h.gear ? name(h.gear) : `${name(h.rope)}, ${h.id.endsWith('/start') ? 'first' : 'last'} end`)
+  if (!hauls.length && !pulled) return null
+  return (
+    <>
+      {pulled && <div className="notice" role="status">
+        <b>{who(pulled.hand)}: {kN(pulled.force)}</b><br />
+        {pulled.does === 'raises' ? `This pulls the load on along its path, with ${kN(pulled.surplus)} more than it takes. It is shown held back where it is drawn.`
+          : pulled.does === 'sinks' ? `The load would sink: ${kN(-pulled.surplus)} are missing along its path. It is shown held where it is drawn.`
+          : pulled.by === 'capture' ? 'The load stays: the progress capture holds it.' : 'The load stays: friction holds the rest.'}
+        <br /><button onClick={() => pullWith(pulled.hand, items)}>Hold instead</button>
+      </div>}
+      {ignored.length > 0 && <p className="notice" role="status">Only one pull is shown at a time. Taken as held: {ignored.map(who).join(', ')}.</p>}
+      {hauls.length > 0 && <>
+        <table>
+          <thead><tr><th>Pull at</th><th>Holds</th><th>Raises</th></tr></thead>
+          <tbody>{hauls.map((h) => (
+            <tr key={h.hand.id + h.hand.run}>
+              <td><Pick id={h.hand.gear ?? h.hand.rope}>{who(h.hand)}</Pick></td>
+              <td><button title="Show this pull" onClick={() => pullWith(h.hand, items, more(h.holds))}>{h.captured ? 'capture' : kN(h.holds)}</button></td>
+              <td><button title="Show this pull" onClick={() => pullWith(h.hand, items, more(h.raises))}>{kN(h.raises)}</button></td>
+            </tr>
+          ))}</tbody>
+        </table>
+        <p>{hauls.every((h) => h.captured) ? 'With less than this the progress capture holds the load, with more it rises.' : 'With less than the first the load sinks, with more than the second it rises. In between friction keeps it still.'} Click a value to show it.</p>
+      </>}
+    </>
+  )
+}
+
+function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => string; items: Item[] }) {
   const { settled } = useStore()
   const ropes = [...new Set(loads.runs.map((r) => r.rope))].map((id) => { const runs = loads.runs.filter((r) => r.rope === id); return { id, most: runs.reduce((a, b) => (b.tension > a.tension ? b : a)) } })
-  const what = { gear: '', end: ', held end', edge: ', over the edge', pull: ', pulled end' }
+  const what = { gear: '', end: ', held end', edge: ', over the edge' }
   return (
     <>
       <h2>Loads</h2>
@@ -65,6 +105,7 @@ function Overview({ loads, name }: { loads: Loads; name: (id: string) => string 
       {loads.settled && <>
         <label className="check"><input type="checkbox" checked={settled} onChange={(e) => set({ settled: e.target.checked })} />Show the system under load</label>
         <p>{loads.mass > 0 ? `${Math.round(loads.mass)} kg hang in the system.` : 'Nothing with a weight hangs here yet. Click what should carry a load, such as a carabiner, and enter its weight.'}</p>
+        <Pulling loads={loads} name={name} items={items} />
         {loads.reactions.length > 0 && <table>
           <thead><tr><th>Pull on</th><th>Force</th></tr></thead>
           <tbody>{loads.reactions.map((r, i) => <tr key={i}><td><Pick id={r.id}>{name(r.id) + what[r.kind]}</Pick></td><td>{kN(Math.hypot(r.force.x, r.force.y))}</td></tr>)}</tbody>
@@ -78,7 +119,8 @@ function Overview({ loads, name }: { loads: Loads; name: (id: string) => string 
       <details>
         <summary>What is left out</summary>
         <ul>
-          <li>Friction: pulleys, carabiners and edges let rope run freely. Real hauling takes more force.</li>
+          <li>Friction is an estimate from usual values for pulleys, carabiners and edges. Without a pull entered it helps to hold the load, as it does once the ropes have stretched under it.</li>
+          <li>Rope rubbing along rock, and loads rubbing or knocking against it.</li>
           <li>Falls, jerks and swinging: these can be many times higher.</li>
           <li>The weight of ropes and hardware.</li>
           <li>The loss of strength in knots, and the strength of any part.</li>
@@ -98,7 +140,12 @@ function GearLoads({ g, loads, name }: { g: Gear; loads: Loads; name: string }) 
       {loads.settled && <><p>{fixed ? 'Pull on it' : 'Force through it'}</p><p className="big">{kN(force ? Math.hypot(force.force.x, force.force.y) : fixed ? 0 : through)}</p></>}
       <label className="check"><input type="checkbox" checked={fixed} onChange={(e) => change(g, { fixed: e.target.checked }, 'fixed')} />Stands firm, such as an anchor</label>
       {!fixed && <Amount label="Weight" unit="kg" value={g.load?.mass} usual={String(massOf({ ...g, load: undefined }))} limits={LOAD_LIMITS.mass} onChange={(mass) => change(g, { mass }, 'mass')} />}
-      {canGrip(g) && <label className="check"><input type="checkbox" checked={grips(g)} onChange={(e) => change(g, { grip: e.target.checked }, 'grip')} />Holds the rope that runs through it</label>}
+      {canPull(g) && <Amount label="Pulls with" unit="kN" value={g.load?.pull} usual="holds" limits={LOAD_LIMITS.pull} onChange={(pull) => change(g, { pull }, 'pull')} />}
+      {canPull(g) && <p>Empty holds the rope, 0 lets it go. The load stays where it is drawn, and the overview says which way it would go.</p>}
+      {!fixed && massOf(g) > 0 && <label className="check"><input type="checkbox" checked={!!g.load?.jammed} onChange={(e) => change(g, { jammed: e.target.checked || undefined }, 'jammed')} />Stuck: takes all that a pull has too much</label>}
+      {g.kind === 'pulley-capture' && <label className="check"><input type="checkbox" checked={captures(g)} onChange={(e) => change(g, { grip: e.target.checked ? undefined : false }, 'grip')} />Stops the rope from running back</label>}
+      {canGrip(g) && g.kind !== 'pulley-capture' && <label className="check"><input type="checkbox" checked={grips(g)} onChange={(e) => change(g, { grip: e.target.checked }, 'grip')} />Holds the rope that runs through it</label>}
+      {(canGrip(g) || g.kind === 'edge-roller') && !grips(g) && <Amount label="Efficiency at half a turn" unit="%" value={g.load?.efficiency} usual={String(efficiencyOf({ ...g, load: undefined }))} limits={LOAD_LIMITS.efficiency} onChange={(efficiency) => change(g, { efficiency }, 'efficiency')} />}
       {category === 'Descenders' && grips(g) && <p>It holds the rope as if the brake strand were held firmly.</p>}
       <Back />
     </>
@@ -118,7 +165,7 @@ function RopeLoads({ r, loads, name }: { r: Rope; loads: Loads; name: string }) 
       <div key={which}>
         <label className="field"><span>{which === 'start' ? 'First end' : 'Last end'}</span>
           <select value={how} onChange={(e) => change(r, { [which]: e.target.value === 'held' ? undefined : e.target.value === 'loose' ? 0 : 0.3 }, which)}>
-            <option value="held">Held where it is</option><option value="pulled">Pulled with a force</option><option value="loose">Loose</option>
+            <option value="held">Held where it is</option><option value="pulled">Pulled with a force</option><option value="loose">Let go</option>
           </select>
         </label>
         {how === 'pulled' && <Amount label="Pull" unit="kN" value={v} limits={[0.01, LOAD_LIMITS.end[1]]} onChange={(f) => f !== undefined && change(r, { [which]: f }, which)} />}

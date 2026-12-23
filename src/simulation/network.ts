@@ -16,7 +16,7 @@ export interface Body {
   pivot: Vec
 }
 /** A place that moves with a body, or stays where it is. */
-export interface Place { body?: number; /** From the body's own place, as drawn; else the place itself. */ at: Vec; /** Of an end that is pulled. */ free?: number }
+export interface Place { body?: number; /** From the body's own place, as drawn; else the place itself. */ at: Vec }
 export interface Joint { a: Place; b: Place }
 /** A stretch of rope with the same tension all along: it runs through what is between its ends. */
 export interface Run {
@@ -24,14 +24,19 @@ export interface Run {
   places: Place[]
   /** Unstretched, in the lengths of the drawing. */
   length: number
+  /** How much of it lies between each two places as drawn. */
+  parts: number[]
   /** The force that would double its length. */
   stiff: number
+  /** What rope passes between its ends: how much of its tension is left after it has turned back there, and whether it stops rope from running back. */
+  passes: Pass[]
 }
+export interface Pass { keeps: number; /** A progress capture. */ stops?: string }
 /** A place that holds a rope and is no gear: an end held by hand, or an edge that rope runs over. */
 export interface Hold { kind: 'end' | 'edge'; rope: string; at: Vec }
-/** An end that is pulled with a given force. */
-export interface Pull { at: Vec; force: Vec; rope: string }
-export interface Network { bodies: Body[]; joints: Joint[]; runs: Run[]; holds: Hold[]; pulls: Pull[] }
+/** Someone or something that holds a rope and could pull on it. */
+export interface Hand { /** The person, or the rope and which end of it. */ id: string; gear?: string; rope: string; run: number; /** Which end of the run is in the hand. */ last: boolean; /** In kN, if it pulls. */ pull?: number }
+export interface Network { bodies: Body[]; joints: Joint[]; runs: Run[]; holds: Hold[]; hands: Hand[] }
 
 export const GRAVITY = 9.81
 /** Usual values, all to be changed by the author. */
@@ -52,6 +57,16 @@ export function massOf(g: Gear): number {
 }
 /** Whether a rope that passes is held, as descenders, rope grabs and hands do, or runs. */
 export const grips = (g: Gear): boolean => g.load?.grip ?? (g.kind === 'hand' || ['Descenders', 'Rope grabs', 'People & loads'].includes(gearType(g.kind)?.category ?? ''))
+/** Whoever may pull on a rope in their hands. */
+export const canPull = (g: Gear): boolean => ['rescuer-standing', 'rescuer-hauling', 'hand'].includes(g.kind)
+/** A pulley that lets rope run one way only, unless told otherwise. */
+export const captures = (g: Gear): boolean => g.kind === 'pulley-capture' && g.load?.grip === undefined
+/** Usual values, in per cent of the tension, for a rope that turns back (half a turn). For less of a turn less is lost. */
+export const EFFICIENCY = { pulley: 90, trolley: 95, roller: 85, connector: 55, device: 50, edge: 40 }
+export function efficiencyOf(g: Gear): number {
+  const c = gearType(g.kind)?.category
+  return g.load?.efficiency ?? (g.kind === 'trolley' ? EFFICIENCY.trolley : g.kind === 'edge-roller' ? EFFICIENCY.roller : c === 'Pulleys' ? EFFICIENCY.pulley : c === 'Descenders' || c === 'Rope grabs' ? EFFICIENCY.device : EFFICIENCY.connector)
+}
 export const canGrip = (g: Gear): boolean => ['Descenders', 'Rope grabs', 'Pulleys', 'Connectors'].includes(gearType(g.kind)?.category ?? '')
 
 /** Of a line that bends away from straight, how much longer it is. */
@@ -113,7 +128,7 @@ export function networkOf(items: Item[]): Network {
   }
 
   // ---- ropes
-  const holds: Hold[] = [], pulls: Pull[] = [], runs: Run[] = []
+  const holds: Hold[] = [], hands: Hand[] = [], runs: Run[] = []
   /** The gear and port an end is tied to, also by way of the tail of another rope's knot. */
   const tiedTo = (r: Rope, tip: 'start' | 'end', seen: string[] = []): { i: number; port: WorldPort } | undefined => {
     const n = tip === 'start' ? r.nodes[0] : r.nodes.at(-1)!
@@ -126,9 +141,11 @@ export function networkOf(items: Item[]): Network {
   const grabs = gear.flatMap((g, i) => (gearType(g.kind)!.category === 'Rope grabs' ? ports[i].filter((p) => p.id === 'rope').map((port) => ({ g, i, port })) : []))
   for (const rope of ropes) {
     const load = rope.load ?? {}, last = rope.nodes.length - 1
-    interface Stop { at: Vec; place: Place; /** The rope is held here. */ stop: boolean; /** What it runs through moves with the load. */ moves?: boolean }
+    interface Stop { at: Vec; place: Place; /** The rope is held here. */ stop: boolean; /** What it runs through moves with the load. */ moves?: boolean; pass?: Pass; hand?: Omit<Hand, 'run' | 'last'> }
     let stops: (Stop & { /** Length of the rope as drawn from the one before. */ way: number })[] = []
     let since = 0
+    const passOf = (g: Gear): Pass => ({ keeps: efficiencyOf(g) / 100, ...(captures(g) && { stops: g.id }) })
+    const handOf = (i: number, port: string): Stop['hand'] => (canPull(gear[i]) && ['hand', 'rope'].includes(port) ? { id: gear[i].id, gear: gear[i].id, rope: rope.id, pull: gear[i].load?.pull } : undefined)
     const drawn = rope.nodes.map((n) => { const p = n.attach && findPort(items, n.attach); return p ? { x: p.x, y: p.y } : { x: n.x, y: n.y } })
     rope.nodes.forEach((n, k) => {
       if (k) since += sagLength(drawn[k - 1], drawn[k], rope.nodes[k - 1].bend)
@@ -136,16 +153,13 @@ export function networkOf(items: Item[]): Network {
       const put = (s: Stop) => { stops.push({ ...s, way: since }); since = 0 }
       if (tip) {
         const tied = tiedTo(rope, tip)
-        if (tied) return put({ at, place: placeOn(tied.i, tied.port, tied.port.id), stop: true })
-        const force = load[tip]
-        if (force === undefined) { holds.push({ kind: 'end', rope: rope.id, at }); return put({ at, place: { at }, stop: true }) }
-        const from = drawn[k ? k - 1 : 1], way = sub(at, from), l = Math.hypot(way.x, way.y) || 1
-        pulls.push({ at, force: mul(way, force / l), rope: rope.id })
-        return put({ at, place: { at, free: pulls.length - 1 }, stop: true })
+        if (tied) return put({ at, place: placeOn(tied.i, tied.port, tied.port.id), stop: true, hand: handOf(tied.i, tied.port.id) })
+        holds.push({ kind: 'end', rope: rope.id, at })
+        return put({ at, place: { at }, stop: true, hand: { id: `${rope.id}/${tip}`, rope: rope.id, pull: load[tip] } })
       }
       const i = n.attach && index.get(n.attach.gear), port = n.attach && findPort(items, n.attach)
-      if (i !== undefined && port) return put({ at, place: placeOn(i, port, port.id), stop: grips(gear[i]), moves: !isFixed(gear[i]) })
-      if (!n.attach && onEdge(at, items)) { holds.push({ kind: 'edge', rope: rope.id, at }); put({ at, place: { at }, stop: false }) }
+      if (i !== undefined && port) return put({ at, place: placeOn(i, port, port.id), stop: grips(gear[i]), moves: !isFixed(gear[i]), pass: passOf(gear[i]), hand: handOf(i, port.id) })
+      if (!n.attach && onEdge(at, items)) { holds.push({ kind: 'edge', rope: rope.id, at }); put({ at, place: { at }, stop: false, pass: { keeps: EFFICIENCY.edge / 100 } }) }
       // Any other point only gives the drawn rope its shape: under load the rope is straight there.
     })
     for (const { g, i, port } of grabs) {
@@ -153,7 +167,7 @@ export function networkOf(items: Item[]): Network {
       const k = stops.findIndex((s, j) => j > 0 && nearSegment(port, stops[j - 1].at, s.at).d < ON_ROPE)
       if (k < 0) continue
       const { t } = nearSegment(port, stops[k - 1].at, stops[k].at), at = add(stops[k - 1].at, mul(sub(stops[k].at, stops[k - 1].at), t))
-      stops = [...stops.slice(0, k), { at, place: placeOn(i, at, 'rope'), stop: grips(g), way: stops[k].way * t }, { ...stops[k], way: stops[k].way * (1 - t) }, ...stops.slice(k + 1)]
+      stops = [...stops.slice(0, k), { at, place: placeOn(i, at, 'rope'), stop: grips(g), pass: passOf(g), way: stops[k].way * t }, { ...stops[k], way: stops[k].way * (1 - t) }, ...stops.slice(k + 1)]
     }
     const stiff = 100 / (load.stretch ?? STRETCH[rope.weight])
     for (let a = 0; a < stops.length - 1;) {
@@ -163,7 +177,11 @@ export function networkOf(items: Item[]): Network {
       // The tension of a line is that before a load hangs on it, so without what runs on it.
       const bare = part.filter((s, k) => k === 0 || k === part.length - 1 || !s.moves)
       const length = load.tension ? bare.slice(1).reduce((l, s, k) => l + dist(bare[k].at, s.at), 0) / (1 + load.tension / stiff) : part.slice(1).reduce((l, s) => l + s.way, 0)
-      if (length > 0.5) runs.push({ rope, places: part.map((s) => s.place), length, stiff })
+      if (length > 0.5) {
+        const drawnLong = part.slice(1).reduce((l, s) => l + s.way, 0) || 1
+        for (const [s, last] of [[part[0], false], [part.at(-1)!, true]] as const) if (s.hand) hands.push({ ...s.hand, run: runs.length, last })
+        runs.push({ rope, places: part.map((s) => s.place), length, parts: part.slice(1).map((s) => (length * s.way) / drawnLong), stiff, passes: part.slice(1, -1).map((s) => s.pass ?? { keeps: 1 }) })
+      }
       a = b
     }
   }
@@ -176,5 +194,5 @@ export function networkOf(items: Item[]): Network {
     const own = { x: m.x * Math.cos(spin) - m.y * Math.sin(spin), y: m.x * Math.sin(spin) + m.y * Math.cos(spin) }
     return { gear: g, fixed: isFixed(g), weight: (massOf(g) * GRAVITY) / 1000, centre: at.length > 1 && g.kind.startsWith('stretcher') ? own : sub(middle, g), pivot: sub(middle, g) }
   })
-  return { bodies, joints, runs, holds, pulls }
+  return { bodies, joints, runs, holds, hands }
 }

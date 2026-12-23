@@ -29,6 +29,12 @@ export interface GearLoad {
   fixed?: boolean
   /** Whether it holds the rope that runs through it, or lets it run. */
   grip?: boolean
+  /** How hard someone pulls on the rope in their hands, in kN; 0 lets it go. Without a value they hold it. */
+  pull?: number
+  /** Per cent of the tension left after rope has turned back round it. */
+  efficiency?: number
+  /** A load that is stuck: what a pull has too much ends here. */
+  jammed?: boolean
 }
 /** What the load view reckons with for a rope. */
 export interface RopeLoad {
@@ -38,7 +44,7 @@ export interface RopeLoad {
   tension?: number
   /** Its real length in metres, to give the stretch in centimetres. */
   length?: number
-  /** The pull on an end that is tied to nothing, in kN; 0 is a loose end. Without a value the end is held where it is. */
+  /** The pull on an end that is tied to nothing, in kN; 0 lets it go. Without a value the end is held where it is. */
   start?: number
   end?: number
 }
