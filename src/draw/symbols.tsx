@@ -305,6 +305,23 @@ export const ART: Record<string, Art> = {
     ),
   },
 
+  'guide-plate': {
+    back: (
+      <>
+        <path fillRule="evenodd" d="M-8.5 -18.5Q-7 -24.5 0 -24.5T8.5 -18.5L10 -11Q16 -9 16 -4L14 12Q13.5 16 9 16H4.5L3.6 21.5Q3 24.5 0 24.5T-3.6 21.5L-4.5 16H-9Q-13.5 16 -14 12L-16 -4Q-16 -9 -10 -11ZM0 -21.2a5.2 5.2 0 1 1 -0.1 0ZM0 18.6a2 2 0 1 1 -0.1 0ZM-9.7 -4V8.5a3.7 3.7 0 0 0 7.4 0V-4a3.7 3.7 0 0 0 -7.4 0ZM2.3 -4V8.5a3.7 3.7 0 0 0 7.4 0V-4a3.7 3.7 0 0 0 -7.4 0Z" fill={STEEL_DARK} {...line} />
+        <path d="M-12.9 -4L-11.6 9M12.9 -4L11.6 9" stroke="#fff" strokeWidth={1.3} strokeLinecap="round" opacity={0.45} />
+      </>
+    ),
+  },
+  'belay-rigging-plate': {
+    back: (
+      <>
+        <path fillRule="evenodd" d="M-12 -21C-12 -34 12 -34 12 -21V-13Q12 -2 18 8.5C25 14 21.5 25.5 13.5 25.8Q9.5 26 8 27.5C5 33 -5 33 -8 27.5Q-9.5 26 -13.5 25.8C-21.5 25.5 -25 14 -18 8.5Q-12 -2 -12 -13ZM0 -25.4a7 4.9 0 1 1 -0.1 0ZM-13 12.7a4.8 4.8 0 1 1 -0.1 0ZM0 17.7a4.8 4.8 0 1 1 -0.1 0ZM13 12.7a4.8 4.8 0 1 1 -0.1 0ZM-9.7 -8V8a3.7 3.7 0 0 0 7.4 0V-8a3.7 3.7 0 0 0 -7.4 0ZM2.3 -8V8a3.7 3.7 0 0 0 7.4 0V-8a3.7 3.7 0 0 0 -7.4 0Z" fill={AMBER} {...line} />
+        <path d="M-8 -26.5Q-5 -29.3 0 -29.3" fill="none" stroke="#fff" strokeWidth={1.4} strokeLinecap="round" opacity={0.6} />
+      </>
+    ),
+  },
+
   'hand-ascender': {
     front: (
       <>

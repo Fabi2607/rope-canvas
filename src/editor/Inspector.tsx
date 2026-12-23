@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { gearType } from '../model/catalog'
 import { LOOP_KEY, findPort } from '../model/geometry'
 import { KNOTS, LOOPS, LOOP_RANGE, loopLength, loopOfLength, loopsOf, longerRange, loopEnd } from '../model/knots'
+import { SLOTS } from '../model/reeve'
 import { gearName, productOf, productsFor } from '../model/products'
 import { ROPE_COLORS, applyToLaterSteps, sectionLayer, setSectionLayer, updateStep, type SectionLayer } from '../model/ops'
 import type { Arrow, Gear, Inset, Item, LayerId, Rope, RopeEnd, Terrain, Text } from '../model/types'
@@ -152,7 +153,7 @@ function RopePanel({ r }: { r: Rope }) {
       {LOOPS.has(r.end) && <EndLoop r={r} tip="end" />}
       {wheels.map(({ n, i }) => {
         const g = items.find((x): x is Gear => x.id === n.attach!.gear)
-        return <Check key={i} label={`Other side of ${gearType(g?.kind ?? '')?.name.toLowerCase() ?? 'sheave'}`} on={!!n.flip} onChange={(flip) => editItem<Rope>(r.id, { nodes: r.nodes.map((q, k) => (k === i ? { ...q, flip } : q)) })} />
+        return <Check key={i} label={g && `${g.kind}/${n.attach!.port}` in SLOTS ? 'Load on the other strand' : `Other side of ${gearType(g?.kind ?? '')?.name.toLowerCase() ?? 'sheave'}`} on={!!n.flip} onChange={(flip) => editItem<Rope>(r.id, { nodes: r.nodes.map((q, k) => (k === i ? { ...q, flip } : q)) })} />
       })}
       <Sections r={r} items={items} />
       <p className="hint">Drag a diamond to add slack. Double-click the rope to add a point, double-click a point to remove it.</p>

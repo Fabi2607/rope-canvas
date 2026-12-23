@@ -35,6 +35,8 @@ const GEAR: Partial<Record<Lang, Record<string, string>>> = {
     'Bobbin descender': 'Rollen-Abseilgerät',
     'Figure-eight descender': 'Abseilachter',
     'Belay plate': 'Sicherungsplatte',
+    'Belay plate, guide mode': 'Sicherungsplatte, Guide-Modus',
+    'Belay and rigging plate': 'Sicherungs- und Verteilerplatte',
     'Hand ascender': 'Handsteigklemme',
     'Chest ascender': 'Bruststeigklemme',
     'Rope clamp': 'Seilklemme',

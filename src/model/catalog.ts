@@ -18,6 +18,8 @@ export interface Port extends Vec {
   hole?: number
   /** The eye is in the back part of a symbol whose body is a front part. */
   behind?: true
+  /** Where the connector that holds the rope lies across a device: over it, or behind it. It takes nothing else. */
+  lock?: 'over' | 'behind'
   /** The way a strand leaves here. A rope that is attached goes on in this direction. */
   lead?: Vec
 }
@@ -144,6 +146,8 @@ export const CATALOG: GearType[] = [
   { kind: 'bobbin', name: 'Bobbin descender', category: 'Descenders', only: 'cave', box: [-15, -30, 18, 34], ports: [p('upper', 0, -14, 8), p('lower', 0, 8, 8), eye('eye', 0, 26)], also: 'abseil rappel' },
   { kind: 'figure-eight', name: 'Figure-eight descender', category: 'Descenders', box: [-19, -34, 19, 32], ports: [p('ring', 0, -14, 16), eye('eye', 0, 20, 5.5)] },
   { kind: 'belay-plate', name: 'Belay plate', category: 'Descenders', only: 'mountain', box: [-17, -14, 17, 26], ports: [p('slot', 0, 0, 12), { ...eye('eye', 0, 18, 4.5), behind: true }], also: 'tube atc abseil rappel' },
+  { kind: 'guide-plate', name: 'Belay plate, guide mode', category: 'Descenders', only: 'mountain', box: [-17, -25, 17, 25], ports: [p('left', -6, 3, 5), p('right', 6, 3, 5), eye('eye', 0, -16, 5), p('release', 0, 20.5), { id: 'lock', x: 0, y: 3, lock: 'behind' }], also: 'tube self-locking belay second seconds' },
+  { kind: 'belay-rigging-plate', name: 'Belay and rigging plate', category: 'Descenders', box: [-22, -31, 22, 32], ports: [p('left', -6, 0, 5), p('right', 6, 0, 5), eye('eye', 0, -20.5, 6), eye('low-left', -13, 17.5, 4.8), eye('low', 0, 22.5, 4.8), eye('low-right', 13, 17.5, 4.8), { id: 'lock', x: 0, y: 0, lock: 'over' }], also: 'multi anchor brake abseil rappel' },
 
   { kind: 'hand-ascender', name: 'Hand ascender', category: 'Rope grabs', box: [-16, -32, 18, 34], ports: [p('rope', -6, -18), eye('eye', 2, 27, 3.4)], also: 'jammer' },
   { kind: 'chest-ascender', name: 'Chest ascender', category: 'Rope grabs', only: 'cave', box: [-15, -23, 15, 23], ports: [p('rope', -5, 0), eye('eye', 3, 17, 3.6)] },
