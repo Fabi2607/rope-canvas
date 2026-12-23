@@ -333,7 +333,6 @@ h2:first-child { margin-top: 0; }
 .table-edit input.head { font-weight: 600; }
 .pickable { cursor: pointer; border-radius: 1mm; outline: 2px solid transparent; outline-offset: 1.5mm; }
 .pickable:hover { outline-color: #b8d4f2; }
-.pickable.picked { outline-color: var(--select); }
 .pickable.inside { cursor: default; }
 .document .placeholder { color: #9aa4ad; font-style: italic; font-weight: 400; }
 .empty-doc { color: var(--soft); text-align: center; margin-top: 20mm; }
