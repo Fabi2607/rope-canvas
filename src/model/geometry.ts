@@ -21,13 +21,13 @@ export const rotate = (a: Vec, deg: number): Vec => {
 export const gearPoint = (g: Gear, p: Vec): Vec =>
   add(g, rotate({ x: p.x * g.scale * (g.flip ? -1 : 1), y: p.y * g.scale }, g.rot))
 
-export interface WorldPort extends Vec { id: string; r: number; gear: string; bar?: true; lead?: Vec }
+export interface WorldPort extends Vec { id: string; r: number; gear: string; bar?: true; hitch?: true; lead?: Vec }
 
 /** The other way round: a point of the drawing in the coordinates of a symbol. */
 export const gearLocal = (g: Gear, p: Vec): Vec => { const q = rotate(sub(p, g), -g.rot); return { x: (q.x / g.scale) * (g.flip ? -1 : 1), y: q.y / g.scale } }
 
 export const gearPorts = (g: Gear): WorldPort[] =>
-  (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar, ...(p.lead && { lead: unit(sub(gearPoint(g, add(p, p.lead)), gearPoint(g, p))) }) }))
+  (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar, ...(p.hitch && { hitch: true as const }), ...(p.lead && { lead: unit(sub(gearPoint(g, add(p, p.lead)), gearPoint(g, p))) }) }))
 
 export function findPort(items: Item[], at: Attach): WorldPort | undefined {
   const it = items.find((i) => i.id === at.gear)

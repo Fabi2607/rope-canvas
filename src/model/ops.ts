@@ -148,6 +148,7 @@ export function nearestPort(items: Item[], p: Vec, reach: number, skip?: Readonl
   for (const i of items) {
     if ((i.type !== 'gear' && i.type !== 'rope') || skip?.has(i.id)) continue
     for (const port of i.type === 'gear' ? gearPorts(i) : ropePorts(i, items)) {
+      if ('hitch' in port && port.hitch) continue
       const d = dist(port, p)
       if (d <= Math.max(reach, port.r) && d < bestD) {
         bestD = d
@@ -170,6 +171,8 @@ export function snapMove(items: Item[], ids: ReadonlySet<string>, delta: Vec, re
     if (a.r && !a.bar) continue
     const at = add(a, delta)
     for (const b of targets) {
+      // A hitch goes onto a bar, and onto nothing else.
+      if ((a.hitch && !b.bar) || (b.hitch && !a.bar)) continue
       const d = dist(at, b)
       if (d < reach && (!best || d < best.d)) best = { d, shift: sub(b, at), port: { x: b.x, y: b.y } }
     }

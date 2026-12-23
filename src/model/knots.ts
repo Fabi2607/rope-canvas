@@ -178,6 +178,8 @@ export interface Tied {
   /** What passes behind the bar that a hitch goes round, or behind the connector in an eye. */
   behind: KnotRun[]
   loops: Loop[]
+  /** A hitch round a bar that lies along the x axis. */
+  hitch?: true
   /** Ties it again with its strands led another way, where that takes more than putting them in order. */
   again?: (strands: P3[][], loops: Loop[]) => Tied
 }
@@ -227,10 +229,10 @@ const round = (strands: P3[][], loose: P3[][], bar: P3[], loops: Loop[] = [], ba
 }
 const BAR: P3[] = Array.from({ length: 41 }, (_, i) => [i * 2 - 40, 0.01, 0])
 /** A hitch round the x axis, placed by `fn` in the symbol. Its loaded strand is the first end. */
-const hitch = (id: string, fn: (p: P3) => P3 = (p) => p, loose = KNOT_PATHS[id], back = 0): Tied => round(loose.map((s) => s.map(fn)), loose, BAR.map(fn), [], back)
+const hitch = (id: string, fn: (p: P3) => P3 = (p) => p, loose = KNOT_PATHS[id], back = 0): Tied => ({ ...round(loose.map((s) => s.map(fn)), loose, BAR.map(fn), [], back), ...(back ? {} : { hitch: true as const }) })
 /** A hitch tied off with a slip loop, which hangs down beside the loaded strand. */
 const tiedOff = (id: string): Tied => {
-  const again = (strands: P3[][], loops: Loop[]): Tied => ({ ...round(strands, strands, BAR, loops), again })
+  const again = (strands: P3[][], loops: Loop[]): Tied => ({ ...round(strands, strands, BAR, loops), again, hitch: true })
   const strands = KNOT_PATHS[id].map((s) => s.map(([x, y, z]): P3 => [x - 5, y, z])), [path] = strands
   // The loaded strand may reach further down than the loop.
   const tip = furthest(path, 0, 1, Math.floor(path.length / 3))
@@ -390,6 +392,44 @@ export function withLoops(kind: string, at: Record<string, Vec> | undefined): Ti
     if (moved.size > 200) moved.clear()
     moved.set(key, made)
   }
+  return made
+}
+
+/** Whether a symbol is a hitch, which goes round the bar of a connector. */
+export const isHitch = (kind: string): boolean => !!symbolOf(kind)?.hitch
+
+const bent = new Map<string, Tied>()
+/**
+ * A hitch on a bar that is not straight, as at the end of a carabiner. `line` is the centre of the bar in symbol
+ * coordinates, from left to right. What goes round the bar follows it; further down, and at its ends, where rope is
+ * tied on, the hitch stays as it is.
+ */
+export function onLine(kind: string, loops: Record<string, Vec> | undefined, line: Vec[]): Tied | undefined {
+  const t = withLoops(kind, loops)
+  if (!t?.hitch) return t
+  const key = `${kind} ${JSON.stringify(loops ?? 0)} ${line.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}`
+  const known = bent.get(key)
+  if (known) return known
+  const at = line.reduce<number[]>((l, p, i) => [...l, i ? l[i - 1] + Math.hypot(p.x - line[i - 1].x, p.y - line[i - 1].y) : 0], [])
+  const foot = line.reduce((best, p, i) => (Math.hypot(p.x, p.y) < Math.hypot(line[best].x, line[best].y) ? i : best), 0)
+  const point = (s: number): Vec => {
+    const i = Math.max(1, Math.min(line.length - 1, at.findIndex((l) => l >= s + at[foot]) === -1 ? line.length - 1 : at.findIndex((l) => l >= s + at[foot]))), a = line[i - 1], b = line[i], u = (s + at[foot] - at[i - 1]) / (at[i] - at[i - 1] || 1)
+    return { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }
+  }
+  const smooth = (v: number) => { const c = Math.min(1, Math.max(0, v)); return c * c * (3 - 2 * c) }
+  // The turns lean with the bar only a little: they hang down from it.
+  const lead = (p: P3, share: number): P3 => {
+    const c = point(p[0]), a = point(p[0] - 3), b = point(p[0] + 3), lean = 0.3 * Math.atan2(b.y - a.y, b.x - a.x), w = share * (1 - smooth((p[1] - 6) / 18))
+    const x = c.x - Math.sin(lean) * p[1], y = c.y + Math.cos(lean) * p[1]
+    return [p[0] + (x - p[0]) * w, p[1] + (y - p[1]) * w, p[2]]
+  }
+  const strands = t.strands.map((s) => {
+    const run = s.reduce<number[]>((l, p, i) => [...l, i ? l[i - 1] + Math.hypot(p[0] - s[i - 1][0], p[1] - s[i - 1][1], p[2] - s[i - 1][2]) : 0], []), all = run[run.length - 1]
+    return s.map((p, i) => lead(p, smooth(Math.min(run[i], all - run[i]) / 14)))
+  })
+  const made = { ...round(strands, t.strands, BAR.map((p) => lead(p, 1)), t.loops), hitch: true as const }
+  if (bent.size > 200) bent.clear()
+  bent.set(key, made)
   return made
 }
 
