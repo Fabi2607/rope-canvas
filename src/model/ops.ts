@@ -1,6 +1,6 @@
 import { gearType } from './catalog'
 import { gearName, productOf } from './products'
-import { add, dist, findPort, gearPorts, ropePorts, rotate, sub, type WorldPort } from './geometry'
+import { add, barHalf, dist, findPort, gearPorts, linkPoint, ropePorts, rotate, sub, type WorldPort } from './geometry'
 import type { Attach, Design, Gear, Item, LayerId, Rope, Step, Vec } from './types'
 
 let counter = 0
@@ -162,6 +162,7 @@ export function nearestPort(items: Item[], p: Vec, reach: number, skip?: Readonl
 export interface MoveSnap { delta: Vec; guides: { axis: 'x' | 'y'; at: number }[]; port?: Vec }
 
 /** Adjusts a drag: ports onto ports first, then alignment with other gear, then the grid. */
+const gearById = (gear: Gear[], id: string): Gear => gear.find((g) => g.id === id)!
 export function snapMove(items: Item[], ids: ReadonlySet<string>, delta: Vec, reach: number, grid: number): MoveSnap {
   const moving = items.filter((i): i is Gear => i.type === 'gear' && ids.has(i.id))
   const still = items.filter((i): i is Gear => i.type === 'gear' && !ids.has(i.id))
@@ -173,8 +174,10 @@ export function snapMove(items: Item[], ids: ReadonlySet<string>, delta: Vec, re
     for (const b of targets) {
       // A hitch goes onto a bar, and onto nothing else.
       if ((a.hitch && !b.bar) || (b.hitch && !a.bar)) continue
-      const d = dist(at, b)
-      if (d < reach && (!best || d < best.d)) best = { d, shift: sub(b, at), port: { x: b.x, y: b.y } }
+      // Two connectors go through each other, like the links of a chain.
+      const to = a.bar && b.bar ? linkPoint(gearById(still, b.gear), b, barHalf(gearById(moving, a.gear), a)) : { x: b.x, y: b.y }
+      const d = Math.min(dist(at, b), dist(at, to))
+      if (d < reach && (!best || d < best.d)) best = { d, shift: sub(to, at), port: to }
     }
   }
   if (best) return { delta: add(delta, best.shift), guides: [], port: best.port }

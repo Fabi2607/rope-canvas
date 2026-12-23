@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { stepSvg } from '../export/render'
 import { CATALOG, gearType } from '../model/catalog'
+import { clipsOf } from '../model/bars'
 import { findPort, gearPorts, resolveNodes, ropeShape } from '../model/geometry'
 import type { Gear, Rope } from '../model/types'
 import { OWN } from './own'
@@ -56,4 +57,11 @@ it('shows every knot in at least one example', () => {
   const knots = CATALOG.filter((c) => !c.old && (c.category === 'Knots' || (c.category === 'Rope grabs' && c.rope))).map((c) => c.kind)
   expect(knots.length).toBeGreaterThan(20)
   expect(knots.filter((k) => !shown.has(k))).toEqual([])
+})
+it('shows every connector, and a connector in every kind of gear with an eye', () => {
+  const steps = OWN.flatMap((e) => e.design.steps.map((s) => s.items.filter((i): i is Gear => i.type === 'gear')))
+  const clips = steps.flatMap(clipsOf)
+  const connectors = CATALOG.filter((c) => c.category === 'Connectors').map((c) => c.kind), eyes = CATALOG.filter((c) => c.ports.some((p) => p.hole)).map((c) => c.kind)
+  expect(connectors.filter((k) => !clips.some((c) => c.connector.kind === k || c.gear.kind === k))).toEqual([])
+  expect(eyes.filter((k) => !clips.some((c) => c.gear.kind === k))).toEqual([])
 })

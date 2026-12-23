@@ -29,6 +29,14 @@ export const gearLocal = (g: Gear, p: Vec): Vec => { const q = rotate(sub(p, g),
 export const gearPorts = (g: Gear): WorldPort[] =>
   (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar, ...(p.hitch && { hitch: true as const }), ...(p.lead && { lead: unit(sub(gearPoint(g, add(p, p.lead)), gearPoint(g, p))) }) }))
 
+/** Half the thickness of a connector's bar: its port lies as far out as rope in an eye does, 2.5 beyond the bar. */
+export const barHalf = (c: Gear, bar: WorldPort): number => bar.r - 2.5 * c.scale
+/** Where the bar of another connector lies when it is linked into this one: inside, against this bar. */
+export function linkPoint(c: Gear, bar: WorldPort, half: number): Vec {
+  const other = gearPorts(c).find((p) => p.bar && p.id !== bar.id)
+  return other ? add(bar, mul(unit(sub(other, bar)), barHalf(c, bar) + half)) : bar
+}
+
 export function findPort(items: Item[], at: Attach): WorldPort | undefined {
   const it = items.find((i) => i.id === at.gear)
   if (it?.type === 'rope') return at.port === TAIL.start || at.port === TAIL.end ? knotTail(it, items, at.port === TAIL.start ? 'start' : 'end') : undefined

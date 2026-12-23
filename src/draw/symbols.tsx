@@ -43,6 +43,8 @@ const plate = (kind: string): Art => {
     ),
   }
 }
+/** A small ring to clip into, where the thing itself has no opening. */
+const Ring = ({ x = 0, y = 0, color = STEEL }) => <Tube d={`M${x} ${y - 5}a5 5 0 1 1 -0.1 0Z`} w={1.8} color={color} />
 const Axle = ({ x = 0, y = 0, r = 4 }) => (
   <g><circle cx={x} cy={y} r={r} fill={STEEL_DARK} {...line} /><circle cx={x} cy={y} r={r * 0.35} fill={INK} /></g>
 )
@@ -95,6 +97,7 @@ const Litter = () => (
     <path d="M-61 -8.5a8.5 8.5 0 0 0 0 17a12 12 0 0 1 0 -17Z" fill="#fff" {...line} />
     {[-32, -6, 20, 46].map((x) => <path key={x} d={`M${x} -12q5 13 0 26`} fill="none" stroke={AMBER} strokeWidth={4} />)}
     <path d="M-44 14v3H60v-3" fill="none" {...line} />
+    <Ring x={-76} y={2} /><Ring x={76} y={2} />
   </>
 )
 
@@ -173,7 +176,7 @@ export const ART: Record<string, Art> = {
       <>
         <path d="M-40 26L-41 4L-29 -18L-8 -28L16 -25L33 -10L40 12L37 26Z" fill="#c9c9c6" {...line} />
         <path d="M-29 -18L-15 -7L-18 12M-15 -7L12 -10L33 -10M12 -10L19 8" fill="none" stroke="#8c8c88" strokeWidth={1.3} strokeLinejoin="round" />
-        <Tube d="M-37 -1Q-4 13 34 2" w={4} color={ORANGE} />
+        <Tube d="M-37 -1Q-4 13 28 3" w={4} color={ORANGE} /><Tube d="M27 3Q32 -5.5 38 -4T38 8T27 3" w={2.6} color={ORANGE} />
       </>
     ),
   },
@@ -182,7 +185,7 @@ export const ART: Record<string, Art> = {
       <>
         <path d="M-7 -20L-9 46L-18 58H18L9 46L7 -20Z" fill="#9a7a5a" {...line} />
         <path d="M0 -82L22 -50H12L31 -22H17L37 8H-37L-17 -22H-31L-12 -50H-22Z" fill="#6f9a63" {...line} />
-        <Tube d="M-9 34Q0 40 9 34" w={4} color={ORANGE} />
+        <Tube d="M-9 24L-1.5 42.5Q0 44 1.5 42.5L9 24" w={3} color={ORANGE} />
       </>
     ),
   },
@@ -316,7 +319,7 @@ export const ART: Record<string, Art> = {
         <Limb d="M-4 -4L-9 32L-12 66L-4 67" w={11} /><Limb d="M3 -4L10 31L10 66L19 67" w={11} />
         <Limb d="M-2 -48L-1 -8" w={20} /><Head x={2} y={-66} />
         <Limb d="M-6 -49L-9 -28L11 -17" w={8} /><Limb d="M4 -49L13 -30L30 -22" w={8} />
-        <Belt d="M-11 -7H9M-10 4Q-4 9 -1 -2Q5 8 12 5" />
+        <Belt d="M-11 -7H9M-10 4Q-4 9 -1 -2Q5 8 12 5" /><Ring x={7} y={-6} color={HARNESS} />
       </>
     ),
     front: <Grip x={30} y={-22} />,
@@ -327,7 +330,7 @@ export const ART: Record<string, Art> = {
         <Limb d="M-18 -6L-2 22L-8 62L1 67" w={11} /><Limb d="M-14 -4L10 14L24 58L34 62" w={11} />
         <Limb d="M-27 -44L-16 -8" w={20} /><Head x={-28} y={-64} tilt={-10} />
         <Limb d="M-28 -46L-12 -32L22 -28" w={8} /><Limb d="M-20 -47L4 -38L38 -30" w={8} />
-        <Belt d="M-26 -4L-6 -9M-23 7Q-14 10 -12 -2Q-4 5 1 1" />
+        <Belt d="M-26 -4L-6 -9M-23 7Q-14 10 -12 -2Q-4 5 1 1" /><Ring x={-8} y={-4} color={HARNESS} />
       </>
     ),
     front: <Grip x={38} y={-30} />,
@@ -338,7 +341,7 @@ export const ART: Record<string, Art> = {
         <Limb d="M-4 -2L26 -8L30 28L38 32" w={11} /><Limb d="M-4 2L22 6L16 42L24 48" w={11} />
         <Limb d="M-8 -42L-3 -4" w={20} /><Head x={-5} y={-62} tilt={-8} />
         <Limb d="M-10 -44L-2 -26L14 -34" w={8} /><Limb d="M-4 -45L12 -44L16 -62" w={8} />
-        <Belt d="M-13 -2L9 -6M6 3Q12 6 12 -7M-12 -20L4 -24" />
+        <Belt d="M-13 -2L9 -6M6 3Q12 6 12 -7M-12 -20L4 -24" /><Ring x={10} y={-4} color={HARNESS} /><Ring x={10} y={-26} color={HARNESS} />
       </>
     ),
     front: <Grip x={16} y={-62} />,
@@ -346,7 +349,7 @@ export const ART: Record<string, Art> = {
   stretcher: {
     back: <><path d="M-60 -10L0 -66L60 -10M-24 -11L0 -66L24 -11" fill="none" stroke={INK} strokeWidth={3} /><path d="M-60 -10L0 -66L60 -10M-24 -11L0 -66L24 -11" fill="none" stroke={AMBER} strokeWidth={1.4} /><Litter /><circle cy={-66} r={4.4} fill="#fff" {...line} /></>,
   },
-  'stretcher-plain': { back: <><Litter /><circle cx={40} cy={-15} r={3} fill="none" stroke={INK} strokeWidth={2.4} /><circle cx={40} cy={-15} r={3} fill="none" stroke={STEEL} strokeWidth={1.2} /></> },
+  'stretcher-plain': { back: <><Litter /><Ring x={40} y={-15} /></> },
   'stretcher-vertical': { back: <g transform="rotate(90)"><Litter /></g> },
   'stretcher-inclined': {
     back: (() => {
@@ -355,10 +358,10 @@ export const ART: Record<string, Art> = {
     })(),
   },
   load: {
-    back: <><path d="M-12 -12H12L20 20H-20Z" fill="#59616a" {...line} /><circle cy={-18} r={6} fill="#fff" {...line} strokeWidth={3} /></>,
+    back: <><path d="M-12 -12H12L20 20H-20Z" fill="#59616a" {...line} /><circle cy={-21} r={6} fill="#fff" {...line} strokeWidth={3} /></>,
   },
   bag: {
-    back: <><path d="M-9 -20Q0 -46 9 -20" fill="none" {...line} strokeWidth={2.4} /><path d="M-13 -20H13V24Q0 31 -13 24Z" fill={RED} {...line} /><path d="M-13 -12H13M-13 16Q0 22 13 16" fill="none" stroke="#8d1216" strokeWidth={2.4} /></>,
+    back: <><path d="M-8 -20C-9 -44 9 -44 8 -20" fill="none" {...line} strokeWidth={2.4} /><path d="M-13 -20H13V24Q0 31 -13 24Z" fill={RED} {...line} /><path d="M-13 -12H13M-13 16Q0 22 13 16" fill="none" stroke="#8d1216" strokeWidth={2.4} /></>,
   },
 
   hand: {

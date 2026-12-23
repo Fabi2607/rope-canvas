@@ -1,0 +1,129 @@
+import { barHalf, gearPorts, linkPoint } from '../model/geometry'
+import type { Design, Gear, Item } from '../model/types'
+import { at, cord, design, gear, on, portOf, rope, seat, step, terrain, text, under, v } from '../cases/kit'
+
+/*
+ * Every kind of connector, and every kind of gear with an eye, clipped together. A connector lies with a `bar` port on
+ * the port in the eye; two connectors are linked with `linked`.
+ */
+
+const BLUE = '#2196d3', ORANGE = '#f0932b'
+/** A row of figures side by side, each with its name below. */
+function row(gap: number, low: number, cells: [name: string, draw: (x: number, id: string) => Item[]][], ceiling: number | null = -62): Item[] {
+  const x = (i: number) => (i - (cells.length - 1) / 2) * gap, half = (cells.length * gap) / 2 + 6
+  return [
+    ...(ceiling !== null ? [terrain('roof', 'rock', [[-half, ceiling], [half, ceiling], [half - 3, -14], [half * 0.4, -7], [-half * 0.3, -11], [-half + 4, -15]])] : []),
+    ...cells.flatMap(([name, draw], i) => [...draw(x(i), `${i}`), ...name.split('\n').map((t, n) => text(`name${i}-${n}`, x(i) - t.length * 2.7, low + n * 13, t, { size: 10, bold: true }))]),
+  ]
+}
+const bolt = (x: number, id: string, y = 0) => seat(`bolt${id}`, 'hanger', 'eye', v(x, y))
+/** A connector whose upper end is linked into the lower end of another one. */
+function linked(id: string, kind: string, upper: Gear): Gear {
+  const g = gear(id, kind, 0, 0), top = gearPorts(g).find((p) => p.id === 'top')!, low = gearPorts(upper).find((p) => p.id === 'bottom')!
+  const to = linkPoint(upper, low, barHalf(g, top))
+  return { ...g, x: to.x - top.x, y: to.y - top.y }
+}
+/** Gear that hangs by its eye from a connector on a bolt. */
+function hangs(x: number, id: string, kind: string, connector = 'carabiner-lock', port = 'eye', over: Partial<Gear> = {}): [bolt: Gear, clip: Gear, g: Gear] {
+  const clip = seat(`clip${id}`, connector, 'top', v(x, 0))
+  return [bolt(x, id), clip, seat(`gear${id}`, kind, port, portOf(clip, 'bottom'), over)]
+}
+/** A connector that hangs in an eye. */
+const holds = (g: Gear, id: string, port = 'eye', connector = 'carabiner-lock') => seat(`hold${id}`, connector, 'top', portOf(g, port))
+
+function connectors(): Design {
+  const one = (kind: string) => (x: number, id: string): Item[] => {
+    const clip = seat(`clip${id}`, kind, 'top', v(x, 0))
+    return [bolt(x, id), clip, rope(`rope${id}`, [on(clip, 'bottom'), at(x, 150)], { start: 'eight-loop', color: BLUE })]
+  }
+  return design('Types of connectors', [
+    step('Carabiners', row(76, 172, [['Snap gate', one('carabiner')], ['Oval', one('carabiner-lock')], ['D-shaped', one('carabiner-d')], ['Pear-shaped', one('carabiner-pear')], ['Braking', one('carabiner-braking')]]), 'Each carabiner goes through the eye of a bolt hanger, and a rope is tied to its other end.\nAn oval centres the load, a D-shape brings it close to the spine, and a pear gives room for a hitch. The braking carabiner has a second opening for the braking strand.'),
+    step('Maillon, swivel and chain', row(92, 190, [
+      ['Maillon', one('maillon')],
+      ['Swivel', (x, id) => { const [b, c, s] = hangs(x, id, 'swivel', 'carabiner-lock', 'top'); return [b, c, s, holds(s, id, 'bottom')] }],
+      ['Carabiner\nin carabiner', (x, id) => { const clip = seat(`clip${id}`, 'carabiner-lock', 'top', v(x, 0)); return [bolt(x, id), clip, linked(`next${id}`, 'carabiner-d', clip)] }],
+      ['Gate open', (x, id) => [bolt(x, id), seat(`clip${id}`, 'carabiner-open', 'top', v(x, 0))]],
+    ]), 'A maillon is closed with a nut. A swivel between two carabiners lets the load turn without twisting the rope. Carabiners go through each other like the links of a chain.'),
+  ])
+}
+
+function anchors(): Design {
+  const placed = (kind: string, port: string, y: number, connector: string, rot = 0) => (x: number, id: string): Item[] => { const g = seat(`gear${id}`, kind, port, v(x, y), { rot }); return [g, holds(g, id, port, connector)] }
+  const plate = (kind: string, ports: string[]) => (x: number, id: string): Item[] => { const [b, c, g] = hangs(x, id, kind, 'carabiner-lock', 'top'); return [b, c, g, ...ports.map((q, n) => holds(g, `${id}-${n}`, q, n % 2 ? 'carabiner-d' : 'carabiner-lock'))] }
+  return design('Anchors with a carabiner', [
+    step('Bolts', row(76, 74, [['Hanger', placed('hanger', 'eye', 0, 'carabiner')], ['Glue-in ring', placed('glue-in', 'eye', 0, 'carabiner-lock')], ['Glue-in, from\nthe side', placed('glue-in-side', 'eye', 0, 'carabiner-d')]], -92), 'The carabiner goes through the eye: one side of it lies in front of the rim and the other side behind it.'),
+    step('Natural anchors, ice and tripod', row(140, 110, [['Boulder', placed('boulder', 'sling', 0, 'carabiner-lock')], ['Tree', placed('tree', 'trunk', 14, 'carabiner-pear')], ['Ice screw', placed('ice-screw', 'eye', 0, 'carabiner', 90)], ['Tripod', placed('tripod', 'head', -66, 'carabiner-lock')]], null), 'On a boulder and a tree, the carabiner is clipped into the sling. An ice screw and the head of a tripod have an eye of their own.'),
+    step('Rigging plates', row(176, 156, [['4 holes', plate('rigging-plate', ['left', 'right'])], ['8 holes', plate('rigging-plate-8', ['left-2', 'mid', 'right-2'])], ['12 holes', plate('rigging-plate-12', ['left-3', 'left', 'right', 'right-3'])]]), 'A plate hangs from its main hole. Everything else gets a hole of its own.'),
+  ])
+}
+
+function pulleys(): Design {
+  const over = (kind: string, connector: string, extra: (g: Gear, x: number, id: string) => Item[] = () => []) => (x: number, id: string): Item[] => {
+    const all = hangs(x, id, kind, connector), wheel = kind === 'pulley-double' ? 'outer' : 'wheel'
+    return [...all, rope(`rope${id}`, [at(x - 17, 190), on(all[2], wheel), at(x + 17, 190)], { color: BLUE }), ...extra(all[2], x, id)]
+  }
+  return design('Pulleys and trolleys on a carabiner', [
+    step('Hanging from an anchor', row(100, 212, [['Pulley', over('pulley', 'carabiner-lock')], ['Double pulley', over('pulley-double', 'carabiner-d', (g, x, id) => [rope(`second${id}`, [at(x - 8, 190), on(g, 'inner'), at(x + 8, 190)], { color: ORANGE })])], ['Progress capture', over('pulley-capture', 'carabiner-pear')]]), 'The pulley hangs from the carabiner by its eye. The double pulley has two wheels side by side, each with a rope of its own.'),
+    step('Riding on a line', (() => {
+      const car = gear('trolley', 'trolley', 0, 0), hold = holds(car, 'one', 'eye', 'carabiner-lock')
+      return [car, hold, seat('load', 'load', 'eye', portOf(hold, 'bottom')), rope('line', [at(-150, -12), on(car, 'left'), on(car, 'right'), at(150, -12)])]
+    })(), 'The wheels of the trolley run on top of the line. The load hangs from the eye below them.'),
+  ])
+}
+
+function devices(): Design {
+  return design('Descenders on a carabiner', [
+    step('Descenders', row(84, 142, [
+      ['Self-braking', (x, id) => hangs(x, id, 'descender')], ['Bobbin', (x, id) => hangs(x, id, 'bobbin', 'carabiner-d', 'eye', { rot: 180 })],
+      ['Figure-eight', (x, id) => hangs(x, id, 'figure-eight', 'carabiner-pear', 'eye', { rot: 180 })], ['Belay plate', (x, id) => hangs(x, id, 'belay-plate', 'carabiner-pear', 'eye', { rot: 180 })],
+    ]), 'The carabiner goes through the eye of each device. It connects the device to an anchor, or to the harness of the person who goes down the rope.'),
+  ])
+}
+
+function grabs(): Design {
+  /** A rope from a bolt down through a rope grab, which holds a connector. */
+  const onRope = (kind: string, connector: string, to: number, over: Partial<Gear> = {}) => (x: number, id: string): Item[] => {
+    const top = seat(`clip${id}`, 'carabiner-lock', 'top', v(x, 0)), g = gear(`gear${id}`, kind, x, 158, over)
+    return [bolt(x, id), top, g, holds(g, id, 'eye', connector), rope(`rope${id}`, [on(top, 'bottom'), under(on(g, 'rope')), at(x + to, 262)], { start: 'eight-loop', color: BLUE })]
+  }
+  const climbing = (): Item[] => {
+    const top = seat('top', 'carabiner-lock', 'top', v(0, 0)), person = gear('person', 'rescuer-hanging', -14, 306)
+    // Smaller than elsewhere, so that the devices fit the person.
+    const link = seat('link', 'maillon', 'bottom', portOf(person, 'harness'), { scale: 0.5 }), chest = seat('chest', 'chest-ascender', 'eye', portOf(link, 'top'), { scale: 0.6 })
+    const line = portOf(chest, 'rope').x, hand = seat('hand', 'hand-ascender', 'rope', v(line, 158), { scale: 0.8 }), clip = seat('hold', 'carabiner', 'top', portOf(hand, 'eye'), { scale: 0.6 })
+    return [
+      terrain('roof', 'rock', [[-110, -62], [110, -62], [106, -14], [44, -7], [-36, -11], [-106, -15]]), bolt(0, ''), top, person, link, chest, hand, clip,
+      rope('main', [on(top, 'bottom'), under(on(hand, 'rope')), under(on(chest, 'rope')), at(line, 400)], { start: 'eight-loop', color: BLUE }),
+      cord('lanyard', [on(clip, 'bottom'), at(40, 268, v(0, 26)), on(person, 'harness')], { color: ORANGE }),
+      text('hand-name', 34, 170, 'Hand ascender', { size: 11, bold: true }), text('chest-name', 54, 290, 'Chest ascender', { size: 11, bold: true }),
+    ]
+  }
+  return design('Rope grabs', [
+    step('Devices', row(96, 286, [['Hand ascender', onRope('hand-ascender', 'carabiner', -6)], ['Chest ascender', onRope('chest-ascender', 'maillon', -5)], ['Rope clamp', onRope('rope-clamp', 'carabiner-lock', 0)]]), 'Each device sits on the rope, and a connector in its eye takes the load.'),
+    step('Friction hitches', row(110, 286, [['Prusik', onRope('friction-hitch', 'carabiner-lock', 0, { color: ORANGE })], ['Autoblock', onRope('autoblock', 'carabiner-lock', 0, { color: ORANGE })]]), 'A loop of thinner cord wound round the rope does the work of a device. The carabiner goes through the ends of the loop.'),
+    step('Going up a rope', climbing(), 'The chest ascender is linked to the harness with a maillon. The hand ascender is pushed up the rope above it, and a lanyard connects the carabiner in its eye to the harness.'),
+  ])
+}
+
+function loads(): Design {
+  const hung = (kind: string, port: string, connector: string) => (x: number, id: string): Item[] => hangs(x, id, kind, connector, port)
+  const worn = (kind: string, ports: [string, string][]) => (x: number, id: string): Item[] => { const g = gear(`gear${id}`, kind, x, 60); return [g, ...ports.map(([q, c], n) => seat(`hold${id}-${n}`, c, 'bottom', portOf(g, q)))] }
+  const lying = (kind: string, clips: [port: string, connector: string, end: 'top' | 'bottom', rot: number][], y = 0) => (x: number, id: string): Item[] => { const g = gear(`gear${id}`, kind, x, y); return [g, ...clips.map(([q, c, end, rot], n) => seat(`hold${id}-${n}`, c, end, portOf(g, q), { rot }))] }
+  return design('People and loads on a carabiner', [
+    step('Harnesses', row(120, 152, [['Standing', worn('rescuer-standing', [['harness', 'carabiner-lock']])], ['Hauling', worn('rescuer-hauling', [['harness', 'carabiner']])], ['On rope, hips', worn('rescuer-hanging', [['harness', 'maillon']])], ['On rope, chest', worn('rescuer-hanging', [['chest', 'carabiner-d']])]], null), 'A carabiner is clipped into the ring of the harness, at the hips or at the chest.'),
+    step('Stretchers', [
+      ...row(230, 60, [['With a bridle', lying('stretcher', [['master', 'carabiner-pear', 'bottom', 0]])], ['Without a bridle', lying('stretcher-plain', [['head', 'carabiner-lock', 'bottom', -90], ['side', 'carabiner', 'bottom', 0], ['foot', 'carabiner-lock', 'bottom', 90]])]], null),
+      ...row(230, 350, [['Upright', lying('stretcher-vertical', [['head', 'carabiner-lock', 'bottom', 0]], 236)], ['Inclined', lying('stretcher-inclined', [['master', 'carabiner-d', 'bottom', 0]], 258)]], null).map((i) => ({ ...i, id: `low-${i.id}` })),
+    ], 'A bridle brings its legs together in one ring. A stretcher without one has rings at both ends and at the side.'),
+    step('Load and bag', row(90, 124, [['Load', hung('load', 'eye', 'carabiner-lock')], ['Rope bag', hung('bag', 'eye', 'carabiner')]]), 'A bag hangs by its handle, a load by its ring.'),
+  ])
+}
+
+export const GEAR_EXAMPLES: { id: string; design: Design }[] = [
+  { id: 'connectors', design: connectors() },
+  { id: 'anchors', design: anchors() },
+  { id: 'pulleys', design: pulleys() },
+  { id: 'devices', design: devices() },
+  { id: 'rope-grabs', design: grabs() },
+  { id: 'loads', design: loads() },
+]

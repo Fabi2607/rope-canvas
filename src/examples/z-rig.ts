@@ -1,3 +1,4 @@
+import { portOf, seat } from '../cases/kit'
 import { newDesign, newGear, newRope } from '../model/ops'
 import type { Arrow, Design, Gear, Inset, Item, Rope, RopeNode, Terrain, Text, Vec } from '../model/types'
 
@@ -17,6 +18,12 @@ const rock: Terrain = {
 
 const haulers: Item[] = [gear('haul1', 'rescuer-hauling', 176, 364), gear('haul2', 'rescuer-hauling', 108, 364)]
 
+/** The rope clamp, and the pulley that a carabiner joins to it. */
+function travelling(clampX: number): Gear[] {
+  const clamp = gear('clamp', 'rope-clamp', clampX, 423, { rot: 90, flip: true })
+  const link = seat('link', 'carabiner-lock', 'top', portOf(clamp, 'eye'), { rot: 108 })
+  return [clamp, link, seat('travel', 'pulley', 'eye', portOf(link, 'bottom'), { rot: 108 })]
+}
 function system(clampX: number, loadY: number, tail: RopeNode[]): Item[] {
   return [
     rock,
@@ -26,9 +33,7 @@ function system(clampX: number, loadY: number, tail: RopeNode[]): Item[] {
     gear('roller', 'edge-roller', 734, 430, { rot: 12 }),
     gear('stretcher', 'stretcher', 757, loadY, { scale: 0.8 }),
     gear('attendant', 'rescuer-hanging', 864, loadY - 4, { flip: true }),
-    gear('clamp', 'rope-clamp', clampX, 423, { rot: 90, flip: true }),
-    gear('travel', 'pulley', clampX - 100, 380, { rot: 112 }),
-    newRope([on('clamp', 'eye'), on('travel', 'eye')], { id: 'link', weight: 'cord', color: '#f0932b' }),
+    ...travelling(clampX),
     newRope([{ ...on('stretcher', 'master'), bend: { x: 6, y: 10 } }, on('attendant', 'harness')], { id: 'cowstail', weight: 'cord', color: '#4caf50' }),
     newRope([on('stretcher', 'master'), on('roller', 'roller'), on('capture', 'wheel'), on('travel', 'wheel'), ...tail], { id: 'main', start: 'eight-loop' }),
   ]
