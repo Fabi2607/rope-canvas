@@ -178,6 +178,8 @@ export interface Tied {
   /** What passes behind the bar that a hitch goes round, or behind the connector in an eye. */
   behind: KnotRun[]
   loops: Loop[]
+  /** Ties it again with its strands led another way, where that takes more than putting them in order. */
+  again?: (strands: P3[][], loops: Loop[]) => Tied
 }
 /** Puts stretches of the first strand behind, so that a connector in the loop lies over them and under the rest. */
 const split = (t: Tied, pieces: Piece[], ...stretches: [from: number, to: number][]): Tied => {
@@ -185,8 +187,10 @@ const split = (t: Tied, pieces: Piece[], ...stretches: [from: number, to: number
   const front = stretches.reduce((left, [from, to]) => left.flatMap((p) => p.run.strand || p.to <= from || p.from >= to ? [p] : [...part(p, p.from, Math.max(p.from, from)), ...part(p, Math.min(p.to, to), p.to)]), pieces)
   return { ...t, runs: front.map((p) => p.run), behind: [...t.behind, ...stretches.map(([from, to]) => runOf(t.strands[0], 0, from, to))] }
 }
+/** The sides of loops that lie behind what is clipped in. */
+const threads = (loops: Loop[]) => loops.filter((l) => l.threaded).flatMap((l) => l.turns.map(({ tip }): [number, number] => [tip + 1, tip + 9]))
 const dressed = (strands: P3[][], loops: Loop[] = []): Tied =>
-  split({ strands, runs: [], behind: [], loops }, inOrder(strands), ...loops.filter((l) => l.threaded).flatMap((l) => l.turns.map(({ tip }): [number, number] => [tip + 1, tip + 9])))
+  split({ strands, runs: [], behind: [], loops }, inOrder(strands), ...threads(loops))
 const tied = (id: string, fn: (p: P3) => P3 = (p) => p, loops?: (strands: P3[][]) => Loop[]): Tied => {
   const strands = KNOT_PATHS[id].map((s) => s.map(fn))
   return dressed(strands, loops?.(strands))
@@ -200,27 +204,37 @@ const furthest = (path: P3[], x: number, y: number, from = 0, to = path.length) 
 }
 /** One eye at the top of the first strand. */
 const eyeAtTop = (at: Vec) => ([path]: P3[][]): Loop[] => [{ id: 'eye', at, turns: [{ strand: 0, tip: furthest(path, 0, -1) }], threaded: true }]
+/** Where a bar lies against the inside of a turn. */
+const inTurn = (path: P3[], tip: number): Vec => {
+  const [a, b, c] = [path[tip], path[tip - 8], path[tip + 8]], u = (b[0] + c[0]) / 2 - a[0], v = (b[1] + c[1]) / 2 - a[1], l = Math.hypot(u, v)
+  return { x: a[0] + (u / l) * 6, y: a[1] + (v / l) * 6 }
+}
 /** Two loops side by side at the top, left and right. A third is the end of the bight between them, and hangs beside the ropes. */
 const eyes = (count: 2 | 3) => ([path]: P3[][]): Loop[] => {
   const middle = Math.floor(path.length / 2)
   const tops = [furthest(path, 0, -1, 0, middle), furthest(path, 0, -1, middle)].sort((a, b) => path[a][0] - path[b][0])
   const third = furthest(path, 0, 1, Math.min(...tops), Math.max(...tops))
-  return [...tops, ...(count === 3 ? [third] : [])].map((tip, n) => {
-    // The bar lies against the inside of the turn.
-    const [a, b, c] = [path[tip], path[tip - 8], path[tip + 8]], u = (b[0] + c[0]) / 2 - a[0], v = (b[1] + c[1]) / 2 - a[1], l = Math.hypot(u, v)
-    return { id: `eye${n + 1}`, at: { x: a[0] + (u / l) * 6, y: a[1] + (v / l) * 6 }, turns: [{ strand: 0, tip }], threaded: true }
-  })
+  return [...tops, ...(count === 3 ? [third] : [])].map((tip, n) => ({ id: `eye${n + 1}`, at: inTurn(path, tip), turns: [{ strand: 0, tip }], threaded: true }))
 }
 
-/** A hitch round the x axis, placed by `fn` in the symbol. Its loaded strand is the first end. */
-const hitch = (id: string, fn: (p: P3) => P3 = (p) => p, loose = KNOT_PATHS[id], back = 0): Tied => {
-  const strands = loose.map((s) => s.map(fn))
-  const bar: P3[] = Array.from({ length: 41 }, (_, i) => fn([i * 2 - 40, 0.01, 0]))
+/** A hitch round a bar. `loose` are its strands with the bar along the x axis, which tell what passes behind it. */
+const round = (strands: P3[][], loose: P3[][], bar: P3[], loops: Loop[] = [], back = 0): Tied => {
   const all = inOrder([...strands, bar]).filter((p) => p.run.strand < strands.length)
   const behind = (p: Piece) => loose[p.run.strand].some((q, i, s) => i >= p.from && i < p.to && q[1] * s[i + 1][1] < 0 && q[2] < 0)
-  const t: Tied = { strands, runs: [], behind: all.filter(behind).map((p) => p.run), loops: [] }
-  const front = all.filter((p) => !behind(p)), end = strands[0].length - 1
-  return back ? split(t, front, [end - back, end]) : { ...t, runs: front.map((p) => p.run) }
+  const t: Tied = { strands, runs: [], behind: all.filter(behind).map((p) => p.run), loops }
+  const end = strands[0].length - 1
+  return split(t, all.filter((p) => !behind(p)), ...threads(loops), ...(back ? [[end - back, end] as [number, number]] : []))
+}
+const BAR: P3[] = Array.from({ length: 41 }, (_, i) => [i * 2 - 40, 0.01, 0])
+/** A hitch round the x axis, placed by `fn` in the symbol. Its loaded strand is the first end. */
+const hitch = (id: string, fn: (p: P3) => P3 = (p) => p, loose = KNOT_PATHS[id], back = 0): Tied => round(loose.map((s) => s.map(fn)), loose, BAR.map(fn), [], back)
+/** A hitch tied off with a slip loop, which hangs down beside the loaded strand. */
+const tiedOff = (id: string): Tied => {
+  const again = (strands: P3[][], loops: Loop[]): Tied => ({ ...round(strands, strands, BAR, loops), again })
+  const strands = KNOT_PATHS[id].map((s) => s.map(([x, y, z]): P3 => [x - 5, y, z])), [path] = strands
+  // The loaded strand may reach further down than the loop.
+  const tip = furthest(path, 0, 1, Math.floor(path.length / 3))
+  return again(strands, [{ id: 'eye', at: inTurn(path, tip), turns: [{ strand: 0, tip }], threaded: true }])
 }
 /** The load-sharing knot has six strands, so it is drawn with thinner ones. Its eye hangs at the bottom. */
 export const SHARING = { scale: 0.62, eye: 46 }
@@ -248,7 +262,8 @@ export const TIED = {
   }),
   butterfly: tied('butterfly', ([x, y, z]) => [x, y + 30, z], eyeAtTop({ x: 0, y: -14 })),
   'clove-hitch': hitch('clove-hitch'), 'munter-hitch': hitch('munter-hitch', ([x, y, z]) => [x - 5, y, z]),
-  'double-munter': hitch('double-munter', ([x, y, z]) => [x + 4, y, z]), 'munter-tied-off': hitch('munter-tied-off', ([x, y, z]) => [x - 5, y, z]), 'girth-hitch': hitch('girth-hitch'),
+  'double-munter': hitch('double-munter', ([x, y, z]) => [x + 4, y, z]), 'munter-tied-off': tiedOff('munter-tied-off'), 'girth-hitch': hitch('girth-hitch'),
+  'munter-mule-overhand': tiedOff('munter-mule-overhand'),
   halterbund: hitch('halterbund', ([x, y, z]) => [(x - 5) * CORD, y * CORD, z]),
   'double-eight-loops': tied('double-eight-loops', upright, eyes(2)), 'eight-three-loops': tied('eight-three-loops', upright, eyes(3)),
   'eight-bend-loop': tied('eight-bend-loop', upright, eyeAtTop({ x: 0, y: 0 })),
@@ -371,7 +386,7 @@ export function withLoops(kind: string, at: Record<string, Vec> | undefined): Ti
       const loop = t.loops.find((l) => l.id === id)!
       return moveLoop({ ...base, ...t }, loop, loopAt(kind, id, at[id]), 8 * (n + 1))
     }, base)
-    made = dressed(next.strands, next.loops)
+    made = (base.again ?? dressed)(next.strands, next.loops)
     if (moved.size > 200) moved.clear()
     moved.set(key, made)
   }

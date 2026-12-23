@@ -131,6 +131,20 @@ describe('tightened knots are still the knots they claim to be', () => {
     expect(determinant(slip)).toBe(3)
     expect(crossingsOf(load, brake).sort((a, b) => a.j - b.j).map((c) => c.iOver)).toEqual([false, false, true, true])
   })
+  it('munter mule overhand: the slip loop of a tied-off munter makes an overhand round the loaded strand', () => {
+    const [path] = TIED['munter-mule-overhand'].strands
+    expect(passes(path)).toEqual(['front', 'behind', 'behind', 'front'])
+    // The loop can be pulled back out, and then the tail undoes the rest.
+    expect(determinant(path)).toBe(1)
+    const turned = path.length - [...path].reverse().findIndex((q) => q[1] < 0), brake = path.slice(turned)
+    const load = path.slice(0, path.findIndex((q) => q[1] < 0)), slip = halves(brake, 1, 1)[0]
+    // Up to the tip of the loop there are two overhands: the mule and the backup.
+    expect(determinant(slip)).toBe(9)
+    // The loaded strand runs through both: under and over the mule, and the same for both strands of the overhand.
+    const over = (part: Path) => crossingsOf(load, part).sort((a, b) => a.j - b.j).map((c) => c.iOver)
+    expect(over(slip)).toEqual([false, false, true, false, true])
+    expect(over(halves(brake, 1, 1)[1])).toEqual([true, false, true])
+  })
   it('Halterbund: a munter in doubled cord, whose ends go round the loaded strands and leave between them', () => {
     const { strands } = TIED.halterbund
     for (const s of strands) {
@@ -171,7 +185,9 @@ describe('tightened knots are still the knots they claim to be', () => {
     expect(determinant(b)).toBe(5)
   })
   it('hitches: only the turns behind the bar are drawn behind it', () => {
-    for (const k of ['clove-hitch', 'munter-hitch', 'girth-hitch', 'munter-tied-off'] as const) expect(TIED[k].behind, k).toHaveLength(2)
+    for (const k of ['clove-hitch', 'munter-hitch', 'girth-hitch'] as const) expect(TIED[k].behind, k).toHaveLength(2)
+    // And one side of the slip loop, behind what is clipped into it.
+    for (const k of ['munter-tied-off', 'munter-mule-overhand'] as const) expect(TIED[k].behind, k).toHaveLength(3)
     expect(TIED.halterbund.behind).toHaveLength(4)
     expect(TIED['double-munter'].behind).toHaveLength(3)
   })
@@ -209,7 +225,7 @@ it('ties a figure-eight by default, but not in a hand, a clamp or around a sheav
 })
 
 describe('loops of knots', () => {
-  const kinds = ['eight-loop', 'eight-loop-marked', 'bowline', 'overhand-loop', 'slip-loop', 'butterfly', 'bowline-bight', 'eight-bend-loop', 'double-eight-loops', 'eight-three-loops', 'load-sharing-knot']
+  const kinds = ['eight-loop', 'eight-loop-marked', 'bowline', 'overhand-loop', 'slip-loop', 'butterfly', 'bowline-bight', 'eight-bend-loop', 'double-eight-loops', 'eight-three-loops', 'load-sharing-knot', 'munter-tied-off', 'munter-mule-overhand']
   const reachOf = (path: Path, at: { x: number; y: number }) => Math.min(...path.map((q) => Math.hypot(q[0] - at.x, q[1] - at.y)))
   it.each(kinds)('%s: each loop gets longer and turns, and the knot stays the same knot', (kind) => {
     const base = withLoops(kind, undefined)!

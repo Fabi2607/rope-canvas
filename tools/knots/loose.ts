@@ -136,6 +136,20 @@ const TIED_OFF_MUNTER: P3[] = [
   [6, 38, -5], [0, 34, -6], [-8, 34, -2], [-12, 41, 3], [-13, 48, 5], [-14, 60, 0], [-14, 72, -4], [-13, 88, 0], [-14, 98, 0], [-19, 103, 0], [-24, 98, 0],
   [-22, 88, 0], [-20, 72, -4], [-20, 60, 0], [-20, 48, 5], [-19, 38, 3], [-13, 28, -2], [0, 26, -6], [14, 24, -4], [34, 26, 0], [90, 34, 0],
 ]
+/**
+ * Munter mule overhand: the tied-off munter, whose slip loop is tied off once more, with an overhand round the loaded
+ * strand. Both strands of the loop make the overhand.
+ */
+const MULE_OVERHAND: P3[] = (() => {
+  const out = TIED_OFF_MUNTER.findIndex(([x, y]) => x === -14 && y === 72), back = TIED_OFF_MUNTER.findIndex(([x, y]) => x === -20 && y === 72)
+  const middle = spline([
+    [-17, 72, -4], [-18, 86, 2], [-20, 100, 6], [-20, 118, -6], [-15, 133, 4], [-6, 139, 9], [4, 139, 9], [16, 134, 4], [22, 119, 0], [14, 104, -5], [0, 100, -9],
+    [-12, 99, -8], [-21, 99, -7], [-32, 102, -2], [-35, 111, 3], [-29, 118, 6], [-20, 119, 6], [-11, 123, 3], [-8, 131, -3], [-9, 140, -5], [-11, 154, 0], [-14, 172, 0],
+  ])
+  const a = beside(middle, 2.9), b = beside(middle, -2.9), [down, up] = a[0][0] > b[0][0] ? [a, b] : [b, a]
+  const loaded = TIED_OFF_MUNTER.slice(0, out).map(([x, y, z]): P3 => [x, y === 150 ? 260 : y, z])
+  return [...loaded, ...down, [-12, 178, 0], [-15, 181, 0], [-18, 178, 0], ...up.reverse(), ...TIED_OFF_MUNTER.slice(back + 1)]
+})()
 /** Girth hitch: the crosspiece comes from behind the bar and lies in front of both strands. */
 const GIRTH: P3[] = [
   [-3.2, 70, 0], [-3.2, 30, 0], [-3.2, 14, 3], [-3.2, 0, 6], [-5, -7, 0], [-10, 0, -6], [-12, 9, -3], [-8, 16, 5], [0, 18, 10], [8, 16, 5],
@@ -286,6 +300,7 @@ export const LOOSE: Record<string, Loose> = {
   'clove-hitch': { strands: [CLOVE], bar: 3.4, zoom: 1.3, depth: 1.3, keep: [12, 12] },
   'double-munter': { strands: [DOUBLE_MUNTER], bar: 3.4, zoom: 1.3, depth: 1.3, keep: [12, 12] },
   'munter-tied-off': { strands: [TIED_OFF_MUNTER], bar: 3.4, zoom: 1.3, depth: 1.3, keep: [12, 12], taut: 24, peg: { x: 0, y: 0, r: 0, out: [0, 1] }, reach: 42, pegs: [{ x: -18, y: 74, r: 5, from: [-18, 92] }] },
+  'munter-mule-overhand': { strands: [MULE_OVERHAND], bar: 3.4, zoom: 1.3, depth: 1.3, keep: [12, 12], taut: 24, peg: { x: 0, y: 0, r: 0, out: [0, 1] }, reach: 66, pegs: [{ x: -16, y: 100, r: 5, from: [-15, 173] }] },
   'girth-hitch': { strands: [GIRTH], bar: 3.4, zoom: 1.3, depth: 1.3, keep: [12, 12] },
   halterbund: { strands: HALTERBUND, taut: 26, stiff: 0.06, peg: { x: 0, y: 0, r: 0, out: [0, 1] }, reach: 62, bar: 4.6, zoom: 1.3, depth: 1.3, keep: [12, 12] },
   'double-eight-loops': {
