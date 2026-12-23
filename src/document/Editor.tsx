@@ -370,6 +370,7 @@ function WordsField({ label, value, doc, onChange, area, keyName, refs }: { labe
         <button aria-label="Italic" title="Italic (Ctrl+I): *text*" onClick={() => emphasize('em')}><em>I</em></button>
         <span className="hint">**bold**, *italic*</span>
       </div>
+      <p className="hint">Web addresses become links; [text](https://…) makes the text one.</p>
       <RefPicker s={s} onInsert={insert} />
     </>
   )
@@ -584,7 +585,22 @@ function BlockPanel({ b, s, onEditDrawing, onOpenDoc }: { b: Block; s: DocState;
       }
       case 'table': return <TableEditor b={b} doc={doc} put={put} />
       case 'equipment': return <p className="hint">Lists the equipment of every drawing in the document.</p>
-      case 'contents': return <p className="hint">Lists the sections and subsections, in order; in a handbook its parts, modules, chapters and their sections.</p>
+      case 'contents': {
+        const levels = doc.kind === 'handbook' ? ['Chapters', 'Chapters and sections', 'Chapters, sections and subsections'] : ['Sections', 'Sections and subsections', 'Headings of all levels']
+        return (
+          <>
+            <Field label="Lists">
+              <select value={b.depth ?? 2} onChange={(e) => {
+                const depth = Number(e.target.value)
+                put(() => ({ type: 'contents', id: b.id, ...(depth === 1 || depth === 3 ? { depth } : {}) }))
+              }}>
+                {levels.map((l, i) => <option key={l} value={i + 1}>{l}</option>)}
+              </select>
+            </Field>
+            <p className="hint">{doc.kind === 'handbook' ? 'Parts and modules are always listed. ' : ''}In the PDF and the web page, each entry leads to its place.</p>
+          </>
+        )
+      }
       case 'revisions': return <p className="hint">Lists the document's releases: number, date, who approved it and what changed. Approve the document to add one.</p>
       case 'pageBreak': return <p className="hint">The next block starts on a new page when printed.</p>
       case 'include': {

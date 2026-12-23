@@ -275,6 +275,9 @@ h2:first-child { margin-top: 0; }
 .paper .doc-table td, .paper .doc-table td:first-child, .paper .doc-table td:last-child { width: auto; font-weight: 400; color: inherit; }
 .paper .doc-table.split { table-layout: fixed; overflow-wrap: break-word; }
 .paper .doc-table.split td { border-top: 0; border-bottom: 0.2mm solid var(--line); }
+.paper a { color: inherit; text-decoration: none; }
+.paper a.link { text-decoration: underline; text-decoration-thickness: 0.2mm; text-underline-offset: 0.5mm; overflow-wrap: anywhere; }
+.piece { scroll-margin-top: 14mm; }
 .paper strong { font-weight: 600; }
 .paper .revisions h2 { margin-bottom: 2mm; }
 .chapter-no { display: inline-block; min-width: 9mm; margin-right: 2mm; color: var(--doc-accent); }
@@ -289,11 +292,13 @@ h2:first-child { margin-top: 0; }
 .paper .parts td.where, .paper .parts th.where { width: 22mm; text-align: right; color: var(--soft); font-weight: 400; font-size: 9pt; }
 .paper .parts thead td, .paper .parts thead th { border-top: 0; padding-bottom: 0; }
 .contents ol { list-style: none; margin: 0; padding: 0; }
-.contents li { display: flex; justify-content: space-between; gap: 4mm; padding: 0.8mm 0; border-top: 0.2mm solid var(--line); }
+.contents li > a { display: flex; justify-content: space-between; gap: 4mm; }
+.contents li { padding: 0.8mm 0; border-top: 0.2mm solid var(--line); }
 .contents li.part, .contents li.module { margin-top: 3mm; font-weight: 600; }
 .contents li.part { font-size: 1.15em; border-top: 0.5mm solid var(--doc-accent); }
 .contents li.part .chapter-no, .contents li.module .chapter-no { margin-right: 3mm; }
 .contents li.level-2 { padding-left: 6mm; color: var(--soft); }
+.contents li.level-3 { padding-left: 12mm; color: var(--soft); }
 .page-break { margin-top: 3mm; border-top: 0.3mm dashed var(--line); text-align: center; height: 0; }
 .page-break span { position: relative; top: -2.2mm; padding: 0 2mm; background: #fff; color: var(--soft); font-size: 8pt; }
 .missing { display: grid; place-items: center; min-height: 30mm; border: 0.3mm dashed var(--red); color: var(--red); }

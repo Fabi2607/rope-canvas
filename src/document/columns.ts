@@ -15,7 +15,8 @@ export function columnWidths(rows: string[][]): number[] {
     of(r[j] ?? '').map((x) => x.length * (i ? 1 : 1.1)))))
   const most = longest((t) => t.split('\n'))
   // Where a browser may break a line: at spaces, after hyphens, at zero-width spaces.
-  const words = (t: string) => t.split(/[\s\u200b]+|(?<=-)/)
+  // A web address breaks anywhere.
+  const words = (t: string) => t.split(/[\s\u200b]+|(?<=-)/).map((w) => w.slice(0, 30))
   const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0)
   // Short entries, such as "120 min", stay on one line where there is room.
   const whole = longest((t) => t.split('\n').flatMap((l) => (l.length <= SHORT ? [l] : words(l))))
