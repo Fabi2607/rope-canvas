@@ -108,6 +108,8 @@ h2:first-child { margin-top: 0; }
 .load-panel details ul { margin: 6px 0 0; padding-left: 18px; color: var(--soft); }
 .forces text { font-weight: 600; font-variant-numeric: tabular-nums; }
 .forces .pull path { fill: none; stroke: #6a2c91; stroke-linecap: round; stroke-linejoin: round; }
+.forces .moves { fill: #fff; stroke: #6a2c91; stroke-linejoin: round; }
+.forces .lead { fill: #56616c; stroke: #56616c; }
 .forces .tag rect { fill: #fff; stroke: #6a2c91; }
 .forces .tag text { fill: #4a1b68; }
 .forces .tag.line rect { stroke: #56616c; }

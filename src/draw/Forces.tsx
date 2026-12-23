@@ -1,55 +1,71 @@
+import { useMemo } from 'react'
 import { textWidth, unit, type Box } from '../model/geometry'
 import type { Lang, Vec } from '../model/types'
 import { LEAST, type Loads } from '../simulation/loads'
+import { H, placer, type Line, type Spot } from './labels'
 
 export const kN = (f: number, lang: Lang = 'en') => {
   const n = f < 0.995 ? f.toFixed(2) : f < 9.95 ? f.toFixed(1) : String(Math.round(f))
   return `${lang === 'de' ? n.replace('.', ',') : n} kN`
 }
+/** An acceleration, in m/s². */
+export const speedUp = (a: number, lang: Lang = 'en') => `${lang === 'de' ? a.toFixed(1).replace('.', ',') : a.toFixed(1)} m/s²`
 /** An end of a rope that is held by hand. */
 const END: Record<Lang, string> = { en: 'End', de: 'Ende' }
 
-interface Tag { key: string; at: Vec; text: string; line: boolean }
-const H = 18
-/** Moves labels off each other, in screen pixels: each goes to the nearest free place. */
-function spread(tags: (Tag & { w: number })[]): (Tag & { w: number })[] {
-  const out: (Tag & { w: number })[] = []
-  for (const t of tags) {
-    const free = (p: Vec) => out.every((o) => Math.abs(o.at.x - p.x) >= (o.w + t.w) / 2 + 3 || Math.abs(o.at.y - p.y) >= H + 3)
-    const places = Array.from({ length: 13 }, (_, r) => (r ? [0, 1, 2, 3, 4, 5, 6, 7].map((k) => ({ x: t.at.x + Math.cos((k * Math.PI) / 4) * r * 12, y: t.at.y + Math.sin((k * Math.PI) / 4) * r * 12 })) : [t.at])).flat()
-    out.push({ ...t, at: places.find(free) ?? t.at })
-  }
-  return out
+interface Tag { key: string; at: Vec; w: number; text: string; line: boolean; to?: Vec }
+const wide = (text: string) => textWidth(text, 12) + 14
+/** How far the middle of a label lies from a line in direction `d` that it stands beside or behind. */
+const reach = (w: number, d: Vec) => Math.min(w / 2 / Math.max(Math.abs(d.x), 1e-6), H / 2 / Math.max(Math.abs(d.y), 1e-6))
+
+/** How far it has to stand to the side of a line that goes on, so that no corner touches it. */
+const clear = (w: number, side: Vec) => (Math.abs(side.x) * w + Math.abs(side.y) * H) / 2
+
+/** Where an arrow of length `l` that pulls at a point may stand: to either side of it, with its label behind it, beside it or before it. */
+function besides(at: Vec, d: Vec, l: number, w: number, near: number): (Spot & { from: Vec; tip: Vec })[] {
+  return [1, -1].flatMap((s) => [near, near + 22, near + 50].flatMap((far, k) => {
+    const side = { x: -d.y * s, y: d.x * s }, from = { x: at.x + side.x * far, y: at.y + side.y * far }, on = (t: number, out = 0) => ({ x: from.x + d.x * t + side.x * out, y: from.y + d.y * t + side.y * out }), out = 14 + clear(w, side)
+    const labels = [on(-reach(w, d) - 5), on(l / 2, out), on(0, out), on(l, out), on(l + reach(w, d) + 7)]
+    return labels.map((p, n) => ({ from, tip: on(l), arrow: [from, on(l)] as [Vec, Vec], label: { at: p, w }, cost: (s < 0 ? 0.2 : 0) + k * 0.7 + [0, 0.1, 0.3, 0.3, 0.8][n] }))
+  }))
+}
+/** Where the label of a stretch of rope may stand: along it, and beside it. */
+function onRope(a: Vec, b: Vec, w: number): Spot[] {
+  const l = Math.hypot(b.x - a.x, b.y - a.y), d = l > 1e-6 ? { x: (b.x - a.x) / l, y: (b.y - a.y) / l } : { x: 0, y: 1 }, n = { x: -d.y, y: d.x }, beside = reach(w, n) + 6
+  return [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9].flatMap((t) => [0, beside, -beside, beside + 24, -beside - 24, beside + 60, -beside - 60].map((out) => ({
+    ...(out && { to: { x: a.x + d.x * l * t, y: a.y + d.y * l * t } }),
+    label: { at: { x: a.x + d.x * l * t + n.x * out, y: a.y + d.y * l * t + n.y * out }, w }, cost: Math.abs(t - 0.5) * 1.5 + (out ? 0.8 + (Math.abs(out) - beside) / 20 : 0),
+  })))
 }
 
 type Marks = ReturnType<typeof marksOf>
 /**
- * Arrows for the pull on everything firm, and the tension of each stretch of rope, in screen pixels of the size `px`.
+ * Arrows for the pull on everything firm, wide ones for what would set a load moving, and the tension of each stretch of rope, in screen pixels of the size `px`.
  * They lie where the system hangs under load, or with `drawn` where it is drawn.
  */
 export function marksOf(loads: Loads, px: number, drawn = false, lang: Lang = 'en') {
-  if (!loads.settled) return { arrows: [], tags: [] }
-  const arrows = loads.reactions.map((r) => {
-    const at = drawn ? r.drawn : r.at
-    const f = Math.hypot(r.force.x, r.force.y), d = unit(r.force), l = 34 + 30 * Math.min(1, f / 6), side = { x: -d.y, y: d.x }
-    // Beside the point, so that the arrow does not cover what hangs there.
-    const from = { x: at.x / px + side.x * 26, y: at.y / px + side.y * 26 }, tip = { x: from.x + d.x * l, y: from.y + d.y * l }
-    return { r, f, d, side, from, tip }
-  })
-  const tags = spread([
-    ...arrows.map(({ r, f, from, d }, i): Tag => { const text = `${r.kind === 'end' ? `${END[lang]} ` : ''}${kN(f, lang)}`, back = Math.min((textWidth(text, 12) / 2 + 7) / Math.max(Math.abs(d.x), 1e-6), H / 2 / Math.max(Math.abs(d.y), 1e-6)) + 5; return { key: `r${i}`, at: { x: from.x - d.x * back, y: from.y - d.y * back }, text, line: false } }),
-    ...loads.runs.flatMap((r) => r.parts).filter((p) => p.tension > LEAST).map((p, i): Tag => {
-      // On a short stretch the label goes beside it, so that it does not cover what is tied there.
-      const at = drawn ? p.drawn : p.at, text = kN(p.tension, lang), short = p.length < 70 * px
-      return { key: `t${i}`, at: { x: at.x / px + (short ? textWidth(text, 12) / 2 + 32 : 0), y: at.y / px }, text, line: true }
-    }),
-  ].map((t) => ({ ...t, w: textWidth(t.text, 12) + 14 })))
-  return { arrows, tags }
+  if (!loads.settled) return { arrows: [], tags: [], moves: [] }
+  const toPx = (p: Vec) => ({ x: p.x / px, y: p.y / px }), tags: Tag[] = []
+  const lines = loads.runs.map((r): Line => ({ rope: r.rope, points: (drawn ? r.drawn : r.line).map(toPx) }))
+  const place = placer((drawn ? loads.drawn : loads.items).filter((i) => !i.ghost), lines, px)
+  const arrow = (key: string, at: Vec, force: Vec, l: number, text: string, near: number) => {
+    const d = unit(force), w = wide(text), spots = besides(toPx(at), d, l, w, near), { from, tip, label } = place(spots) as (typeof spots)[number]
+    tags.push({ key, at: label.at, w, text, line: false })
+    return { from, tip, d, side: { x: -d.y, y: d.x }, l }
+  }
+  const size = (v: Vec) => Math.hypot(v.x, v.y)
+  const arrows = loads.reactions.map((r, i) => arrow(`r${i}`, drawn ? r.drawn : r.at, r.force, 34 + 30 * Math.min(1, size(r.force) / 6), `${r.kind === 'end' ? `${END[lang]} ` : ''}${kN(size(r.force), lang)}`, 26))
+  const moves = loads.moving.map((m, i) => arrow(`m${i}`, drawn ? m.drawn : m.at, m.force, 38 + 30 * Math.min(1, m.acceleration / 9.81), `${kN(size(m.force), lang)}, ${speedUp(m.acceleration, lang)}`, 46))
+  // Short stretches first: they have the least choice.
+  loads.runs.flatMap((r, i) => r.parts.filter((p) => p.tension > LEAST).map((p) => ({ rope: r.rope, p, a: lines[i].points[p.from], b: lines[i].points[p.from + 1], key: `t${i}-${p.from}` })))
+    .sort((x, y) => x.p.length - y.p.length)
+    .forEach(({ rope, p, a, b, key }) => { const text = kN(p.tension, lang), w = wide(text); const { label, to } = place(onRope(a, b, w), rope); tags.push({ key, at: label.at, w, text, line: true, to }) })
+  return { arrows, tags, moves }
 }
 
 /** The room that forces take in the drawing. */
-export function forcesBox({ arrows, tags }: Marks, px: number): Box | null {
-  const x = [...arrows.flatMap((a) => [a.from.x, a.tip.x]), ...tags.flatMap((t) => [t.at.x - t.w / 2, t.at.x + t.w / 2])], y = [...arrows.flatMap((a) => [a.from.y, a.tip.y]), ...tags.flatMap((t) => [t.at.y - H / 2, t.at.y + H / 2])]
+export function forcesBox({ arrows, tags, moves }: Marks, px: number): Box | null {
+  const x = [...[...arrows, ...moves].flatMap((a) => [a.from.x, a.tip.x]), ...tags.flatMap((t) => [t.at.x - t.w / 2, t.at.x + t.w / 2])], y = [...[...arrows, ...moves].flatMap((a) => [a.from.y, a.tip.y]), ...tags.flatMap((t) => [t.at.y - H / 2, t.at.y + H / 2])]
   if (!x.length) return null
   const PAD = 10, [x0, y0] = [Math.min(...x) - PAD, Math.min(...y) - PAD]
   return { x: x0 * px, y: y0 * px, w: (Math.max(...x) + PAD - x0) * px, h: (Math.max(...y) + PAD - y0) * px }
@@ -57,12 +73,17 @@ export function forcesBox({ arrows, tags }: Marks, px: number): Box | null {
 
 /** The forces, drawn over a figure or the canvas. */
 export function Forces({ loads, px, drawn, lang }: { loads: Loads; px: number; drawn?: boolean; lang?: Lang }) {
-  const { arrows, tags } = marksOf(loads, px, drawn, lang)
+  const { arrows, tags, moves } = useMemo(() => marksOf(loads, px, drawn, lang), [loads, px, drawn, lang])
   return (
     <g className="forces" pointerEvents="none" transform={`scale(${px})`}>
       {arrows.map(({ from, tip, d, side }, i) => (
         <g key={i} className="pull"><path strokeWidth={3.5} d={`M${from.x} ${from.y}L${tip.x} ${tip.y}M${tip.x - d.x * 9 + side.x * 7} ${tip.y - d.y * 9 + side.y * 7}L${tip.x} ${tip.y}L${tip.x - d.x * 9 - side.x * 7} ${tip.y - d.y * 9 - side.y * 7}`} /></g>
       ))}
+      {moves.map(({ from, d, side, l }, i) => {
+        const p = (along: number, across: number) => `${from.x + d.x * along + side.x * across} ${from.y + d.y * along + side.y * across}`
+        return <path key={i} className="moves" strokeWidth={2} d={`M${p(0, -5)}L${p(l - 16, -5)}L${p(l - 16, -12)}L${p(l, 0)}L${p(l - 16, 12)}L${p(l - 16, 5)}L${p(0, 5)}Z`} />
+      })}
+      {tags.map((t) => t.to && <path key={`${t.key} to`} className="lead" strokeWidth={1.2} d={`M${t.at.x} ${t.at.y}L${t.to.x} ${t.to.y}m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0`} />)}
       {tags.map((t) => (
         <g key={t.key} className={`tag ${t.line ? 'line' : ''}`} transform={`translate(${t.at.x} ${t.at.y})`}>
           <rect x={-t.w / 2} y={-H / 2} width={t.w} height={H} rx={4} strokeWidth={1.2} /><text fontSize={12} dy={4.2} textAnchor="middle">{t.text}</text>

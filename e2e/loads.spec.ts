@@ -40,10 +40,21 @@ test('pulls on a haul without moving it', async ({ page }) => {
   await panel.getByLabel('Pulls with (kN)').fill('1.5')
   await panel.getByRole('button', { name: 'Overview' }).click()
   await expect(panel.getByRole('status')).toContainText('pulls the load on along its path')
+  // What is left over would set the stretcher and its attendant moving.
+  await expect(panel.getByRole('row').filter({ hasText: 'Stretcher with bridle' })).toContainText('m/s²')
+  await expect(page.locator('.forces .moves')).toHaveCount(2)
+  // The forces go with the drawing: as it is, or under load.
+  const written = () => page.locator('.forces .tag').evaluateAll((all) => all.map((t) => t.getAttribute('transform')).join())
+  const hanging = await written()
+  await panel.getByLabel('Show the system under load').uncheck()
+  expect(await written()).not.toBe(hanging)
+  await panel.getByLabel('Show the system under load').check()
+  expect(await written()).toBe(hanging)
   expect(Math.abs((await stretcher.boundingBox())!.y - before.y)).toBeLessThan(15)
   // Letting go leaves it to the progress capture.
   await panel.getByRole('button', { name: 'capture' }).click()
   await expect(panel.getByRole('status')).toContainText('the progress capture holds it')
+  await expect(page.locator('.forces .moves')).toHaveCount(0)
   await panel.getByRole('button', { name: 'Hold instead' }).click()
   await expect(panel.getByRole('status')).toHaveCount(0)
 })

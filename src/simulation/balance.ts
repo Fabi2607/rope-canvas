@@ -12,7 +12,7 @@ import { placeAt, settle, type Rest } from './solve'
 /** So much rope is let through, in the lengths of the drawing. */
 const BIT = 1
 /** What comes to rest by itself within this way is left to do so, such as a sling that finds its middle. */
-const NEAR = 60
+export const NEAR = 60
 
 export interface Lock { run: number; pass: number }
 /** A way for loads to run, with the states a little rope to either side of the one drawn. */

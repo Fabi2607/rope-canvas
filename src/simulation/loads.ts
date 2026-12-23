@@ -1,20 +1,26 @@
-import { add, dist, itemsBox, mid, mul, resolveNodes, sub, wheelSide } from '../model/geometry'
+import { add, dist, itemsBox, mul, resolveNodes, sub, wheelSide } from '../model/geometry'
 import { stretchAt } from '../model/stretch'
 import type { Item, Rope, Vec } from '../model/types'
-import { pullOn, type Balance, type Haul, type Pulled } from './haul'
-import { massOf, type Place } from './network'
-import { placeAt } from './solve'
+import { NONE, pullOn, type Balance, type Haul, type Pulled } from './haul'
+import { GRAVITY, massOf, type Place } from './network'
+import { placeAt, unsupported } from './solve'
 
 /** A force on something firm: an anchor, a person on the ground, an edge, or an end held by hand. */
 export interface Reaction { kind: 'gear' | 'end' | 'edge'; /** The gear, or the rope. */ id: string; /** At rest. */ at: Vec; /** As drawn. */ drawn: Vec; /** The pull on it, in kN. */ force: Vec }
-export interface RunLoad { rope: string; /** The highest along it, in kN. */ tension: number; /** Where friction makes it differ, each tension once, and where its label goes. */ parts: { tension: number; at: Vec; /** As drawn. */ drawn: Vec; length: number }[]; /** Per cent. */ stretch: number; /** Unstretched, in the lengths of the drawing. */ length: number; /** Its line at rest. */ line: Vec[] }
+export interface RunLoad { rope: string; /** The highest along it, in kN. */ tension: number; /** Where friction makes it differ, each tension once, with the longest stretch that has it. */ parts: { tension: number; /** The stretch of its line: from this point to the next. */ from: number; length: number }[]; /** Per cent. */ stretch: number; /** Unstretched, in the lengths of the drawing. */ length: number; /** Its line at rest. */ line: Vec[]; /** As drawn. */ drawn: Vec[] }
+/** A load that is not in balance, as it begins to move. */
+export interface Motion { id: string; /** At rest. */ at: Vec; /** As drawn. */ drawn: Vec; /** What all forces on it add up to, in kN: its mass times its acceleration. */ force: Vec; /** In m/s². */ acceleration: number }
 export interface Loads {
   reactions: Reaction[]
+  /** Loads that would speed up, though they are shown held back. */
+  moving: Motion[]
   runs: RunLoad[]
   /** The force that goes through a piece of gear, in kN: the largest at any of its ports. */
   through: Map<string, number>
   /** The drawing at rest, with every rope as long as it is under load. */
   items: Item[]
+  /** The drawing as it is. */
+  drawn: Item[]
   /** Loads that nothing holds. */
   falling: string[]
   /** For whoever holds a rope that carries something: the pulls that hold and raise it. */
@@ -37,7 +43,7 @@ const size = (v: Vec) => Math.hypot(v.x, v.y)
 
 export function loadsOf(items: Item[]): Loads {
   const box = itemsBox(items) ?? { x: 0, y: 0, w: 0, h: 0 }
-  const { net, rest, hauls, balances, pulled, ignored } = pullOn(items, Math.max(600, 1.5 * Math.hypot(box.w, box.h)))
+  const { net, rest, hauls, balances, pulled, ignored, held: paths } = pullOn(items, Math.max(600, 1.5 * Math.hypot(box.w, box.h)))
   const where = (p: Place): Vec => placeAt(net, rest, p), still = { moves: net.bodies.map(() => ({ x: 0, y: 0, turn: 0 })) }, asDrawn = (p: Place): Vec => placeAt(net, still, p)
 
   // The forces on each piece of gear, by the place they act on, and on each firm point.
@@ -53,11 +59,11 @@ export function loadsOf(items: Item[]): Loads {
     // Stretches with nearly the same tension share a label, on the longest of them.
     const parts: (RunLoad['parts'][number] & { first: number })[] = []
     ts.forEach((tension, i) => {
-      const at = mid(line[i], line[i + 1]), drawn = mid(asDrawn(r.places[i]), asDrawn(r.places[i + 1])), own = parts.at(-1)
-      if (!own || Math.abs(own.first - tension) > 0.03 * Math.max(own.first, tension)) parts.push({ tension, at, drawn, length: ls[i], first: tension })
-      else if (ls[i] > own.length) Object.assign(own, { tension, at, drawn, length: ls[i] })
+      const own = parts.at(-1)
+      if (!own || Math.abs(own.first - tension) > 0.03 * Math.max(own.first, tension)) parts.push({ tension, from: i, length: ls[i], first: tension })
+      else if (ls[i] > own.length) Object.assign(own, { tension, from: i, length: ls[i] })
     })
-    return { rope: r.rope.id, tension: Math.max(...ts), parts: parts.map(({ tension, at, drawn, length }) => ({ tension, at, drawn, length })), stretch: whole ? ts.reduce((a, t, i) => a + stretchAt(r.give, t) * ls[i], 0) / whole : 0, length: r.length, line }
+    return { rope: r.rope.id, tension: Math.max(...ts), parts: parts.map(({ tension, from, length }) => ({ tension, from, length })), stretch: whole ? ts.reduce((a, t, i) => a + stretchAt(r.give, t) * ls[i], 0) / whole : 0, length: r.length, line, drawn: r.places.map(asDrawn) }
   })
 
   const reactions: Reaction[] = [
@@ -68,6 +74,19 @@ export function loadsOf(items: Item[]): Loads {
     }),
     ...net.holds.map((h, k): Reaction => ({ kind: h.kind, id: h.rope, at: h.at, drawn: h.at, force: held[k] })),
   ].filter((r) => size(r.force) > LEAST)
+
+  // A hold is shared among the loads by weight and way, as they would speed up together. So what it keeps back at each is
+  // the force that would set it moving, with the ropes pulling as they do in that moment.
+  const drive = net.bodies.map(() => ({ x: 0, y: 0 }))
+  if (rest.settled) paths.forEach((path, k) => { if (Math.abs(rest.surplus[k] ?? 0) > 2 * NONE) for (const w of path) drive[w.body] = add(drive[w.body], mul(w.way, rest.surplus[k])) })
+  // What hangs on something that nothing holds falls with it. What is tied to nothing at all is only drawn there.
+  const tied = new Set([...net.joints.flatMap((j) => [j.a, j.b]), ...net.runs.flatMap((r) => r.places)].map((p) => p.body))
+  for (const i of unsupported(net)) if (tied.has(i)) drive[i] = { x: 0, y: net.bodies[i].weight }
+  const most = Math.max(...drive.map(size), 0)
+  const moving = net.bodies.flatMap((b, i): Motion[] => {
+    const f = size(drive[i]), centre = { body: i, at: b.centre }
+    return b.weight && !b.gear.load?.jammed && f > LEAST && f > 0.02 * most ? [{ id: b.gear.id, at: where(centre), drawn: asDrawn(centre), force: drive[i], acceleration: (f / b.weight) * GRAVITY }] : []
+  })
 
   const moved = new Map(net.bodies.map((b, i) => [b.gear.id, { ...b.gear, ...where({ body: i, at: { x: 0, y: 0 } }), rot: b.gear.rot + (rest.moves[i].turn * 180) / Math.PI }]))
   /** For each rope, which of its points are left at rest. */
@@ -89,8 +108,9 @@ export function loadsOf(items: Item[]): Loads {
     return { ...rope, nodes: rope.nodes.map((n, k) => (k === 0 || k === now.length - 1 || !now[k].r || now[k].way || wheelSide(now, k) === wheelSide(before, keep[k]) ? n : { ...n, flip: !n.flip })) }
   }
   return {
-    reactions, runs, hauls, balances, pulled, ignored, settled: rest.settled,
+    reactions, moving, runs, hauls, balances, pulled, ignored, settled: rest.settled,
     through: new Map(net.bodies.map((b, i) => [b.gear.id, Math.max(0, ...[...on[i].values()].map((x) => size(x.force)))])),
+    drawn: items,
     items: atRest.map((i, k) => (i.type === 'rope' && kept.has(i.id) ? onItsSide(i, items[k] as Rope) : i)),
     falling: net.bodies.filter((b, i) => rest.falling.has(i) && b.weight > 0).map((b) => b.gear.id),
     mass: net.bodies.filter((b, i) => !b.fixed && !rest.falling.has(i)).reduce((m, b) => m + massOf(b.gear), 0),

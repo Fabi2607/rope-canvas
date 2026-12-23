@@ -1,5 +1,5 @@
 import { dist, sub } from '../model/geometry'
-import { linesAt, longOf, swingsOf } from './balance'
+import { NEAR, linesAt, longOf, swingsOf } from './balance'
 import { networkOf, type Hand, type Network } from './network'
 import { placeAt, settle, type Rest, type Way } from './solve'
 import { stretchAt } from '../model/stretch'
@@ -15,7 +15,7 @@ import type { Gear, Item } from '../model/types'
  */
 
 /** Forces below this are none, in kN. */
-const NONE = 0.005
+export const NONE = 0.005
 /** So much rope is taken in and let out, in the lengths of the drawing. */
 const BIT = 1
 
@@ -48,7 +48,7 @@ export interface Balance {
   /** In kN, what is left over once friction has taken its part. */
   surplus: number
 }
-export interface Outcome { balances: Balance[]; net: Network; rest: Rest; hauls: Haul[]; pulled?: Pulled; /** Pulls that were taken as held, as only one can be shown. */ ignored: Hand[] }
+export interface Outcome { balances: Balance[]; net: Network; rest: Rest; hauls: Haul[]; pulled?: Pulled; /** Pulls that were taken as held, as only one can be shown. */ ignored: Hand[]; /** The paths along which loads are held back, in the order of `rest.surplus`. */ held: Way[][] }
 
 interface Path { way: Way[]; /** For each run, which way rope runs past each place between its ends: 1 towards the last. */ flow: number[][] }
 type Raising = { raising: number }
@@ -87,7 +87,7 @@ export function pullOn(items: Item[], limit: number): Outcome {
   // What balances over a pulley is held along its path from the start, or it would run to the end.
   const swings = swingsOf(net, limit).flatMap((s) => { const path = pathFrom(net, s.at, s.more, s.less); return path ? [{ ...s, path, raising: 0 }] : [] }), base = swings.map((s) => s.path.way)
   const still = settle(net, limit, { paths: base }, swings.length ? { ...swings[0].at, surplus: [], tension: [] } : undefined)
-  if (!still.settled) return { net, rest: still, hauls: [], ignored: [], balances: [] }
+  if (!still.settled) return { net, rest: still, hauls: [], ignored: [], balances: [], held: [] }
   const caughtBy = (path: Path) => new Set(net.runs.flatMap((r, i) => r.passes.flatMap((p, k) => (p.stops && path.flow[i][k] ? [p.stops] : []))))
   const gripped = (ids: Set<string>) => items.map((i) => (i.type === 'gear' && ids.has(i.id) ? ({ ...i, load: { ...i.load, grip: true } } as Gear) : i))
   for (const s of swings) {
@@ -100,11 +100,27 @@ export function pullOn(items: Item[], limit: number): Outcome {
   const lines = at(still)
   const inHand = (h: Hand) => { const t = still.tension[h.run]; return t[h.last ? t.length - 1 : 0] }
 
-  /** What moves when rope is taken in at a hand. */
+  /**
+   * Whether a hand holds up nothing: the loads stay close by when it lets go, and also when it pulls as it is told. Then
+   * ropes only stretch, as when someone pulls on the tail below a load that hangs from an anchor, and nothing travels
+   * that would have to be held back.
+   */
+  const holdsNothing = (h: Hand, more: Rest, less: Rest): boolean => {
+    const tight = (rest: Rest) => { const t = rest.tension[h.run]; return t[h.last ? t.length - 1 : 0] }
+    // Where a load travels, the tension hardly changes with a little rope.
+    if (((tight(more) - tight(less)) / (2 * BIT)) * NEAR < tight(more)) return false
+    return [...new Set([0, h.pull ?? 0])].every((force) => {
+      const rest = settle(net, limit, { pulled: new Map([[h.run, force]]), paths: base }, still)
+      if (!rest.settled || rest.falling.size > still.falling.size) return false
+      const most = (r: Rest, i: number) => stretchAt(net.runs[i].give, Math.max(...r.tension[i])), longer = net.runs.reduce((s, r, i) => s + (r.length * Math.max(0, most(rest, i) - most(still, i))) / 100, 0)
+      return net.bodies.every((b, i) => !b.weight || Math.hypot(rest.moves[i].x - still.moves[i].x, rest.moves[i].y - still.moves[i].y) < NEAR + longer)
+    })
+  }
+  /** What moves when rope is taken in at a hand, if a load travels then. */
   const pathOf = (h: Hand): Path | null => {
     const taut = sum(lines[h.run]) / (1 + stretchAt(net.runs[h.run].give, Math.max(inHand(h), 1e-4)) / 100)
     const [more, less] = [BIT, -BIT].map((d) => settle(net, limit, { lengths: new Map([[h.run, taut - d]]), paths: base }, still))
-    if (!more.settled || !less.settled) return null
+    if (!more.settled || !less.settled || holdsNothing(h, more, less)) return null
     return pathFrom(net, still, more, less, h)
   }
 
@@ -210,21 +226,21 @@ export function pullOn(items: Item[], limit: number): Outcome {
     return { hand, captured, holds: captured ? 0 : balance(hand, path, { raising: -1 }), raises: balance(hand, path, { raising: 1 }) }
   })
   const [active, ...others] = [...paths].filter(([h]) => h.pull !== undefined), ignored = others.map(([h]) => h)
-  if (!active) return { balances, net, rest: idle.size ? settleIn(idle).rest : settled.rest, hauls, ignored }
+  if (!active) return { held: base, balances, net, rest: idle.size ? settleIn(idle).rest : settled.rest, hauls, ignored }
 
-  const [hand, path] = active, force = hand.pull!
+  const [hand, path] = active, force = hand.pull!, along = [...base, path.way]
   const up = pull(hand, path, { raising: 1 }, force)
-  if (over(up) > -NONE || !up.settled) return { balances, net, rest: up, hauls, ignored, pulled: { hand, force, does: over(up) > 2 * NONE ? 'raises' : 'stays', surplus: over(up), ...(over(up) <= 2 * NONE && { by: 'friction' }) } }
+  if (over(up) > -NONE || !up.settled) return { held: along, balances, net, rest: up, hauls, ignored, pulled: { hand, force, does: over(up) > 2 * NONE ? 'raises' : 'stays', surplus: over(up), ...(over(up) <= 2 * NONE && { by: 'friction' }) } }
   const caught = caughtBy(path)
   if (caught.size) {
     // The capture holds the rope: what is behind it hangs there, whatever the pull.
     const held = networkOf(gripped(caught))
     const own = held.hands.filter((h) => h.id === hand.id), mine = own.find((h) => h.last === hand.last && h.rope === hand.rope && held.runs[h.run].places.some((p) => p.body !== undefined && !held.bodies[p.body].fixed)) ?? own[0]
     const rest = settle(held, limit, { pulled: new Map(mine ? [[mine.run, force]] : []), paths: base }, { ...still, tension: [] })
-    return { balances, net: held, rest, hauls, ignored, pulled: { hand, force, does: 'stays', by: 'capture', surplus: 0 } }
+    return { held: base, balances, net: held, rest, hauls, ignored, pulled: { hand, force, does: 'stays', by: 'capture', surplus: 0 } }
   }
   const down = pull(hand, path, { raising: -1 }, force)
-  if (over(down) < NONE) return { balances, net, rest: down, hauls, ignored, pulled: { hand, force, does: over(down) < -2 * NONE ? 'sinks' : 'stays', surplus: over(down), ...(over(down) >= -2 * NONE && { by: 'friction' }) } }
+  if (over(down) < NONE) return { held: along, balances, net, rest: down, hauls, ignored, pulled: { hand, force, does: over(down) < -2 * NONE ? 'sinks' : 'stays', surplus: over(down), ...(over(down) >= -2 * NONE && { by: 'friction' }) } }
   // In between, friction takes just what is needed.
   let [low, high] = [-1, 1], rest = up
   for (let k = 0; k < 14; k++) {
@@ -234,5 +250,5 @@ export function pullOn(items: Item[], limit: number): Outcome {
     if (over(rest) > 0) low = raising
     else high = raising
   }
-  return { balances, net, rest, hauls, ignored, pulled: { hand, force, does: 'stays', by: 'friction', surplus: 0 } }
+  return { held: along, balances, net, rest, hauls, ignored, pulled: { hand, force, does: 'stays', by: 'friction', surplus: 0 } }
 }

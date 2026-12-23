@@ -7,7 +7,7 @@ import { gearType } from '../model/catalog'
 import { loadsIn, type Loads } from '../simulation/loads'
 import type { Hand } from '../simulation/network'
 import { usualStretch, canGrip, canPull, captures, efficiencyOf, grips, isFixed, massOf } from '../simulation/network'
-import { kN } from '../draw/Forces'
+import { kN, speedUp } from '../draw/Forces'
 import { RopeKind } from './RopeKind'
 import { editItem, set, stepOf, useStore } from './store'
 
@@ -115,6 +115,13 @@ function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => 
               : b.by === 'capture' ? 'The progress capture holds it. The drawing does not say which way it lets the rope run.' : 'It stays: friction makes up for the difference in weight.'}
           </div>
         })}
+        {loads.moving.length > 0 && <>
+          <table>
+            <thead><tr><th>Speeds up</th><th>Force</th><th>Acceleration</th></tr></thead>
+            <tbody>{loads.moving.map((m) => <tr key={m.id}><td><Pick id={m.id}>{name(m.id)}</Pick></td><td>{kN(Math.hypot(m.force.x, m.force.y))}</td><td>{speedUp(m.acceleration)}</td></tr>)}</tbody>
+          </table>
+          <p>The wide arrows: what is left over on each load, which would set it moving, as it is let go. The other forces are those of that moment.</p>
+        </>}
         <Pulling loads={loads} name={name} items={items} />
         {loads.reactions.length > 0 && <table>
           <thead><tr><th>Pull on</th><th>Force</th></tr></thead>
@@ -144,11 +151,12 @@ function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => 
 }
 
 function GearLoads({ g, loads, name }: { g: Gear; loads: Loads; name: string }) {
-  const force = loads.reactions.find((r) => r.kind === 'gear' && r.id === g.id), through = loads.through.get(g.id) ?? 0, fixed = isFixed(g), category = gearType(g.kind)?.category
+  const force = loads.reactions.find((r) => r.kind === 'gear' && r.id === g.id), through = loads.through.get(g.id) ?? 0, fixed = isFixed(g), moves = loads.moving.find((m) => m.id === g.id), category = gearType(g.kind)?.category
   return (
     <>
       <h2>{name}</h2>
       {loads.settled && <><p>{fixed ? 'Pull on it' : 'Force through it'}</p><p className="big">{kN(force ? Math.hypot(force.force.x, force.force.y) : fixed ? 0 : through)}</p></>}
+      {moves && <p>Not in balance: {kN(Math.hypot(moves.force.x, moves.force.y))} would speed it up by {speedUp(moves.acceleration)}.</p>}
       <label className="check"><input type="checkbox" checked={fixed} onChange={(e) => change(g, { fixed: e.target.checked }, 'fixed')} />Stands firm, such as an anchor</label>
       {!fixed && <Amount label="Weight" unit="kg" value={g.load?.mass} usual={String(massOf({ ...g, load: undefined }))} limits={LOAD_LIMITS.mass} onChange={(mass) => change(g, { mass }, 'mass')} />}
       {canPull(g) && <Amount label="Pulls with" unit="kN" value={g.load?.pull} usual="holds" limits={LOAD_LIMITS.pull} onChange={(pull) => change(g, { pull }, 'pull')} />}
