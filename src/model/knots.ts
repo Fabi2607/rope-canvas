@@ -166,10 +166,14 @@ export interface Loop {
   id: string
   at: Vec
   /** Where the strands that make the loop turn: most have one. */
-  turns: { strand: number; tip: number }[]
+  turns: Turn[]
   /** One side of it lies behind the connector. */
   threaded: boolean
+  /** Which stretches do, on the connector it is clipped to; without it, those next to the turns. */
+  behind?: Stretch[]
 }
+interface Turn { strand: number; tip: number }
+interface Stretch { strand: number; from: number; to: number }
 
 /** A knot drawn as a symbol, in symbol coordinates. */
 export interface Tied {
@@ -183,16 +187,21 @@ export interface Tied {
   /** Ties it again with its strands led another way, where that takes more than putting them in order. */
   again?: (strands: P3[][], loops: Loop[]) => Tied
 }
-/** Puts stretches of the first strand behind, so that a connector in the loop lies over them and under the rest. */
-const split = (t: Tied, pieces: Piece[], ...stretches: [from: number, to: number][]): Tied => {
-  const part = (p: Piece, from: number, to: number): Piece[] => (to > from ? [{ ...p, from, to, run: runOf(t.strands[0], 0, from, to) }] : [])
-  const front = stretches.reduce((left, [from, to]) => left.flatMap((p) => p.run.strand || p.to <= from || p.from >= to ? [p] : [...part(p, p.from, Math.max(p.from, from)), ...part(p, Math.min(p.to, to), p.to)]), pieces)
-  return { ...t, runs: front.map((p) => p.run), behind: [...t.behind, ...stretches.map(([from, to]) => runOf(t.strands[0], 0, from, to))] }
+/** Puts stretches of strands behind, so that a connector in the loop lies over them and under the rest. */
+const split = (t: Tied, pieces: Piece[], ...stretches: Stretch[]): Tied => {
+  const part = (p: Piece, from: number, to: number): Piece[] => (to > from ? [{ ...p, from, to, run: runOf(t.strands[p.run.strand], p.run.strand, from, to) }] : [])
+  const front = stretches.reduce((left, { strand, from, to }) => left.flatMap((p) => p.run.strand !== strand || p.to <= from || p.from >= to ? [p] : [...part(p, p.from, Math.max(p.from, from)), ...part(p, Math.min(p.to, to), p.to)]), pieces)
+  return { ...t, runs: front.map((p) => p.run), behind: [...t.behind, ...stretches.map(({ strand, from, to }) => runOf(t.strands[strand], strand, from, to))] }
 }
 /** The sides of loops that lie behind what is clipped in. */
-const threads = (loops: Loop[]) => loops.filter((l) => l.threaded).flatMap((l) => l.turns.map(({ tip }): [number, number] => [tip + 1, tip + 9]))
+const threads = (strands: P3[][], loops: Loop[]) => loops.filter((l) => l.threaded).flatMap((l) => l.behind ?? l.turns.map((q): Stretch => (wayBehind(strands, l, q) > 0 ? { strand: q.strand, from: q.tip + 1, to: q.tip + 9 } : { strand: q.strand, from: q.tip - 9, to: q.tip - 1 })))
+/** Which way along the strand its side behind the connector lies: the same side for all turns of a loop. */
+const wayBehind = (strands: P3[][], l: Loop, q: Turn): 1 | -1 => {
+  const side = ({ strand, tip }: Turn) => { const s = strands[strand], a = s[tip - 8], b = s[tip + 8], c = s[tip]; return Math.sign((b[0] - a[0]) * (l.at.y - c[1]) - (b[1] - a[1]) * (l.at.x - c[0])) }
+  return q === l.turns[0] || side(q) === side(l.turns[0]) ? 1 : -1
+}
 const dressed = (strands: P3[][], loops: Loop[] = []): Tied =>
-  split({ strands, runs: [], behind: [], loops }, inOrder(strands), ...threads(loops))
+  split({ strands, runs: [], behind: [], loops }, inOrder(strands), ...threads(strands, loops))
 const tied = (id: string, fn: (p: P3) => P3 = (p) => p, loops?: (strands: P3[][]) => Loop[]): Tied => {
   const strands = KNOT_PATHS[id].map((s) => s.map(fn))
   return dressed(strands, loops?.(strands))
@@ -225,7 +234,7 @@ const round = (strands: P3[][], loose: P3[][], bar: P3[], loops: Loop[] = [], ba
   const behind = (p: Piece) => loose[p.run.strand].some((q, i, s) => i >= p.from && i < p.to && q[1] * s[i + 1][1] < 0 && q[2] < 0)
   const t: Tied = { strands, runs: [], behind: all.filter(behind).map((p) => p.run), loops }
   const end = strands[0].length - 1
-  return split(t, all.filter((p) => !behind(p)), ...threads(loops), ...(back ? [[end - back, end] as [number, number]] : []))
+  return split(t, all.filter((p) => !behind(p)), ...threads(strands, loops), ...(back ? [{ strand: 0, from: end - back, to: end }] : []))
 }
 const BAR: P3[] = Array.from({ length: 41 }, (_, i) => [i * 2 - 40, 0.01, 0])
 /** A hitch round the x axis, placed by `fn` in the symbol. Its loaded strand is the first end. */
@@ -260,7 +269,7 @@ export const TIED = {
   'double-eight': tied('double-eight'), 'flat-overhand': tied('flat-overhand'),
   'bowline-bight': tied('bowline-bight', undefined, ([path]) => {
     const middle = Math.floor(path.length / 2)
-    return [{ id: 'eye', at: { x: 0, y: 0 }, turns: [furthest(path, 0, 1, 0, middle), furthest(path, 0, 1, middle)].map((tip) => ({ strand: 0, tip })), threaded: false }]
+    return [{ id: 'eye', at: { x: 0, y: 0 }, turns: [furthest(path, 0, 1, 0, middle), furthest(path, 0, 1, middle)].map((tip) => ({ strand: 0, tip })), threaded: true }]
   }),
   butterfly: tied('butterfly', ([x, y, z]) => [x, y + 30, z], eyeAtTop({ x: 0, y: -14 })),
   'clove-hitch': hitch('clove-hitch'), 'munter-hitch': hitch('munter-hitch', ([x, y, z]) => [x - 5, y, z]),
@@ -271,7 +280,7 @@ export const TIED = {
   'eight-bend-loop': tied('eight-bend-loop', upright, eyeAtTop({ x: 0, y: 0 })),
   'friction-hitch': cordLoop('friction-hitch'), autoblock: cordLoop('autoblock'),
   'load-sharing-knot': tied('load-sharing-knot', ([x, y, z]) => [y * SHARING.scale, SHARING.eye - x * SHARING.scale, z],
-    (strands) => [{ id: 'eye', at: { x: 0, y: SHARING.eye }, turns: strands.map((path, strand) => ({ strand, tip: furthest(path, 0, 1) })), threaded: false }]),
+    (strands) => [{ id: 'eye', at: { x: 0, y: SHARING.eye }, turns: strands.map((path, strand) => ({ strand, tip: furthest(path, 0, 1) })), threaded: true }]),
 }
 
 /**
@@ -398,18 +407,12 @@ export function withLoops(kind: string, at: Record<string, Vec> | undefined): Ti
 /** Whether a symbol is a hitch, which goes round the bar of a connector. */
 export const isHitch = (kind: string): boolean => !!symbolOf(kind)?.hitch
 
-const bent = new Map<string, Tied>()
 /**
  * A hitch on a bar that is not straight, as at the end of a carabiner. `line` is the centre of the bar in symbol
  * coordinates, from left to right. What goes round the bar follows it; further down, and at its ends, where rope is
  * tied on, the hitch stays as it is.
  */
-export function onLine(kind: string, loops: Record<string, Vec> | undefined, line: Vec[]): Tied | undefined {
-  const t = withLoops(kind, loops)
-  if (!t?.hitch) return t
-  const key = `${kind} ${JSON.stringify(loops ?? 0)} ${line.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}`
-  const known = bent.get(key)
-  if (known) return known
+function onLine(t: Tied, line: Vec[], clip: Clip): Tied {
   const at = line.reduce<number[]>((l, p, i) => [...l, i ? l[i - 1] + Math.hypot(p.x - line[i - 1].x, p.y - line[i - 1].y) : 0], [])
   const foot = line.reduce((best, p, i) => (Math.hypot(p.x, p.y) < Math.hypot(line[best].x, line[best].y) ? i : best), 0)
   const point = (s: number): Vec => {
@@ -427,9 +430,70 @@ export function onLine(kind: string, loops: Record<string, Vec> | undefined, lin
     const run = s.reduce<number[]>((l, p, i) => [...l, i ? l[i - 1] + Math.hypot(p[0] - s[i - 1][0], p[1] - s[i - 1][1], p[2] - s[i - 1][2]) : 0], []), all = run[run.length - 1]
     return s.map((p, i) => lead(p, smooth(Math.min(run[i], all - run[i]) / 14)))
   })
-  const made = { ...round(strands, t.strands, BAR.map((p) => lead(p, 1)), t.loops), hitch: true as const }
-  if (bent.size > 200) bent.clear()
-  bent.set(key, made)
+  return { ...round(strands, t.strands, BAR.map((p) => lead(p, 1)), clip(strands, t.loops)), hitch: true as const }
+}
+
+/** The bar that a loop is clipped to, in symbol coordinates: its centre, closed, and half its thickness. */
+export interface BarIn { ring: Vec[]; half: number }
+type Clip = (strands: P3[][], loops: Loop[]) => Loop[]
+/** How far a point lies from the middle of the bar: more than 0 in the opening of the connector, less outside. */
+function depth([x, y]: P3, { ring }: BarIn): number {
+  let inside = false, d = Infinity
+  ring.forEach((b, i) => {
+    const a = ring[(i || ring.length) - 1], u = b.x - a.x, v = b.y - a.y
+    if (a.y > y !== b.y > y && x < (u * (y - a.y)) / v + a.x) inside = !inside
+    const t = Math.min(1, Math.max(0, ((x - a.x) * u + (y - a.y) * v) / (u * u + v * v || 1)))
+    d = Math.min(d, Math.hypot(a.x + u * t - x, a.y + v * t - y))
+  })
+  return inside ? d : -d
+}
+/** Half the thickness of the rope of a knot symbol. */
+const HALF = 3
+/** The place in a turn that lies deepest in the opening. */
+const deepest = (path: P3[], tip: number, bar: BarIn) => {
+  let best = tip
+  for (let i = Math.max(1, tip - 8); i <= Math.min(path.length - 2, tip + 8); i++) if (depth(path[i], bar) > depth(path[best], bar) + 1e-6) best = i
+  return best
+}
+
+const placed = new Map<string, Tied>()
+/**
+ * A knot as it lies on connectors: a hitch along its bar (`line`), and loops round the bars they are clipped to (`bars`,
+ * by loop). A strand passes from the front to the back where it lies deepest in the opening, and comes out from behind
+ * the bar where it is clear of it. Round a thick bar the loop reaches further.
+ */
+export function onConnectors(kind: string, loops: Record<string, Vec> | undefined, line: Vec[] | undefined, bars: Record<string, BarIn>): Tied | undefined {
+  let t = withLoops(kind, loops)
+  if (!t) return undefined
+  const flat = (l: Vec[]) => l.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
+  const key = `${kind} ${JSON.stringify(loops ?? 0)} ${line ? flat(line) : ''} ${Object.entries(bars).map(([id, b]) => `${id} ${b.half.toFixed(1)} ${flat(b.ring)}`).join(' ')}`
+  const known = placed.get(key)
+  if (known) return known
+  const more = t.loops.flatMap((l): [string, Vec][] => {
+    const bar = bars[l.id], { strand, tip } = l.turns[0], path = t!.strands[strand]
+    const short = bar ? bar.half + HALF - depth(path[deepest(path, tip, bar)], bar) : 0, away = { x: path[tip][0] - l.at.x, y: path[tip][1] - l.at.y }, d = Math.hypot(away.x, away.y)
+    return short > 0.6 && short < 12 && d > 0.1 ? [[l.id, loopAt(kind, l.id, { x: l.at.x + (away.x / d) * short, y: l.at.y + (away.y / d) * short })]] : []
+  })
+  if (more.length) t = withLoops(kind, { ...loops, ...Object.fromEntries(more) })!
+  const clip: Clip = (strands, all) => all.map((l) => {
+    const bar = bars[l.id]
+    // A loop that comes from the other side does not go through the opening.
+    if (!bar || !l.threaded || l.turns.some((q) => depth(strands[q.strand][q.tip], bar) <= 0)) return l
+    return { ...l, behind: l.turns.map((q): Stretch => {
+      const path = strands[q.strand], way = wayBehind(strands, l, q), from = deepest(path, q.tip, bar)
+      // As far as the knot itself, which lies in front.
+      // Turns of one loop may cross each other in the eye.
+      const turning = (strand: number, i: number) => l.turns.some((o) => o.strand === strand && Math.abs(o.tip - i) < 16)
+      const met = strands.flatMap((s, n) => crossingsOf(path, s).flatMap((c) => [...(turning(n, c.j) ? [] : [c.i]), ...(n === q.strand && !turning(n, c.i) ? [c.j] : [])])).filter((i) => (i - from) * way > 4)
+      const stop = way > 0 ? Math.min(path.length - 2, ...met.map((i) => Math.floor(i) - 2)) : Math.max(1, ...met.map((i) => Math.ceil(i) + 2))
+      let to = from + way
+      while ((stop - to) * way > 0 && depth(path[to], bar) > -(bar.half + HALF + 0.5)) to += way
+      return way > 0 ? { strand: q.strand, from, to } : { strand: q.strand, from: to, to: from }
+    }) }
+  })
+  const made = line && t.hitch ? onLine(t, line, clip) : (t.again ?? dressed)(t.strands, clip(t.strands, t.loops))
+  if (placed.size > 200) placed.clear()
+  placed.set(key, made)
   return made
 }
 

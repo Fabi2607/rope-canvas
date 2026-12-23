@@ -1,5 +1,5 @@
 import { Fragment, memo, useId, type ReactNode } from 'react'
-import { backOrder, hitchOn } from '../model/bars'
+import { backOrder, knotOn } from '../model/bars'
 import { gearType } from '../model/catalog'
 import {
   ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, boxOf, dist, gearBox, gearLabelAnchor, knotRooms, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit,
@@ -252,7 +252,7 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
   const solid = gear.filter((g) => gearType(g.kind)?.category !== 'Marks')
   const marks = gear.filter((g) => gearType(g.kind)?.category === 'Marks')
   // Hitches follow the bar they are on.
-  const knots = new Map(solid.map((g) => [g, hitchOn(g, solid)]))
+  const knots = new Map(solid.map((g) => [g, knotOn(g, solid)]))
   const art = (g: Gear) => { const on = knots.get(g); return on ? loopedArt(g, on) : artOf(g) }
   const front = (g: Gear, labels = true) => <Faded key={g.id} item={g}><g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>{art(g)?.front}</g>{(labels || labelInside(g.kind)) && <GearLabel g={g} />}</Faded>
 
