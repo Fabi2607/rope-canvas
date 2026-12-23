@@ -93,6 +93,23 @@ h2:first-child { margin-top: 0; }
 
 .inspector, .sheet-options, .doc-panel { padding: 14px; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; }
 .inspector { grid-area: inspector; }
+.studio.loads:not(.compact) { grid-template: 'stage inspector' minmax(0, 1fr) 'steps steps' auto / minmax(0, 1fr) 320px; }
+.load-panel p { margin: 0 0 10px; font-size: 13px; color: var(--soft); }
+.load-panel .notice { padding: 8px 10px; border-left: 3px solid var(--ink); background: #fff; color: var(--ink); }
+.load-panel table { width: 100%; margin: 0 0 14px; border-collapse: collapse; font-size: 13px; }
+.load-panel th { padding: 2px 0; text-align: left; font-weight: 400; color: var(--soft); }
+.load-panel th:not(:first-child), .load-panel td:not(:first-child) { padding-left: 8px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.load-panel td { padding: 3px 0; border-top: 1px solid var(--line); }
+.load-panel td button { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+.load-panel .big { margin: 0 0 12px; color: var(--ink); font-size: 22px; font-variant-numeric: tabular-nums; }
+.load-panel details { margin-top: 8px; font-size: 13px; }
+.load-panel details ul { margin: 6px 0 0; padding-left: 18px; color: var(--soft); }
+.forces text { font-weight: 600; font-variant-numeric: tabular-nums; }
+.forces .pull path { fill: none; stroke: #6a2c91; stroke-linecap: round; stroke-linejoin: round; }
+.forces .tag rect { fill: #fff; stroke: #6a2c91; }
+.forces .tag text { fill: #4a1b68; }
+.forces .tag.line rect { stroke: #56616c; }
+.forces .tag.line text { fill: var(--ink); }
 .field { display: block; margin-bottom: 10px; }
 .field > span { display: block; margin-bottom: 3px; color: var(--soft); font-size: 13px; }
 .check { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
@@ -488,7 +505,10 @@ h2:first-child { margin-top: 0; }
   .topbar .title { flex: 1 1 auto; min-width: 0; padding: 4px 6px; }
   .topbar .segments { flex: none; }
   .saved.failed { position: fixed; top: calc(54px + env(safe-area-inset-top)); left: 8px; right: 8px; z-index: 30; padding: 8px 12px; background: var(--ink); border-radius: 7px; }
-  .segments.dark button { padding: 4px 10px; }
+  .segments.dark button { padding: 4px 6px; font-size: 14px; }
+  .segments.dark.lang button { padding: 4px 5px; min-width: 32px; }
+  .topbar { gap: 4px; }
+  .topbar > button, .topbar .menu summary { padding-left: 5px; padding-right: 5px; min-width: 32px; }
   .menu-list button { min-height: 44px; }
 
   .sheet-view { display: block; overflow-y: auto; }
@@ -521,4 +541,11 @@ h2:first-child { margin-top: 0; }
   .compact .toolbar { left: 8px; transform: none; }
   .compact .tool-hint { left: 8px; transform: none; max-width: 50%; }
   .drawer, .drawer.library, .drawer.inspector { left: auto; top: 0; width: min(380px, 55%); height: auto; max-height: none; border-top: 0; border-left: 1px solid var(--line); border-radius: 12px 0 0 12px; }
+}
+
+/* The narrowest phones. */
+@media (max-width: 400px) {
+  .topbar { gap: 1px; padding-left: 4px; padding-right: 4px; }
+  .topbar .segments.dark button { padding: 4px; min-width: 0; font-size: 13px; }
+  .topbar .segments.dark.lang button { min-width: 28px; }
 }

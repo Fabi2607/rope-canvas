@@ -254,6 +254,17 @@ const LAP = 1.5
 const f = (n: number) => String(Math.round(n * 100) / 100)
 const xy = (p: Vec) => `${f(p.x)} ${f(p.y)}`
 
+/** The point that a bent section is drawn towards. */
+const ctrlOf = (nodes: PathNode[], i: number): Vec | null => {
+  const bend = nodes[i].bend
+  return bend && len(bend) > 0.5 ? add(mid(...sectionEnds(nodes, i)), mul(bend, 2)) : null
+}
+/** The side of its way on which a rope has the wheel at node i, coming by section `before` and going on by `after`: naturally inside the turn. */
+export function wheelSide(nodes: PathNode[], i: number, before = i - 1, after = i): 1 | -1 {
+  const inDir = sub(nodes[i], ctrlOf(nodes, before) ?? outOf(nodes[before])), outDir = sub(ctrlOf(nodes, after) ?? into(nodes[after + 1]), nodes[i])
+  return cross(inDir, outDir) < 0 !== !!nodes[i].flip ? 1 : -1
+}
+
 /**
  * `room` is the length to leave out of `d` at each end, for knots. Short ropes leave out less.
  * A rope that returns to where it began is a closed sling.
@@ -264,19 +275,12 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
 
   const segs = nodes.length - 1
   const closed = segs > 1 && !room.start && !room.end && dist(nodes[0], nodes[segs]) < 0.01
-  const ctrl = (i: number): Vec | null => {
-    const bend = nodes[i].bend
-    return bend && len(bend) > 0.5 ? add(mid(...sectionEnds(nodes, i)), mul(bend, 2)) : null
-  }
-  // Signed wheel radius per node. The natural side puts the wheel inside the turn.
+  const ctrl = (i: number) => ctrlOf(nodes, i)
+  // Signed wheel radius per node.
   const signed = nodes.map((n, i) => {
     const end = i === 0 || i === segs
     if (!n.r || (end && !closed)) return 0
-    const before = end ? segs - 1 : i - 1, after = end ? 0 : i
-    const inDir = sub(n, ctrl(before) ?? outOf(nodes[before]))
-    const outDir = sub(ctrl(after) ?? into(nodes[after + 1]), n)
-    const side = cross(inDir, outDir) < 0 ? 1 : -1
-    return n.r * (n.flip ? -side : side)
+    return n.r * wheelSide(nodes, i, end ? segs - 1 : i - 1, end ? 0 : i)
   })
 
   const samples: Vec[] = []

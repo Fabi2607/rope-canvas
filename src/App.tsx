@@ -8,6 +8,7 @@ import { useCompact } from './editor/device'
 import { Inspector } from './editor/Inspector'
 import { TranslatePanel } from './editor/Translate'
 import { Library } from './editor/Library'
+import { LoadPanel } from './editor/LoadPanel'
 import { Steps } from './editor/Steps'
 import { Toolbar } from './editor/Toolbar'
 import { TopBar } from './editor/TopBar'
@@ -89,7 +90,7 @@ export function App() {
 
   // The canvas changes size when the layout does.
   const drawn = !doc || drawing
-  useEffect(() => { if (ready && mode === 'draw' && drawn) fitView() }, [ready, mode, now.id, compact, drawn])
+  useEffect(() => { if (ready && mode !== 'sheet' && drawn) fitView() }, [ready, mode, now.id, compact, drawn])
   // Picking a step in the steps panel shows it.
   useEffect(() => { if (getState().panel === 'steps') set({ panel: null }) }, [stepId])
 
@@ -172,10 +173,10 @@ export function App() {
             <Dock />
           </main>
         ) : (
-          <main className="studio">
-            <Library />
+          <main className={`studio ${mode}`}>
+            {mode !== 'loads' && <Library />}
             <div className="stage"><Canvas /><Toolbar /></div>
-            {translating(store) ? <TranslatePanel /> : <Inspector />}
+            {mode === 'loads' ? <LoadPanel /> : translating(store) ? <TranslatePanel /> : <Inspector />}
             <Steps />
           </main>
         )

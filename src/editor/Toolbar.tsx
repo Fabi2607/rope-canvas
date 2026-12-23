@@ -29,17 +29,17 @@ const TOUCH_HINTS: Partial<Record<Tool, string>> = {
 }
 
 export function Toolbar() {
-  const { tool, grid, view } = useStore()
+  const { tool, grid, view, mode } = useStore()
   const hints = useCoarse() ? TOUCH_HINTS : HINTS
   return (
     <>
-      <div className="toolbar" role="toolbar" aria-label="Tools">
+      {mode !== 'loads' && <div className="toolbar" role="toolbar" aria-label="Tools">
         {TOOLS.map(([id, name, key, d]) => (
           <button key={id} aria-pressed={tool === id} onClick={() => { setTool(id); set({ panel: null }) }} title={`${name} (${key})`}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg><span>{name}</span>
           </button>
         ))}
-      </div>
+      </div>}
       {hints[tool] && <p className="tool-hint" role="status">{hints[tool]}</p>}
       <div className="zoom" role="group" aria-label="View">
         <button aria-pressed={grid} onClick={() => set({ grid: !grid })}>Grid</button>

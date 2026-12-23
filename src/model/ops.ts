@@ -134,7 +134,7 @@ export function rotateItems(items: Item[], ids: ReadonlySet<string>, center: Vec
 }
 
 /** Ports this close count as joined. Bars allow more: older drawings have them at the inner edge of the bar. */
-function joinReach(a: WorldPort, b: WorldPort): number {
+export function joinReach(a: WorldPort, b: WorldPort): number {
   const slack = (p: WorldPort) => (p.bar ? p.r * 0.6 : 0)
   return 1.5 + slack(a) + slack(b)
 }
