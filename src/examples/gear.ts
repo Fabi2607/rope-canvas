@@ -94,9 +94,9 @@ function devices(): Design {
 }
 
 function plates(): Design {
-  /** The connector that lies across both slots of a plate, by its long side. */
-  const lock = (g: Gear, id: string, connector: string): Gear => {
-    const c = gear(`lock${id}`, connector, 0, 0, { rot: g.rot - 90, scale: g.scale }), side = spineOf(c)!, to = portOf(g, 'lock')
+  /** The connector that lies across both slots of a plate, by its long side: its gate is away from what the plate is clipped to. */
+  const lock = (g: Gear, id: string, connector: string, turn = 90): Gear => {
+    const c = gear(`lock${id}`, connector, 0, 0, { rot: g.rot + turn, scale: g.scale }), side = spineOf(c)!, to = portOf(g, 'lock')
     return { ...c, x: to.x - side.x, y: to.y - side.y }
   }
   const second = (id: string, g: Gear, slot: 'left' | 'right', x: number, to: number, color: string) => rope(`rope${id}`, [at(x, 236), on(g, slot), at(x + to, 206)], { color })
@@ -110,7 +110,7 @@ function plates(): Design {
   }
   const lowering = (x: number, id: string): Item[] => {
     const top = seat(`clip${id}`, 'carabiner-lock', 'top', v(x, 0)), g = gear(`gear${id}`, 'belay-rigging-plate', x, 168)
-    return [bolt(x, id), top, g, holds(g, id, 'low', 'carabiner-pear'), lock(g, id, 'carabiner-lock'), rope(`rope${id}`, [on(top, 'bottom'), on(g, 'right'), at(x + 56, 250)], { start: 'eight-loop', color: BLUE })]
+    return [bolt(x, id), top, g, holds(g, id, 'low', 'carabiner-pear'), lock(g, id, 'carabiner-lock', 270), rope(`rope${id}`, [on(top, 'bottom'), on(g, 'right'), at(x + 56, 250)], { start: 'eight-loop', color: BLUE })]
   }
   return design('Belaying with a plate at the anchor', [
     step('Guide mode', row(150, 262, [['One rope', anchored('guide-plate', 1)], ['Two ropes', anchored('guide-plate', 2)]]), 'The plate hangs from the anchor by its large eye. A loop of rope goes through the slot, and a carabiner behind the plate goes through the loop.\nThe loaded strand lies over the brake strand and presses on it.'),

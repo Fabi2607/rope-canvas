@@ -1,8 +1,8 @@
 import { Fragment, memo, useId, type ReactNode } from 'react'
-import { backOrder, clipsOf, knotOn, type Clip } from '../model/bars'
+import { backOrder, clipsOf, knotOn, locksOf, type Clip } from '../model/bars'
 import { gearType } from '../model/catalog'
 import {
-  ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, boxOf, dist, gearBox, gearLabelAnchor, knotRooms, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit, gearPorts,
+  ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, boxOf, dist, gearBox, gearLabelAnchor, gearPoint, knotRooms, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit, gearPorts,
 } from '../model/geometry'
 import type { Knot } from '../model/knots'
 import { layerOf } from '../model/ops'
@@ -114,29 +114,38 @@ function Through({ gear: g, crossings, id }: { gear: Gear; crossings: Crossing[]
  * A connector clipped into an eye: on one side of the eye it lies over the rim, on the other side the rim lies over it.
  * Both are drawn once more there, whatever order and layer they have.
  */
-function Clipped({ clip: { connector: c, gear: g, side, at, hole, ring, rim, above }, art, id, high, held }: { clip: Clip; art: (g: Gear) => Art | undefined; id: string; high: boolean; held: boolean }) {
+function Clipped({ clip: { connector: c, gear: g, side, at, hole, ring, rim }, art, id, high, held, other }: { clip: Clip; art: (g: Gear) => Art | undefined; id: string; high: boolean; held: boolean; other?: Vec }) {
   const far = 80 * c.scale, near = rim ?? 17 * Math.max(c.scale, 1)
   const box = (r: number) => ({ x: at.x - r, y: at.y - r, width: 2 * r, height: 2 * r }), up = { x: -side.y, y: side.x }
   const corner = (a: number, b: number) => `${(at.x + side.x * a + up.x * b).toFixed(2)} ${(at.y + side.y * a + up.y * b).toFixed(2)}`
-  // A rope that runs past stays behind the front side all the way. What is tied to the other end stays on top of it.
-  const on = up.x * (c.x - at.x) + up.y * (c.y - at.y) < 0 ? -1 : 1, start = 17 * c.scale, end = held ? Math.max(start, dist(at, c)) : far, more = 8 * c.scale
+  // A rope that runs past stays behind the front side all the way. What is tied to the other end stays on top of it, and an eye at the other end (`other`) keeps its rim.
+  const on = up.x * (c.x - at.x) + up.y * (c.y - at.y) < 0 ? -1 : 1, start = 17 * c.scale, end = held ? Math.max(start, dist(at, c)) : other ? Math.max(start, dist(at, other) - start) : far, more = 8 * c.scale
   const over = <path d={`M${corner(-far, -on * start)}L${corner(0, -on * start)}L${corner(0, on * start)}${held ? '' : `L${corner(more, on * start)}L${corner(more, on * end)}`}L${corner(held ? 0 : more, on * end)}L${corner(-far, on * end)}Z`} fill="#fff" />
   const half = (s: 1 | -1) => <path d={`M${corner(0, -2 * far)}L${corner(s * 2 * far, -2 * far)}L${corner(s * 2 * far, 2 * far)}L${corner(0, 2 * far)}Z`} fill="#fff" />
   const again = (o: Gear) => <g transform={gearTransform(o)} color={o.color ?? ROPE_GREY}>{art(o)?.back}{(high || o === c) && art(o)?.front}</g>
   const opening = (fill: string) => hole > 0 && <circle cx={at.x} cy={at.y} r={hole - 0.4 * g.scale} fill={fill} />
-  // What lies across the gear stays on top of both.
-  const across = above?.map((bar, i) => <path key={i} d={`${polyline(bar)}Z`} fill="none" stroke="#000" strokeWidth={11 * g.scale} />)
   return (
     <>
-      <mask id={`${id}a`} maskUnits="userSpaceOnUse" {...box(far)}>{high ? over : half(-1)}{rim ? half(1) : opening('#fff')}{across}</mask>
+      <mask id={`${id}a`} maskUnits="userSpaceOnUse" {...box(far)}>{high ? over : half(-1)}{rim ? half(1) : opening('#fff')}</mask>
       <g mask={`url(#${id}a)`}>{again(c)}</g>
       <mask id={`${id}c`} maskUnits="userSpaceOnUse" {...box(near)}>{half(1)}</mask>
       <mask id={`${id}b`} maskUnits="userSpaceOnUse" {...box(near)}>
         <g mask={`url(#${id}c)`}><path d={`${polyline(ring)}Z`} fill="none" stroke="#fff" strokeWidth={9 * c.scale} /></g>
         {opening('#000')}
-        {across}
       </mask>
       <g mask={`url(#${id}b)`}>{rim ? <Rim clip={{ at, rim }} id={id}>{again(g)}</Rim> : again(g)}</g>
+    </>
+  )
+}
+/** A connector that lies across a device, over it and over what is clipped into it. Only round the slots, rope lies over the connector. */
+function Across({ device, connector, art, id }: { device: Gear; connector: Gear; art: (g: Gear) => Art | undefined; id: string }) {
+  const [top, bottom] = [-1, 1].map((s) => s * 12.5), far = 120
+  const band = (a: number, b: number) => <path fill="#fff" d={polyline([[-far, a], [far, a], [far, b], [-far, b]].map(([x, y]) => gearPoint(device, { x, y })))} />
+  const r = 2 * far * device.scale
+  return (
+    <>
+      <mask id={id} maskUnits="userSpaceOnUse" x={device.x - r} y={device.y - r} width={2 * r} height={2 * r}>{band(-far, top)}{band(bottom, far)}</mask>
+      <g mask={`url(#${id})`}><Faded item={connector}><g transform={gearTransform(connector)} color={connector.color ?? ROPE_GREY}>{art(connector)?.back}{art(connector)?.front}</g></Faded></g>
     </>
   )
 }
@@ -304,7 +313,7 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
   // Gear with a front part is clipped once more over the ropes, as that part lies there.
   // So is gear that is drawn again over a rope which runs behind it.
   const roped = new Set(crossings.filter((c) => !gearPorts(c.pass.gear).some((p) => p.bar)).map((c) => c.pass.gear))
-  const clips = clipsOf(solid), clipped = (high: boolean, id: string) => clips.map((c, i) => (!high || (!c.rim && !c.low && (art(c.gear)?.front || roped.has(c.gear)))) && <Clipped key={i} clip={c} art={art} id={`${id}${high ? 'high' : 'clip'}${i}`} high={high} held={high && holds(c.connector)} />)
+  const clips = clipsOf(solid), clipped = (high: boolean, id: string) => clips.map((c, i) => (!high || (!c.rim && !c.low && (art(c.gear)?.front || roped.has(c.gear)))) && <Clipped key={i} clip={c} art={art} id={`${id}${high ? 'high' : 'clip'}${i}`} high={high} held={high && holds(c.connector)} other={clips.find((o) => o.connector === c.connector && dist(o.at, c.at) > 17 * c.connector.scale)?.at} />)
   const holds = (c: Gear) => ropes.some((r) => r.nodes.some((n) => n.attach?.gear === c.id)) || [...knots].some(([k, on]) => on && gearPorts(k).some((p) => gearPorts(c).some((q) => q.bar && dist(p, q) < 7 * c.scale)))
   /** What a rope goes through is finished after the last rope that shares it, so that later ropes can lie over all of it. */
   const low = crossings.filter((c) => !c.pass.raised && !c.rope.ghost)
@@ -331,6 +340,7 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
       ))}
       {solid.map((g) => front(g, labels))}
       {clipped(true, `${uid}${labels ? '' : 'i'}`)}
+      {locksOf(solid).map((l, i) => !l.behind && <Across key={i} {...l} art={art} id={`${uid}${labels ? '' : 'i'}across${i}`} />)}
       {ropes.filter((r) => r.nodes.some((n) => n.over)).map((r) => <Faded key={r.id} item={r}><RopeInFront rope={r} items={items} /></Faded>)}
       <Crossings all={crossings.filter((c) => c.pass.raised && !c.rope.ghost)} id={`${uid}${labels ? '' : 'i'}top-`} />
     </>
