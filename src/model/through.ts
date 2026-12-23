@@ -1,3 +1,4 @@
+import { locksOf } from './bars'
 import { gearType } from './catalog'
 import { LOOPS, LOOP_KEY, add, boxOf, dist, gearBox, gearPorts, knotRooms, len, mul, onBar, overlaps, resolveNodes, ropeShape, stretches, strandWidth, sub, unit, type Box, type WorldPort } from './geometry'
 import { crossings, withReach, type Knot } from './knots'
@@ -117,7 +118,26 @@ export function passesOf(rope: Rope, items: Item[]): Pass[] {
   nodes.forEach(({ way }, i) => {
     const g = way && gear.find((o) => o.id === rope.nodes[i].attach?.gear)
     if (!g) return
-    for (const hidden of stretches(way, 'behind')) passes.push({ gear: g, hidden, raised: false })
+    const behind = stretches(way, 'behind'), turned = shape.samples.findIndex((_, j) => shape.segmentOf[j] === i - 0.5) + Math.floor(way.points.length / 2)
+    /** The marks on the rope go on where they are: so far along the rope this piece begins. */
+    const front = (points: Vec[], first: boolean) => {
+      const line = first ? shape.samples.slice(0, turned + 1) : shape.samples, near = (p: Vec) => line.reduce((b, q, j) => (j >= (first ? 0 : turned) && dist(q, p) < dist(line[b], p) ? j : b), line.length - 1)
+      const [a, b] = [near(points[0]), near(points.at(-1)!)], run = b < a ? [...points].reverse() : points, k = Math.min(a, b)
+      const along = line.slice(1, k + 1).reduce((l, p, j) => l + dist(line[j], p), 0), next = unit(sub(run[1], run[0])), off = sub(run[0], line[k])
+      return { points: run, from: Math.max(0, along + off.x * next.x + off.y * next.y) }
+    }
+    if (way.slot) {
+      // The strands on one side of the device, the connector and the turn round it on the other.
+      const { slot } = way, back = passes.length
+      for (const hidden of behind) passes.push({ gear: g, hidden, raised: false })
+      passes[back].front = front(slot.upper, slot.first)
+      if (!slot.behind) for (const { connector } of locksOf(gear).filter((l) => l.device === g)) {
+        for (const hidden of behind) passes.push({ gear: connector, hidden, raised: false })
+        passes.at(-1)!.front = front(slot.turn, false)
+      }
+      return
+    }
+    for (const hidden of behind) passes.push({ gear: g, hidden, raised: false })
     const eyes = gearPorts(g).filter((p) => p.id === 'eye'), clipped = gear.filter((o) => !o.ghost === !g.ghost && gearPorts(o).some((p) => p.bar && eyes.some((e) => dist(e, p) < 6 * g.scale)))
     for (const hidden of stretches(way, 'clip')) for (const c of clipped) passes.push({ gear: c, hidden, raised: false })
   })

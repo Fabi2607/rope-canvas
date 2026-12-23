@@ -114,7 +114,7 @@ function Through({ gear: g, crossings, id }: { gear: Gear; crossings: Crossing[]
  * A connector clipped into an eye: on one side of the eye it lies over the rim, on the other side the rim lies over it.
  * Both are drawn once more there, whatever order and layer they have.
  */
-function Clipped({ clip: { connector: c, gear: g, side, at, hole, ring, rim }, art, id, high, held }: { clip: Clip; art: (g: Gear) => Art | undefined; id: string; high: boolean; held: boolean }) {
+function Clipped({ clip: { connector: c, gear: g, side, at, hole, ring, rim, above }, art, id, high, held }: { clip: Clip; art: (g: Gear) => Art | undefined; id: string; high: boolean; held: boolean }) {
   const far = 80 * c.scale, near = rim ?? 17 * Math.max(c.scale, 1)
   const box = (r: number) => ({ x: at.x - r, y: at.y - r, width: 2 * r, height: 2 * r }), up = { x: -side.y, y: side.x }
   const corner = (a: number, b: number) => `${(at.x + side.x * a + up.x * b).toFixed(2)} ${(at.y + side.y * a + up.y * b).toFixed(2)}`
@@ -124,14 +124,17 @@ function Clipped({ clip: { connector: c, gear: g, side, at, hole, ring, rim }, a
   const half = (s: 1 | -1) => <path d={`M${corner(0, -2 * far)}L${corner(s * 2 * far, -2 * far)}L${corner(s * 2 * far, 2 * far)}L${corner(0, 2 * far)}Z`} fill="#fff" />
   const again = (o: Gear) => <g transform={gearTransform(o)} color={o.color ?? ROPE_GREY}>{art(o)?.back}{(high || o === c) && art(o)?.front}</g>
   const opening = (fill: string) => hole > 0 && <circle cx={at.x} cy={at.y} r={hole - 0.4 * g.scale} fill={fill} />
+  // What lies across the gear stays on top of both.
+  const across = above?.map((bar, i) => <path key={i} d={`${polyline(bar)}Z`} fill="none" stroke="#000" strokeWidth={11 * g.scale} />)
   return (
     <>
-      <mask id={`${id}a`} maskUnits="userSpaceOnUse" {...box(far)}>{high ? over : half(-1)}{rim ? half(1) : opening('#fff')}</mask>
+      <mask id={`${id}a`} maskUnits="userSpaceOnUse" {...box(far)}>{high ? over : half(-1)}{rim ? half(1) : opening('#fff')}{across}</mask>
       <g mask={`url(#${id}a)`}>{again(c)}</g>
       <mask id={`${id}c`} maskUnits="userSpaceOnUse" {...box(near)}>{half(1)}</mask>
       <mask id={`${id}b`} maskUnits="userSpaceOnUse" {...box(near)}>
         <g mask={`url(#${id}c)`}><path d={`${polyline(ring)}Z`} fill="none" stroke="#fff" strokeWidth={9 * c.scale} /></g>
         {opening('#000')}
+        {across}
       </mask>
       <g mask={`url(#${id}b)`}>{rim ? <Rim clip={{ at, rim }} id={id}>{again(g)}</Rim> : again(g)}</g>
     </>
@@ -299,7 +302,9 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
     </Faded>
   )
   // Gear with a front part is clipped once more over the ropes, as that part lies there.
-  const clips = clipsOf(solid), clipped = (high: boolean, id: string) => clips.map((c, i) => (!high || (!c.rim && !c.low && art(c.gear)?.front)) && <Clipped key={i} clip={c} art={art} id={`${id}${high ? 'high' : 'clip'}${i}`} high={high} held={high && holds(c.connector)} />)
+  // So is gear that is drawn again over a rope which runs behind it.
+  const roped = new Set(crossings.filter((c) => !gearPorts(c.pass.gear).some((p) => p.bar)).map((c) => c.pass.gear))
+  const clips = clipsOf(solid), clipped = (high: boolean, id: string) => clips.map((c, i) => (!high || (!c.rim && !c.low && (art(c.gear)?.front || roped.has(c.gear)))) && <Clipped key={i} clip={c} art={art} id={`${id}${high ? 'high' : 'clip'}${i}`} high={high} held={high && holds(c.connector)} />)
   const holds = (c: Gear) => ropes.some((r) => r.nodes.some((n) => n.attach?.gear === c.id)) || [...knots].some(([k, on]) => on && gearPorts(k).some((p) => gearPorts(c).some((q) => q.bar && dist(p, q) < 7 * c.scale)))
   /** What a rope goes through is finished after the last rope that shares it, so that later ropes can lie over all of it. */
   const low = crossings.filter((c) => !c.pass.raised && !c.rope.ghost)

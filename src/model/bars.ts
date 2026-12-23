@@ -35,6 +35,8 @@ export interface Clip {
   rim?: number
   /** The rim is in the back part of the gear. */
   low?: true
+  /** The bars of connectors that lie across the gear, over its rim. */
+  above?: Vec[][]
 }
 const BIG = new Set(['boulder', 'tree'])
 /** So wide is an eye whose size is not known, such as an own hole of a product. */
@@ -43,6 +45,7 @@ const HOLE = 3.5
 /** Finds every connector that goes through an eye or through another connector. Pale and solid gear do not touch. */
 export function clipsOf(gear: Gear[]): Clip[] {
   const solid = gear.filter((g) => !g.ghost), connectors = solid.filter((g) => gearType(g.kind)?.ports.some((p) => p.bar)), out: Clip[] = []
+  const across = new Map(locksOf(solid).filter((l) => !l.behind).map((l) => [l.device, lines(l.connector)]))
   const eyes = solid.flatMap((g) => {
     const known = gearType(g.kind)!
     if (!known || known.category === 'Knots' || known.category === 'Marks') return []
@@ -53,13 +56,28 @@ export function clipsOf(gear: Gear[]): Clip[] {
     bars.forEach((bar, n) => {
       const ring = lines(c)[n]
       if (!ring) return
-      for (const { g, p, hole, rim, low } of eyes) if (g !== c && dist(p, bar) < ON * 0.8 * Math.max(c.scale, g.scale)) out.push({ connector: c, gear: g, side, at: { x: p.x, y: p.y }, hole, ring, ...(rim && { rim }), ...(low && { low }) })
+      for (const { g, p, hole, rim, low } of eyes) if (g !== c && dist(p, bar) < ON * 0.8 * Math.max(c.scale, g.scale)) out.push({ connector: c, gear: g, side, at: { x: p.x, y: p.y }, hole, ring, ...(rim && { rim }), ...(low && { low }), ...(across.has(g) && { above: across.get(g) }) })
       for (const other of connectors.slice(k + 1)) for (const p of gearPorts(other).filter((q) => q.bar)) {
         if (dist(p, bar) < 1.5 * (barHalf(c, bar) + barHalf(other, p))) out.push({ connector: c, gear: other, side, at: mid(p, bar), hole: 0, ring })
       }
     })
   })
   return out
+}
+
+/** The middle of a connector's long side, opposite the gate: this side lies across a device that it holds the rope in. */
+export function spineOf(c: Gear): Vec | undefined {
+  const line = lineOf(c.kind)
+  if (!line) return undefined
+  // Where the line crosses the middle on the left.
+  const crossed = line.flatMap(([x, y], i) => { const [u, w] = line[(i + 1) % line.length]; return y > 0 !== w > 0 ? [x + ((u - x) * y) / (y - w)] : [] })
+  return crossed.length ? gearPoint(c, { x: Math.min(...crossed), y: 0 }) : undefined
+}
+/** Connectors that lie across a device, with a rope round them, by their long side or by one end. */
+export function locksOf(gear: Gear[]): { device: Gear; connector: Gear; behind: boolean }[] {
+  return gear.flatMap((device) => gearPorts(device).filter((p) => p.lock).flatMap((p) => gear
+    .filter((c) => c !== device && !c.ghost === !device.ghost && [spineOf(c), ...gearPorts(c).filter((q) => q.bar)].some((q) => q && dist(q, p) < ON * Math.max(device.scale, c.scale)))
+    .map((connector) => ({ device, connector, behind: p.lock === 'behind' }))))
 }
 
 /** The bar that a hitch goes round: the connector, and its bar in the hitch's coordinates, from left to right. */
@@ -124,6 +142,14 @@ export function backOrder(gear: Gear[]): Gear[] {
       if (first >= 0) at = first
     }
     out.splice(at, 0, g)
+  }
+  for (const { device, connector, behind } of locksOf(gear)) {
+    const [i, j] = [out.indexOf(device), out.indexOf(connector)]
+    if (behind && j < i) continue
+    out.splice(j, 1)
+    // In front, it also lies over what is clipped into the device.
+    if (behind) out.splice(out.indexOf(device), 0, connector)
+    else out.push(connector)
   }
   return out
 }

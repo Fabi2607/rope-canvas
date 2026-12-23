@@ -10,6 +10,18 @@ export interface Reeve {
   /** The round edge that the brake strand leaves over, going up on its left side: centre and radius to the middle of the rope. */
   edge: [x: number, y: number, r: number]
 }
+/**
+ * A slot that rope goes through and back, round a connector that lies across it. The strand under load goes in above the
+ * brake strand and presses on it. Both leave straight towards where they go.
+ */
+export interface Slot {
+  x: number
+  /** Where the loaded strand goes in, and where the brake strand comes out. */
+  top: number
+  bottom: number
+  /** Which side of the device the strands are on. The connector lies on the other side. */
+  strands: 'front' | 'back'
+}
 
 /** How a rope runs through a device it is attached to, from the strand to the anchor to the brake strand. */
 export const REEVES: Record<string, Reeve> = {
@@ -19,7 +31,16 @@ export const REEVES: Record<string, Reeve> = {
   'belay-plate/slot': { way: [[-3.6, -13], [-3.6, 4], [-3.6, 17], [-2.8, 22.6], [0, 24.4, 'clip'], [2.8, 22.6, 'clip'], [3.6, 17, 'clip'], [3.6, 4], [4, -12]], edge: [10.5, -12, 6.5] },
 }
 
-export interface Led { points: Vec[]; layers: Layer[] }
+export const SLOTS: Record<string, Slot> = Object.fromEntries((['left', 'right'] as const).flatMap((id, i) => {
+  const x = i ? 6 : -6
+  return [[`guide-plate/${id}`, { x, top: -4, bottom: 9, strands: 'front' }], [`belay-rigging-plate/${id}`, { x, top: -11, bottom: 11, strands: 'back' }]] as [string, Slot][]
+}))
+
+export interface Led {
+  points: Vec[]; layers: Layer[]
+  /** In a slot, `upper`: the strand that lies over the other one outside it, which is the incoming one if `first`; and whether the connector lies behind the device. */
+  slot?: { first: boolean; upper: Vec[]; behind: boolean; turn: Vec[] }
+}
 
 /** The way as a smooth line. */
 export function leadThrough(way: Way): Led {

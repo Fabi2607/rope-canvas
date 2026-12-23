@@ -1,6 +1,7 @@
+import { gearType } from './catalog'
 import { LOOPS, knotLength, longerRange, loopEnd, withReach } from './knots'
 import { productOf, shapeOf } from './products'
-import { REEVES, leadThrough, type Layer, type Led } from './reeve'
+import { REEVES, SLOTS, leadThrough, type Layer, type Led, type Slot } from './reeve'
 import type { Arrow, Attach, Gear, Item, Rope, Vec } from './types'
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -22,13 +23,13 @@ export const rotate = (a: Vec, deg: number): Vec => {
 export const gearPoint = (g: Gear, p: Vec): Vec =>
   add(g, rotate({ x: p.x * g.scale * (g.flip ? -1 : 1), y: p.y * g.scale }, g.rot))
 
-export interface WorldPort extends Vec { id: string; r: number; gear: string; bar?: true; hitch?: true; lead?: Vec }
+export interface WorldPort extends Vec { id: string; r: number; gear: string; bar?: true; hitch?: true; lock?: 'over' | 'behind'; lead?: Vec }
 
 /** The other way round: a point of the drawing in the coordinates of a symbol. */
 export const gearLocal = (g: Gear, p: Vec): Vec => { const q = rotate(sub(p, g), -g.rot); return { x: (q.x / g.scale) * (g.flip ? -1 : 1), y: q.y / g.scale } }
 
 export const gearPorts = (g: Gear): WorldPort[] =>
-  (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar, ...(p.hitch && { hitch: true as const }), ...(p.lead && { lead: unit(sub(gearPoint(g, add(p, p.lead)), gearPoint(g, p))) }) }))
+  (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar, ...(p.hitch && { hitch: true as const }), ...(p.lock && { lock: p.lock }), ...(p.lead && { lead: unit(sub(gearPoint(g, add(p, p.lead)), gearPoint(g, p))) }) }))
 
 /** Half the thickness of a connector's bar: its port lies as far out as rope in an eye does, 2.5 beyond the bar. */
 export const barHalf = (c: Gear, bar: WorldPort): number => bar.r - 2.5 * c.scale
@@ -115,6 +116,8 @@ const MOST = 4
  * either side: whatever turns the rope least. `flip` takes the other side.
  */
 function wayThrough(g: Gear, port: string, from: Vec, to: Vec, flip: boolean): Led | undefined {
+  const slot = productOf(g) ? undefined : SLOTS[`${g.kind}/${port}`]
+  if (slot) return throughSlot(g, slot, from, to, flip)
   const device = productOf(g) ? undefined : devices[`${g.kind}/${port}`]
   if (!device) return undefined
   const [ex, ey, er] = device.edge, r = er * g.scale
@@ -133,6 +136,27 @@ function wayThrough(g: Gear, port: string, from: Vec, to: Vec, flip: boolean): L
     return { side, way: { points, layers }, cost: bent * 2 + (round > MOST ? 2 * Math.PI : sweep) + (back ? 0.02 : 0) + (side < 0 ? 0.01 : 0) }
   })).sort((a, b) => a.cost - b.cost)
   return (flip ? fits.find((f) => f.side !== fits[0].side)! : fits[0]).way
+}
+/** The strand that runs more along the device is the loaded one. `flip` takes the other. */
+function throughSlot(g: Gear, slot: Slot, from: Vec, to: Vec, flip: boolean): Led {
+  const [x0, y0, x1, y1] = gearType(g.kind)!.box, front = slot.strands === 'front'
+  const lean = (p: Vec) => { const l = gearLocal(g, p); return Math.abs(l.x - slot.x) / (Math.hypot(l.x - slot.x, l.y) || 1) }
+  const back = lean(to) < lean(from) - 1e-6 !== flip, [load, brake] = back ? [to, from] : [from, to]
+  /** From the slot towards a point, until it is a little outside the device; or only the part outside. */
+  const ray = (y: number, target: Vec, more: number, outer = false): Vec[] => {
+    const a = { x: slot.x, y }, l = gearLocal(g, target), d = unit(sub(l, a))
+    const out = Math.min(d.x ? ((d.x > 0 ? x1 : x0) - a.x) / d.x : Infinity, d.y ? ((d.y > 0 ? y1 : y0) - a.y) / d.y : Infinity)
+    const end = Math.min(out + more, dist(a, l) * 0.8), start = outer ? Math.min(out, end) : 0
+    return Array.from({ length: 9 }, (_, i) => gearPoint(g, add(a, mul(d, start + ((end - start) * i) / 8))))
+  }
+  const outside: Layer = front ? 'over' : 'behind', inside: Layer = front ? 'behind' : 'over'
+  // Behind the device, the strands also stay behind a connector that hangs down in front of it.
+  const beyond = front ? 2 : 24, a = ray(slot.top, load, beyond), b = ray(slot.bottom, brake, beyond)
+  const inner = [0.25, 0.5, 0.75].map((t) => gearPoint(g, { x: slot.x, y: slot.top + (slot.bottom - slot.top) * t }))
+  const points = [...[...a].reverse(), ...inner, ...b]
+  const layers = points.map((_, i): Layer => (i < 8 || i > 11 ? outside : inside))
+  if (back) { points.reverse(); layers.reverse(); layers.push(layers.shift()!) }
+  return { points, layers, slot: { first: front !== back, upper: ray(front ? slot.top : slot.bottom, front ? load : brake, 16, !front), behind: front, turn: [a[0], ...inner, b[0]] } }
 }
 const dot = (a: Vec, b: Vec): number => a.x * b.x + a.y * b.y
 /** The stretches of a way in one layer. */

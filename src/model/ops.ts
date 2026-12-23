@@ -1,4 +1,5 @@
 import { gearType } from './catalog'
+import { locksOf, spineOf } from './bars'
 import { gearName, productOf } from './products'
 import { add, barHalf, dist, findPort, gearPorts, linkPoint, ropePorts, rotate, sub, type WorldPort } from './geometry'
 import type { Attach, Design, Gear, Item, LayerId, Rope, Step, Vec } from './types'
@@ -114,14 +115,14 @@ export const withGroups = (items: Item[], ids: Iterable<string>): Set<string> =>
 /** Gear whose ports sit on each other, followed from one item onwards. */
 export function connectedGear(items: Item[], start: string): Set<string> {
   const gear = items.filter((i): i is Gear => i.type === 'gear').map((g) => ({ id: g.id, ports: gearPorts(g) }))
-  const seen = new Set([start])
+  const seen = new Set([start]), locks = locksOf(items.filter((i): i is Gear => i.type === 'gear'))
   const queue = [start]
   while (queue.length) {
     const here = gear.find((g) => g.id === queue.pop())
     if (!here) continue
     for (const other of gear) {
       if (seen.has(other.id)) continue
-      if (here.ports.some((a) => other.ports.some((b) => dist(a, b) < joinReach(a, b)))) { seen.add(other.id); queue.push(other.id) }
+      if (locks.some((l) => [l.device.id, l.connector.id].includes(here.id) && [l.device.id, l.connector.id].includes(other.id)) || here.ports.some((a) => other.ports.some((b) => dist(a, b) < joinReach(a, b)))) { seen.add(other.id); queue.push(other.id) }
     }
   }
   return seen
@@ -148,7 +149,7 @@ export function nearestPort(items: Item[], p: Vec, reach: number, skip?: Readonl
   for (const i of items) {
     if ((i.type !== 'gear' && i.type !== 'rope') || skip?.has(i.id)) continue
     for (const port of i.type === 'gear' ? gearPorts(i) : ropePorts(i, items)) {
-      if ('hitch' in port && port.hitch) continue
+      if (('hitch' in port && port.hitch) || ('lock' in port && port.lock)) continue
       const d = dist(port, p)
       if (d <= Math.max(reach, port.r) && d < bestD) {
         bestD = d
@@ -168,12 +169,18 @@ export function snapMove(items: Item[], ids: ReadonlySet<string>, delta: Vec, re
   const still = items.filter((i): i is Gear => i.type === 'gear' && !ids.has(i.id))
   const targets = still.flatMap(gearPorts).filter((p) => !p.r || p.bar)
   let best: { d: number; shift: Vec; port: Vec } | null = null
+  // The long side of a connector goes across a device that it holds the rope in.
+  const across = (connectors: Gear[], devices: Gear[]) => devices.flatMap(gearPorts).filter((p) => p.lock).flatMap((lock) => connectors.flatMap((c) => { const s = gearPorts(c).some((p) => p.bar) && spineOf(c); return s ? [{ s, lock }] : [] }))
+  for (const [from, to] of [...across(moving, still).map((x) => [x.s, x.lock]), ...across(still, moving).map((x) => [x.lock, x.s])]) {
+    const shift = sub(to, add(from, delta)), d = Math.hypot(shift.x, shift.y)
+    if (d < reach && (!best || d < best.d)) best = { d, shift, port: { x: to.x, y: to.y } }
+  }
   for (const a of moving.flatMap(gearPorts)) {
     if (a.r && !a.bar) continue
     const at = add(a, delta)
     for (const b of targets) {
       // A hitch goes onto a bar, and onto nothing else.
-      if ((a.hitch && !b.bar) || (b.hitch && !a.bar)) continue
+      if (((a.hitch || a.lock) && !b.bar) || ((b.hitch || b.lock) && !a.bar)) continue
       // Two connectors go through each other, like the links of a chain.
       const to = a.bar && b.bar ? linkPoint(gearById(still, b.gear), b, barHalf(gearById(moving, a.gear), a)) : { x: b.x, y: b.y }
       const d = Math.min(dist(at, b), dist(at, to))

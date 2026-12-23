@@ -1,3 +1,4 @@
+import { spineOf } from '../model/bars'
 import { barHalf, gearPorts, linkPoint } from '../model/geometry'
 import type { Design, Gear, Item } from '../model/types'
 import { at, cord, design, gear, on, portOf, rope, seat, step, terrain, text, under, v } from '../cases/kit'
@@ -92,6 +93,32 @@ function devices(): Design {
   ])
 }
 
+function plates(): Design {
+  /** The connector that lies across both slots of a plate, by its long side. */
+  const lock = (g: Gear, id: string, connector: string): Gear => {
+    const c = gear(`lock${id}`, connector, 0, 0, { rot: g.rot - 90, scale: g.scale }), side = spineOf(c)!, to = portOf(g, 'lock')
+    return { ...c, x: to.x - side.x, y: to.y - side.y }
+  }
+  const second = (id: string, g: Gear, slot: 'left' | 'right', x: number, to: number, color: string) => rope(`rope${id}`, [at(x, 236), on(g, slot), at(x + to, 206)], { color })
+  const anchored = (kind: string, ropes: 1 | 2) => (x: number, id: string): Item[] => {
+    const all = hangs(x, id, kind), g = all[2]
+    return [...all, lock(g, id, 'carabiner-lock'), second(id, g, 'right', portOf(g, 'right').x, 44, BLUE), ...(ropes > 1 ? [second(`${id}b`, g, 'left', portOf(g, 'left').x, -44, ORANGE)] : [])]
+  }
+  const rigging = (x: number, id: string): Item[] => {
+    const all = hangs(x, id, 'belay-rigging-plate')
+    return [...all, ...([['low-left', 35], ['low', 0], ['low-right', -35]] as const).map(([q, rot], n) => seat(`hold${id}-${n}`, 'carabiner-lock', 'top', portOf(all[2], q), { rot }))]
+  }
+  const lowering = (x: number, id: string): Item[] => {
+    const top = seat(`clip${id}`, 'carabiner-lock', 'top', v(x, 0)), g = gear(`gear${id}`, 'belay-rigging-plate', x, 168)
+    return [bolt(x, id), top, g, holds(g, id, 'low', 'carabiner-pear'), lock(g, id, 'carabiner-lock'), rope(`rope${id}`, [on(top, 'bottom'), on(g, 'right'), at(x + 56, 250)], { start: 'eight-loop', color: BLUE })]
+  }
+  return design('Belaying with a plate at the anchor', [
+    step('Guide mode', row(150, 262, [['One rope', anchored('guide-plate', 1)], ['Two ropes', anchored('guide-plate', 2)]]), 'The plate hangs from the anchor by its large eye. A loop of rope goes through the slot, and a carabiner behind the plate goes through the loop.\nThe loaded strand lies over the brake strand and presses on it.'),
+    step('Belay and rigging plate', row(150, 262, [['One rope', anchored('belay-rigging-plate', 1)], ['Two ropes', anchored('belay-rigging-plate', 2)]]), 'The strands run behind the plate, and the carabiner lies across the slots in front of it. The loaded strand goes in above the brake strand.'),
+    step('Other uses of this plate', row(150, 292, [['Distributing loads', rigging], ['Going down a rope', lowering]]), 'As a rigging plate it hangs from its wide eye, and up to three connectors go into the holes below.\nFor going down a rope it is connected to the harness by its lower hole.'),
+  ])
+}
+
 function grabs(): Design {
   /** A rope from a bolt down through a rope grab, which holds a connector. */
   const onRope = (kind: string, connector: string, to: number, over: Partial<Gear> = {}) => (x: number, id: string): Item[] => {
@@ -136,6 +163,7 @@ export const GEAR_EXAMPLES: { id: string; design: Design }[] = [
   { id: 'anchors', design: anchors() },
   { id: 'pulleys', design: pulleys() },
   { id: 'devices', design: devices() },
+  { id: 'plates', design: plates() },
   { id: 'rope-grabs', design: grabs() },
   { id: 'loads', design: loads() },
 ]

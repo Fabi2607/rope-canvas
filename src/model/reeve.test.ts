@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { backOrder, locksOf, spineOf } from './bars'
 import { CATALOG, gearType } from './catalog'
-import { dist, gearLocal, gearPorts, resolveNodes, ropeShape } from './geometry'
-import { newGear, newRope } from './ops'
-import { REEVES } from './reeve'
+import { add, dist, gearLocal, gearPorts, resolveNodes, ropeShape } from './geometry'
+import { connectedGear, newGear, newRope, snapMove } from './ops'
+import { REEVES, SLOTS } from './reeve'
 import { passesOf } from './through'
 import type { Gear, Vec } from './types'
 
@@ -62,4 +63,43 @@ it.each(CONNECTORS)('goes round a %s below a belay plate: one strand over the ba
   const ys = only.hidden.map((p) => gearLocal(g, p).y), eye = 18
   expect(Math.min(...ys)).toBeLessThan(eye - 5)
   expect(Math.max(...local.map((p) => p.y))).toBeGreaterThan(eye + 5)
+})
+
+describe.each(Object.keys(SLOTS).map((k) => k.split('/')))('%s, slot on the %s', (kind, port) => {
+  const LOCKS = CONNECTORS.filter((k) => spineOf(newGear(k, { x: 0, y: 0 })))
+  const setup = (load: Vec, brake: Vec, connector = 'carabiner-lock', flip = false) => {
+    const g = newGear(kind, { x: 50, y: 40 }, { id: 'g' }), lock = gearPorts(g).find((p) => p.lock)!
+    const c = newGear(connector, { x: 0, y: 0 }, { id: 'c', rot: -90 }), side = spineOf(c)!
+    const on = { ...c, x: lock.x - side.x, y: lock.y - side.y }
+    const rope = newRope([load, { x: 0, y: 0, attach: { gear: 'g', port }, ...(flip ? { flip } : {}) }, brake], { id: 'r' })
+    return { g, on, rope, items: [on, g, rope], way: resolveNodes(rope, [on, g, rope])[1].way! }
+  }
+  const DOWN = { x: 50 + SLOTS[`${kind}/${port}`].x, y: 200 }, ASIDE = { x: 160, y: 120 }
+
+  it.each(LOCKS)('takes a %s across it, on the right side of the plate', (connector) => {
+    const { g, on } = setup(DOWN, ASIDE, connector), away = { ...on, x: on.x + 7, y: on.y - 5 }
+    const s = snapMove([g, away], new Set(['c']), { x: 0, y: 0 }, 12, 0).delta
+    expect(dist(add(away, s), on)).toBeLessThan(0.01)
+    expect(locksOf([g, on])).toHaveLength(1)
+    expect(connectedGear([g, on], 'g').has('c')).toBe(true)
+    const behind = gearPorts(g).find((p) => p.lock)!.lock === 'behind'
+    for (const order of [[g, on], [on, g]]) expect(backOrder(order).map((x) => x.id)).toEqual(behind ? ['c', 'g'] : ['g', 'c'])
+  })
+  it('puts the strand that hangs along the plate above the brake strand, however the rope was drawn', () => {
+    const { top } = SLOTS[`${kind}/${port}`]
+    /** Which end of the way goes in at the top of the slot: the one where the turn begins, eight points from the end. */
+    const topAt = (w: ReturnType<typeof setup>['way'], g: Gear) => (Math.abs(gearLocal(g, w.points[8]).y - top) < 0.01 ? 0 : 1)
+    const a = setup(DOWN, ASIDE), b = setup(ASIDE, DOWN), c = setup(DOWN, ASIDE, undefined, true)
+    expect([topAt(a.way, a.g), topAt(b.way, b.g), topAt(c.way, c.g)]).toEqual([0, 1, 1])
+  })
+  it('hides what lies on the other side of the plate, and leaves the rope over the connector in front', () => {
+    const { items, rope, g } = setup(DOWN, ASIDE), passes = passesOf(rope, items)
+    if (SLOTS[`${kind}/${port}`].strands === 'front') expect(passes.map((p) => p.gear.id)).toEqual(['g'])
+    else {
+      expect(passes.map((p) => p.gear.id)).toEqual(['g', 'g', 'c', 'c'])
+      const over = passes[3].front!.points.map((p) => gearLocal(g, p).y)
+      expect(Math.min(...over)).toBeLessThan(-5)
+      expect(Math.max(...over)).toBeGreaterThan(5)
+    }
+  })
 })
