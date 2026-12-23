@@ -460,6 +460,68 @@ test('saves a document and a sheet as web pages that stand alone', async ({ page
   await other.context.close()
 })
 
+test('writes bold and italic text, by keyboard and by button', async ({ page }) => {
+  await withExample(page)
+  await newNotice(page)
+  await add(page, 'Paragraph')
+  const text = panel(page).getByRole('textbox', { name: 'Text' })
+  await text.fill('Do not let go')
+  await text.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(3, 6))
+  await text.press('ControlOrMeta+b')
+  await expect(text).toHaveValue('Do **not** let go')
+  await expect(paper(page).locator('.paragraph strong')).toHaveText('not')
+  // The word is still selected, so the button takes it from there; the same again takes the bold off.
+  await panel(page).getByRole('button', { name: 'Italic' }).click()
+  await expect(paper(page).locator('.paragraph em strong')).toHaveText('not')
+  await expect(text).toBeFocused()
+  await text.press('ControlOrMeta+b')
+  await expect(text).toHaveValue('Do *not* let go')
+  await expect(outline(page).locator('.outline-item').first()).toContainText('Do not let go')
+})
+
+test('runs a long table over pages under its header, and keeps headings with their text', async ({ page }) => {
+  const en = (t: string) => ({ en: t })
+  const long = 'Check every strand by hand and by eye, from one end to the other. '
+  const doc = {
+    id: 'long', kind: 'notice', title: en('Inspection'), languages: ['en'], updated: 1,
+    meta: { author: '', revision: '', status: 'draft', approvedBy: '', validFrom: '', organisation: '' },
+    blocks: [
+      { type: 'table', id: 't', rows: [[en('No'), en('Part'), en('What to do')], ...Array.from({ length: 60 }, (_, i) => [en(`${i + 1}`), en(i % 7 ? 'Rope' : 'Connector with a locking gate'), en(long.repeat(1 + (i % 3)))])] },
+      // Whatever room is left, one of these pairs of headings comes to the foot of a page.
+      ...Array.from({ length: 24 }, (_, i) => [
+        { type: 'heading', id: `a${i}`, level: 1, text: en(`Section ${i}`) }, { type: 'heading', id: `b${i}`, level: 2, text: en('General') },
+        { type: 'paragraph', id: `p${i}`, text: en(long.repeat(3 + (i % 4))) },
+      ]).flat(),
+    ],
+  }
+  await withExample(page)
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await page.getByLabel('Project file').setInputFiles({ name: 'long.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'ropecanvas', version: 11, documents: [doc], designs: [], releases: [], pictures: [] })) })
+  await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Inspection')
+  await expect(page.locator('.repeated').first()).toBeVisible()
+  const pages = await page.locator('.page.paper').evaluateAll((all) => all.map((p) => {
+    const box = p.getBoundingClientRect(), mm = box.width / 210
+    const pieces = [...p.querySelectorAll('.piece')], last = pieces[pieces.length - 1]
+    return {
+      heads: p.querySelectorAll('thead').length, rows: p.querySelectorAll('.doc-table td').length > 0,
+      foot: (box.bottom - last.getBoundingClientRect().bottom) / mm, endsWithHeading: !!last.querySelector('.heading'),
+      columns: [...p.querySelectorAll('.doc-table tr')].map((r) => [...r.children].map((c) => Math.round((c.getBoundingClientRect().left - box.left) / mm)).join()),
+    }
+  }))
+  expect(pages.length).toBeGreaterThan(4)
+  for (const p of pages) {
+    expect(p.heads).toBe(p.rows ? 1 : 0)
+    // The page margin stays clear, with the header shown again counted.
+    expect(p.foot).toBeGreaterThan(13.5)
+    expect(p.endsWithHeading).toBe(false)
+  }
+  expect(new Set(pages.flatMap((p) => p.columns)).size).toBe(1)
+  // The header shown again stands right above the row under it.
+  const gap = await page.locator('.repeated').first().evaluate((h) => h.nextElementSibling!.getBoundingClientRect().top - h.getBoundingClientRect().bottom)
+  expect(Math.abs(gap)).toBeLessThan(1)
+  await shot(page, 'long-table')
+})
+
 test('writes a chapter with a photo, lists and facts, and keeps the photo through a reload and a file', async ({ page }, info) => {
   await withExample(page)
   await newNotice(page)

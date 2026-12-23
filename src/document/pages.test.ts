@@ -30,6 +30,22 @@ describe('pages', () => {
     // With room for both, the heading stays.
     expect(paginate(p, { a: 100, h: 10, fig: 60 }, 0)).toEqual([])
   })
+  it('moves headings in a row on together with what follows them', () => {
+    const p: Piece[] = [{ key: 'a' }, { key: 'h1', keep: true }, { key: 'h2', keep: true }, { key: 'text' }, { key: 'b' }]
+    // The second heading has room after the first, but the text has not.
+    expect(paginate(p, { a: BODY - 40, h1: 10, h2: 10, text: 30, b: 10 }, 0)).toEqual(['h1'])
+    expect(paginate(p, { a: 100, h1: 10, h2: 10, text: 30, b: 10 }, 0)).toEqual([])
+    // A heading before a new chapter has nothing to stay with.
+    expect(paginate([{ key: 'a' }, { key: 'h', keep: true }, { key: 'ch', breakBefore: true }], { a: BODY - 20, h: 10, ch: 50 }, 0)).toEqual(['ch'])
+  })
+  it('counts the header shown again where a table goes on', () => {
+    const rows: Piece[] = Array.from({ length: 5 }, (_, i) => ({ key: `r${i}`, before: -GAP, repeat: 'head' }))
+    const p: Piece[] = [{ key: 'head', keep: true }, ...rows]
+    const row = (BODY - 10) / 2
+    // The header and two rows fill a page exactly, on every page.
+    expect(paginate(p, { head: 10, ...tall(rows, row) }, 0)).toEqual(['r2', 'r4'])
+    expect(paginate(p, { head: 10.5, ...tall(rows, row) }, 0)).toEqual(['r1', 'r2', 'r3', 'r4'])
+  })
   it('counts the space before what follows a heading as it lays it out', () => {
     // Entries that close the gap between them: the chapter and its first section fit exactly.
     const p: Piece[] = [{ key: 'a' }, { key: 'ch', keep: true, before: -GAP }, { key: 's', before: -GAP }]

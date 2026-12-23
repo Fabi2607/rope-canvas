@@ -273,6 +273,9 @@ h2:first-child { margin-top: 0; }
 .paper .doc-table { break-inside: avoid; }
 .paper .doc-table th { text-align: left; font-weight: 600; padding: 1mm 2mm 1mm 0; border-bottom: 0.3mm solid var(--ink); }
 .paper .doc-table td, .paper .doc-table td:first-child, .paper .doc-table td:last-child { width: auto; font-weight: 400; color: inherit; }
+.paper .doc-table.split { table-layout: fixed; overflow-wrap: break-word; }
+.paper .doc-table.split td { border-top: 0; border-bottom: 0.2mm solid var(--line); }
+.paper strong { font-weight: 600; }
 .paper .revisions h2 { margin-bottom: 2mm; }
 .chapter-no { display: inline-block; min-width: 9mm; margin-right: 2mm; color: var(--doc-accent); }
 .contents .chapter-no { min-width: 6mm; margin-right: 2mm; font-weight: 600; }
