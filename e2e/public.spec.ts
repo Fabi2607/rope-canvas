@@ -54,7 +54,7 @@ test('imports a pack of devices, styles and examples into the public build, and 
   await expect(dialog.getByText('No content packs installed.')).toBeVisible()
   await dialog.getByLabel('Content pack file').setInputFiles('e2e/fixtures/test-content.ropecanvas-pack.json')
   await expect(dialog.getByRole('listitem', { name: 'Test content' })).toContainText(`Imported · version`)
-  await expect(dialog.getByRole('listitem', { name: 'Test content' })).toContainText('1 device')
+  await expect(dialog.getByRole('listitem', { name: 'Test content' })).toContainText('1 device, 1 rope')
   await expect(dialog.getByRole('listitem', { name: 'Test content' })).toContainText('1 example')
 
   // Its example is in the library under its own heading, and its group makes a notice.
@@ -80,6 +80,15 @@ test('imports a pack of devices, styles and examples into the public build, and 
   await expect(library.getByLabel('Version')).toBeVisible()
   await library.getByLabel('Version').selectOption('Acme products')
   await expect(library.getByRole('button', { name: 'Acme T1' })).toBeVisible()
+
+  // So are its ropes, with the stretch on their labels.
+  await page.getByRole('button', { name: 'Simulation', exact: true }).click()
+  const panel = page.getByRole('complementary', { name: 'Simulation' })
+  await panel.getByRole('row').filter({ hasText: '%' }).last().getByRole('button').click()
+  await panel.getByLabel('Kind of rope').selectOption('Line 11 mm')
+  await expect(panel.getByLabel('Static elongation (%)')).toHaveValue('2')
+  await page.getByRole('button', { name: 'Draw', exact: true }).click()
+  await expect(page.getByRole('complementary', { name: 'Properties' }).getByLabel('Kind of rope')).toHaveValue('acme-line')
 
   // A notice in the style shows the logo in its title row.
   await page.getByRole('button', { name: 'Designs' }).click()

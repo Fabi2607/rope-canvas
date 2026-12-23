@@ -1,6 +1,6 @@
 import { gearType, type Port } from './catalog'
 import { FileError, parseDesign } from './file-format'
-import type { Product } from './products'
+import type { Product, RopeProduct } from './products'
 import type { BlockType } from './documents'
 import type { Design } from './types'
 
@@ -92,6 +92,8 @@ export interface Pack {
   /** Free text, such as a date: shown so that two copies of a pack can be told apart. */
   version: string
   devices: PackDevice[]
+  /** Ropes by name, with the stretch their labels give. */
+  ropes?: RopeProduct[]
   styles: PackStyle[]
   /** Drawings for the examples library, in groups; each group also becomes an example notice. */
   examples: PackExample[]
@@ -236,6 +238,15 @@ function device(v: unknown, i: number): PackDevice {
   }
 }
 
+function rope(v: unknown, i: number): RopeProduct {
+  if (!isObj(v)) throw new PackError(`Rope ${i + 1} cannot be read.`)
+  const name = text(v.name, `Rope ${i + 1}'s name`, 80)
+  return {
+    id: id(v.id, name), brand: text(v.brand, `${name}'s brand`, 60), name, elongation: number(v.elongation, 0.05, 30, `${name}'s static elongation`),
+    ...(v.dynamic === true ? { dynamic: true } : {}), spec: text(v.spec ?? '', `${name}'s figures`),
+  }
+}
+
 function style(v: unknown, i: number): PackStyle {
   if (!isObj(v)) throw new PackError(`Style ${i + 1} cannot be read.`)
   const name = text(v.name, `Style ${i + 1}'s name`, 60)
@@ -313,13 +324,13 @@ export function parsePack(json: string): Pack {
   const name = text(raw.name, 'The pack’s name', 80)
   const pack: Pack = {
     id: id(raw.id, name), name, about: text(raw.about ?? '', 'The pack’s description', 2000), version: text(raw.version ?? '', 'The pack’s version', 40),
-    devices: list(raw.devices, 'Devices').map(device), styles: list(raw.styles, 'Styles').map(style),
+    devices: list(raw.devices, 'Devices').map(device), ...(raw.ropes !== undefined ? { ropes: list(raw.ropes, 'Ropes').map(rope) } : {}), styles: list(raw.styles, 'Styles').map(style),
     examples: list(raw.examples ?? [], 'Examples').map(example),
   }
   const dup = (ids: string[]) => ids.find((x, i) => ids.indexOf(x) !== i)
-  const d = dup(pack.devices.map((x) => x.id)) ?? dup(pack.styles.map((x) => x.id)) ?? dup(pack.examples.map((x) => x.id))
+  const d = dup(pack.devices.map((x) => x.id)) ?? dup((pack.ropes ?? []).map((x) => x.id)) ?? dup(pack.styles.map((x) => x.id)) ?? dup(pack.examples.map((x) => x.id))
   if (d) throw new PackError(`The pack has two parts with the id ${d}.`)
-  if (!pack.devices.length && !pack.styles.length && !pack.examples.length) throw new PackError('The pack holds no devices, styles or examples.')
+  if (!pack.devices.length && !pack.ropes?.length && !pack.styles.length && !pack.examples.length) throw new PackError('The pack holds no devices, ropes, styles or examples.')
   return pack
 }
 

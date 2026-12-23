@@ -38,8 +38,10 @@ export interface GearLoad {
 }
 /** What the load view reckons with for a rope. */
 export interface RopeLoad {
-  /** Per cent longer at 1 kN. */
+  /** Per cent longer at 1 kN (see stretch.ts). */
   stretch?: number
+  /** A dynamic rope, whose label gives its stretch by another test. */
+  dynamic?: boolean
   /** Tension of the line before anything hangs on it, in kN. */
   tension?: number
   /** Its real length in metres, to give the stretch in centimetres. */
@@ -92,6 +94,8 @@ export type RopeEnd = 'none' | 'eight-loop' | 'eight-loop-marked' | 'eight-loop-
 export interface Rope extends Base {
   type: 'rope'
   nodes: RopeNode[]
+  /** Product id of a real rope. What it stretches is kept in `load`, so that forces stay the same without its pack. */
+  model?: string
   color: string
   weight: 'rope' | 'cord'
   start: RopeEnd

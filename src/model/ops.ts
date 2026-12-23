@@ -1,6 +1,6 @@
 import { gearType } from './catalog'
 import { locksOf, spineOf } from './bars'
-import { gearName, productOf } from './products'
+import { gearName, productOf, ropeProductOf } from './products'
 import { add, barHalf, dist, findPort, gearPorts, linkPoint, ropePorts, rotate, sub, type WorldPort } from './geometry'
 import type { Attach, Design, Gear, Item, LayerId, Rope, Step, Vec } from './types'
 
@@ -259,7 +259,10 @@ export function equipment(d: Design): { gear: PartRow[]; people: PartRow[] } {
     to.set(key, { name, detail, count: (row?.count ?? 0) + 1 })
   }
   for (const i of unique.values()) {
-    if (i.type === 'rope') count(gear, i.weight === 'cord' ? 'Cord or sling' : 'Rope', i.label)
+    if (i.type === 'rope') {
+      const p = ropeProductOf(i)
+      count(gear, p ? `${p.brand} ${p.name}` : i.weight === 'cord' ? 'Cord or sling' : 'Rope', i.label || (p?.spec ?? ''))
+    }
     if (i.type !== 'gear') continue
     const t = gearType(i.kind)
     if (!t || t.category === 'Marks' || t.rope || t.kind === 'rock' || t.kind === 'hand') continue

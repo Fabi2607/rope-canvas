@@ -1,5 +1,6 @@
 import { gearType, loopedShape, searchCatalog, type Discipline, type GearType, type Port } from './catalog'
-import type { Vec } from './types'
+import { fromLabel } from './stretch'
+import type { Rope, Vec } from './types'
 
 /**
  * Real products as versions of a generic symbol. A product has the same port ids as its
@@ -28,6 +29,30 @@ export function installProducts(list: Product[]): void {
 }
 export const products = (): readonly Product[] => PRODUCTS
 export const brands = (): string[] => [...new Set(PRODUCTS.map((p) => p.brand))]
+
+/** A real rope: what its maker's label says about it. */
+export interface RopeProduct {
+  id: string
+  brand: string
+  name: string
+  /** Static elongation in per cent, as on the label. */
+  elongation: number
+  /** Whether that was measured as for dynamic rope (EN 892) and not as for semi-static rope (EN 1891). */
+  dynamic?: boolean
+  spec: string
+}
+let ROPES: RopeProduct[] = []
+export function installRopes(list: RopeProduct[]): void { ROPES = list }
+export const ropeProducts = (): readonly RopeProduct[] => ROPES
+export const ropeProductOf = (r: Pick<Rope, 'model'>): RopeProduct | undefined => (r.model ? ROPES.find((p) => p.id === r.model) : undefined)
+/** What makes a rope this product, or no product: its stretch goes with it, so that forces stay the same without the pack. */
+export function asRope(r: Rope, id?: string): Pick<Rope, 'model' | 'load'> {
+  const p = id ? ROPES.find((x) => x.id === id) : undefined, load = { ...r.load }
+  delete load.stretch
+  delete load.dynamic
+  if (p) { load.stretch = fromLabel(p.elongation, p.dynamic); if (p.dynamic) load.dynamic = true }
+  return { model: p?.id, load: Object.keys(load).length ? load : undefined }
+}
 
 interface Versioned { kind: string; model?: string; loops?: Record<string, Vec> }
 /** The product of an item, or undefined for generic and unknown ones. */

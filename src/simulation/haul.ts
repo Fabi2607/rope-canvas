@@ -2,6 +2,7 @@ import { dist, sub } from '../model/geometry'
 import { linesAt, longOf, swingsOf } from './balance'
 import { networkOf, type Hand, type Network } from './network'
 import { placeAt, settle, type Rest, type Way } from './solve'
+import { stretchAt } from '../model/stretch'
 import type { Gear, Item } from '../model/types'
 
 /**
@@ -101,7 +102,7 @@ export function pullOn(items: Item[], limit: number): Outcome {
 
   /** What moves when rope is taken in at a hand. */
   const pathOf = (h: Hand): Path | null => {
-    const { stiff } = net.runs[h.run], taut = sum(lines[h.run]) / (1 + Math.max(inHand(h), 1e-4) / stiff)
+    const taut = sum(lines[h.run]) / (1 + stretchAt(net.runs[h.run].give, Math.max(inHand(h), 1e-4)) / 100)
     const [more, less] = [BIT, -BIT].map((d) => settle(net, limit, { lengths: new Map([[h.run, taut - d]]), paths: base }, still))
     if (!more.settled || !less.settled) return null
     return pathFrom(net, still, more, less, h)
@@ -137,7 +138,7 @@ export function pullOn(items: Item[], limit: number): Outcome {
       let change = 0
       at(rest).forEach((line, i) => {
         // How much rope lies in each stretch now, and so how much has run past each place.
-        const { stiff, parts, length } = net.runs[i], own = line.slice(1).map((b, k) => dist(line[k], b) / (1 + rest.tension[i][k] / stiff)), all = own.reduce((a, b) => a + b, 0) || 1
+        const { give, parts, length } = net.runs[i], own = line.slice(1).map((b, k) => dist(line[k], b) / (1 + stretchAt(give, rest.tension[i][k]) / 100)), all = own.reduce((a, b) => a + b, 0) || 1
         let gone = 0
         runs[i].forEach((f, k) => {
           gone += parts[k] - (own[k] * length) / all
