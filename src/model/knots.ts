@@ -1,5 +1,5 @@
 import { KNOT_PATHS } from './knot-paths'
-import type { RopeEnd } from './types'
+import type { RopeEnd, Vec } from './types'
 
 /*
  * Knots as real rope paths. Each is a centre line with depth (z, higher is nearer to the
@@ -131,22 +131,44 @@ export const LOOPS: ReadonlySet<RopeEnd> = new Set<RopeEnd>(['eight-loop', 'eigh
 const stretched = new Map<string, Knot>()
 /**
  * A loop knot whose eye reaches `reach` past the point it is tied at, to go round a thicker or thinner bar.
- * The knot itself stays in place.
+ * The knot itself stays in place, unless its loop is made `longer`: that moves it down the rope.
  */
-export function withReach(end: RopeEnd, reach: number | null): Knot | undefined {
-  const knot = KNOTS[end]
-  if (!knot || reach === null) return knot
-  const more = Math.round((reach + Math.min(...knot.path.map((p) => p[0]))) * 10) / 10
-  if (!more) return knot
-  const key = `${end} ${more}`
+export function withReach(end: RopeEnd, reach: number | null, longer = 0): Knot | undefined {
+  const knot = KNOTS[end], more = !knot || reach === null ? 0 : Math.round((reach + Math.min(...knot.path.map((p) => p[0]))) * 10) / 10
+  const by = LOOPS.has(end) ? Math.round(longer * 10) / 10 : 0
+  if (!knot || (!more && !by)) return knot
+  const key = `${end} ${more} ${by}`
   if (!stretched.has(key)) {
     // Only the two legs of the eye lie before the first crossing. They get longer, the turn keeps its shape.
-    const body = Math.min(...crossings(knot.path).map((c) => knot.path[Math.floor(c.i)][0])) - 1
-    const path = knot.path.map(([x, y, z]): P3 => [x - more * Math.min(1, Math.max(0, (body - x) / body)), y, z])
+    const body = bodyOf(knot)
+    const path = knot.path.map(([x, y, z]): P3 => [x - more * Math.min(1, Math.max(0, (body - x) / body)) + by * Math.min(1, Math.max(0, x / body)), y, z])
     if (stretched.size > 200) stretched.clear()
-    stretched.set(key, { ...knot, path, outline: toPath(path), runs: layered([path]) })
+    stretched.set(key, { ...knot, path, length: knot.length + by, outline: toPath(path), runs: layered([path]) })
   }
   return stretched.get(key)
+}
+const bodies = new Map<Knot, number>()
+/** How far from the point a loop is tied at its knot begins. */
+const bodyOf = (knot: Knot): number => {
+  if (!bodies.has(knot)) bodies.set(knot, Math.min(...crossings(knot.path).map((c) => knot.path[Math.floor(c.i)][0])) - 1)
+  return bodies.get(knot)!
+}
+/** Where the loop of a knot at a rope's end meets the knot. */
+export const loopEnd = (end: RopeEnd): number | undefined => { const k = KNOTS[end]; return k && LOOPS.has(end) ? bodyOf(k) : undefined }
+/** How much shorter and longer the loop at a rope's end can be made. */
+export const longerRange = (end: RopeEnd): [number, number] => { const k = KNOTS[end]; return k && LOOPS.has(end) ? [-Math.round(bodyOf(k) * 4) / 10, 400] : [0, 0] }
+/** The room that the knot at one end of a rope takes, in knot units. */
+export const knotLength = (end: RopeEnd, longer = 0): number => (KNOTS[end]?.length ?? 0) + (LOOPS.has(end) ? longer : 0)
+
+/** A loop of a knot symbol, which the author may make longer and turn. */
+export interface Loop {
+  /** The port in it, where the bar of a connector lies. */
+  id: string
+  at: Vec
+  /** Where the strands that make the loop turn: most have one. */
+  turns: { strand: number; tip: number }[]
+  /** One side of it lies behind the connector. */
+  threaded: boolean
 }
 
 /** A knot drawn as a symbol, in symbol coordinates. */
@@ -155,31 +177,50 @@ export interface Tied {
   runs: KnotRun[]
   /** What passes behind the bar that a hitch goes round, or behind the connector in an eye. */
   behind: KnotRun[]
+  loops: Loop[]
 }
-const tied = (id: string, fn: (p: P3) => P3 = (p) => p): Tied => {
+/** Puts stretches of the first strand behind, so that a connector in the loop lies over them and under the rest. */
+const split = (t: Tied, pieces: Piece[], ...stretches: [from: number, to: number][]): Tied => {
+  const part = (p: Piece, from: number, to: number): Piece[] => (to > from ? [{ ...p, from, to, run: runOf(t.strands[0], 0, from, to) }] : [])
+  const front = stretches.reduce((left, [from, to]) => left.flatMap((p) => p.run.strand || p.to <= from || p.from >= to ? [p] : [...part(p, p.from, Math.max(p.from, from)), ...part(p, Math.min(p.to, to), p.to)]), pieces)
+  return { ...t, runs: front.map((p) => p.run), behind: [...t.behind, ...stretches.map(([from, to]) => runOf(t.strands[0], 0, from, to))] }
+}
+const dressed = (strands: P3[][], loops: Loop[] = []): Tied =>
+  split({ strands, runs: [], behind: [], loops }, inOrder(strands), ...loops.filter((l) => l.threaded).flatMap((l) => l.turns.map(({ tip }): [number, number] => [tip + 1, tip + 9])))
+const tied = (id: string, fn: (p: P3) => P3 = (p) => p, loops?: (strands: P3[][]) => Loop[]): Tied => {
   const strands = KNOT_PATHS[id].map((s) => s.map(fn))
-  return { strands, runs: layered(strands), behind: [] }
+  return dressed(strands, loops?.(strands))
 }
-/** Puts a stretch of the first strand behind, so that a connector in the loop lies over it and under the rest. */
-const split = (t: Tied, pieces: Piece[], from: number, to: number): Tied => {
-  const cut = (a: number, b: number) => (b > a ? [runOf(t.strands[0], 0, a, b)] : [])
-  const front = pieces.flatMap((p) => p.run.strand || p.to <= from || p.from >= to ? [p.run] : [...cut(p.from, Math.max(p.from, from)), ...cut(Math.min(p.to, to), p.to)])
-  return { ...t, runs: front, behind: [...t.behind, ...cut(from, to)] }
+
+/** The place along a strand that lies furthest in a direction. */
+const furthest = (path: P3[], x: number, y: number, from = 0, to = path.length) => {
+  let best = from
+  for (let i = from; i < to; i++) if (path[i][0] * x + path[i][1] * y > path[best][0] * x + path[best][1] * y) best = i
+  return best
 }
-/** A knot with one eye at the top: one side of the eye lies behind what is clipped in. */
-const withEye = (t: Tied): Tied => {
-  const top = t.strands[0].reduce((best, q, i, s) => (q[1] < s[best][1] ? i : best), 0)
-  return split(t, inOrder(t.strands), top + 1, top + 9)
+/** One eye at the top of the first strand. */
+const eyeAtTop = (at: Vec) => ([path]: P3[][]): Loop[] => [{ id: 'eye', at, turns: [{ strand: 0, tip: furthest(path, 0, -1) }], threaded: true }]
+/** Two loops side by side at the top, left and right. A third is the end of the bight between them, and hangs beside the ropes. */
+const eyes = (count: 2 | 3) => ([path]: P3[][]): Loop[] => {
+  const middle = Math.floor(path.length / 2)
+  const tops = [furthest(path, 0, -1, 0, middle), furthest(path, 0, -1, middle)].sort((a, b) => path[a][0] - path[b][0])
+  const third = furthest(path, 0, 1, Math.min(...tops), Math.max(...tops))
+  return [...tops, ...(count === 3 ? [third] : [])].map((tip, n) => {
+    // The bar lies against the inside of the turn.
+    const [a, b, c] = [path[tip], path[tip - 8], path[tip + 8]], u = (b[0] + c[0]) / 2 - a[0], v = (b[1] + c[1]) / 2 - a[1], l = Math.hypot(u, v)
+    return { id: `eye${n + 1}`, at: { x: a[0] + (u / l) * 6, y: a[1] + (v / l) * 6 }, turns: [{ strand: 0, tip }], threaded: true }
+  })
 }
+
 /** A hitch round the x axis, placed by `fn` in the symbol. Its loaded strand is the first end. */
 const hitch = (id: string, fn: (p: P3) => P3 = (p) => p, loose = KNOT_PATHS[id], back = 0): Tied => {
   const strands = loose.map((s) => s.map(fn))
   const bar: P3[] = Array.from({ length: 41 }, (_, i) => fn([i * 2 - 40, 0.01, 0]))
   const all = inOrder([...strands, bar]).filter((p) => p.run.strand < strands.length)
   const behind = (p: Piece) => loose[p.run.strand].some((q, i, s) => i >= p.from && i < p.to && q[1] * s[i + 1][1] < 0 && q[2] < 0)
-  const t: Tied = { strands, runs: [], behind: all.filter(behind).map((p) => p.run) }
+  const t: Tied = { strands, runs: [], behind: all.filter(behind).map((p) => p.run), loops: [] }
   const front = all.filter((p) => !behind(p)), end = strands[0].length - 1
-  return back ? split(t, front, end - back, end) : { ...t, runs: front.map((p) => p.run) }
+  return back ? split(t, front, [end - back, end]) : { ...t, runs: front.map((p) => p.run) }
 }
 /** The load-sharing knot has six strands, so it is drawn with thinner ones. Its eye hangs at the bottom. */
 export const SHARING = { scale: 0.62, eye: 46 }
@@ -196,11 +237,24 @@ const cordLoop = (id: string): Tied => {
   return hitch(id, onRope, [[...round.slice(4), ...p, ...round.slice(0, 6)]], 14)
 }
 
+/** Turned so that the eye is at the top. */
+const upright = ([x, y, z]: P3): P3 => [-y, x, z]
+
 export const TIED = {
-  'double-eight': tied('double-eight'), 'bowline-bight': tied('bowline-bight'), butterfly: withEye(tied('butterfly', ([x, y, z]) => [x, y + 30, z])), 'flat-overhand': tied('flat-overhand'),
+  'double-eight': tied('double-eight'), 'flat-overhand': tied('flat-overhand'),
+  'bowline-bight': tied('bowline-bight', undefined, ([path]) => {
+    const middle = Math.floor(path.length / 2)
+    return [{ id: 'eye', at: { x: 0, y: 0 }, turns: [furthest(path, 0, 1, 0, middle), furthest(path, 0, 1, middle)].map((tip) => ({ strand: 0, tip })), threaded: false }]
+  }),
+  butterfly: tied('butterfly', ([x, y, z]) => [x, y + 30, z], eyeAtTop({ x: 0, y: -14 })),
   'clove-hitch': hitch('clove-hitch'), 'munter-hitch': hitch('munter-hitch', ([x, y, z]) => [x - 5, y, z]),
+  'double-munter': hitch('double-munter', ([x, y, z]) => [x + 4, y, z]), 'munter-tied-off': hitch('munter-tied-off', ([x, y, z]) => [x - 5, y, z]), 'girth-hitch': hitch('girth-hitch'),
+  halterbund: hitch('halterbund', ([x, y, z]) => [(x - 5) * CORD, y * CORD, z]),
+  'double-eight-loops': tied('double-eight-loops', upright, eyes(2)), 'eight-three-loops': tied('eight-three-loops', upright, eyes(3)),
+  'eight-bend-loop': tied('eight-bend-loop', upright, eyeAtTop({ x: 0, y: 0 })),
   'friction-hitch': cordLoop('friction-hitch'), autoblock: cordLoop('autoblock'),
-  'load-sharing-knot': tied('load-sharing-knot', ([x, y, z]) => [y * SHARING.scale, SHARING.eye - x * SHARING.scale, z]),
+  'load-sharing-knot': tied('load-sharing-knot', ([x, y, z]) => [y * SHARING.scale, SHARING.eye - x * SHARING.scale, z],
+    (strands) => [{ id: 'eye', at: { x: 0, y: SHARING.eye }, turns: strands.map((path, strand) => ({ strand, tip: furthest(path, 0, 1) })), threaded: false }]),
 }
 
 /**
@@ -209,9 +263,120 @@ export const TIED = {
  */
 export const END_TIED = Object.fromEntries(Object.entries(KNOTS).map(([end, k]) => {
   const strands = [k.path.map(([x, y, z]): P3 => [-y, x, z])]
-  const t: Tied = { strands, runs: layered(strands), behind: [] }
-  return [end, LOOPS.has(end as RopeEnd) ? withEye(t) : t]
+  return [end, dressed(strands, LOOPS.has(end as RopeEnd) ? eyeAtTop({ x: 0, y: 0 })(strands) : [])]
 })) as Record<string, Tied>
+
+// ---------------------------------------------------------------- loops the author has moved
+
+const symbolOf = (kind: string): Tied | undefined => (Object.hasOwn(TIED, kind) ? TIED[kind as keyof typeof TIED] : Object.hasOwn(END_TIED, kind) ? END_TIED[kind] : undefined)
+/** The loops of a knot symbol that can be moved, where they are by default. */
+export const loopsOf = (kind: string): Loop[] => symbolOf(kind)?.loops ?? []
+
+interface Neck { x: number; y: number; ends: [number, number][] }
+const necks = new Map<Loop, Neck>()
+/** Where a loop leaves its knot: between the last crossings before and after its turn. Turns that share a bar cross there too. */
+function neckOf(t: Tied, loop: Loop): Neck {
+  const known = necks.get(loop)
+  if (known) return known
+  const atBar = (strand: number, i: number) => loop.turns.some((q) => q.strand === strand && Math.abs(q.tip - i) < 9)
+  const ends = loop.turns.map(({ strand, tip }): [number, number] => {
+    let low = 0, high = t.strands[strand].length - 1
+    t.strands.forEach((o, m) => {
+      for (const c of crossingsOf(t.strands[strand], o)) {
+        if (atBar(strand, c.i) && atBar(m, c.j)) continue
+        for (const at of m === strand ? [c.i, c.j] : [c.i]) {
+          if (at < tip) low = Math.max(low, Math.ceil(at) + 1)
+          else high = Math.min(high, Math.floor(at) - 1)
+        }
+      }
+    })
+    return [low, high]
+  })
+  const at = ends.flatMap((e, n) => e.map((i) => t.strands[loop.turns[n].strand][i]))
+  const neck = { x: at.reduce((s, p) => s + p[0], 0) / at.length, y: at.reduce((s, p) => s + p[1], 0) / at.length, ends }
+  necks.set(loop, neck)
+  return neck
+}
+
+/** How short and how long a loop can be made, compared to the tied knot. */
+export const LOOP_RANGE = { least: 0.6, most: 12 } as const
+/** Where the bar of a moved loop lies: no nearer to the knot, and no further from it, than the loop allows. */
+export function loopAt(kind: string, id: string, wish: Vec): Vec {
+  const t = symbolOf(kind), loop = t?.loops.find((l) => l.id === id)
+  if (!t || !loop) return wish
+  const n = neckOf(t, loop), full = Math.hypot(loop.at.x - n.x, loop.at.y - n.y)
+  const l = Math.hypot(wish.x - n.x, wish.y - n.y), k = Math.min(full * LOOP_RANGE.most, Math.max(full * LOOP_RANGE.least, l)) / (l || 1)
+  return k === 1 ? wish : l < 1e-6 ? loop.at : { x: n.x + (wish.x - n.x) * k, y: n.y + (wish.y - n.y) * k }
+}
+/** The length of a loop compared to the tied knot, and where its bar lies at another length in the same direction. */
+export function loopLength(kind: string, id: string, at?: Vec): number {
+  const t = symbolOf(kind)!, loop = t.loops.find((l) => l.id === id)!, n = neckOf(t, loop), p = at ?? loop.at
+  return Math.hypot(p.x - n.x, p.y - n.y) / Math.hypot(loop.at.x - n.x, loop.at.y - n.y)
+}
+export function loopOfLength(kind: string, id: string, at: Vec | undefined, length: number): Vec {
+  const t = symbolOf(kind)!, loop = t.loops.find((l) => l.id === id)!, n = neckOf(t, loop), p = at ?? loop.at
+  const k = length / loopLength(kind, id, p)
+  return loopAt(kind, id, { x: n.x + (p.x - n.x) * k, y: n.y + (p.y - n.y) * k })
+}
+
+/**
+ * Leads the strands of one loop from its neck to where its bar lies now. The turn round the bar keeps its shape; the
+ * legs get longer, and bend just outside the knot into the new direction.
+ */
+function moveLoop(t: Tied, loop: Loop, to: Vec, lift: number): { strands: P3[][]; loops: Loop[] } {
+  const n = neckOf(t, loop), full = Math.hypot(loop.at.x - n.x, loop.at.y - n.y)
+  const d = { x: (loop.at.x - n.x) / full, y: (loop.at.y - n.y) / full }
+  // The middle of the loop: a curve that leaves the neck as the loop did.
+  const bend = Math.min(full * 0.35, 14), c = { x: n.x + d.x * bend, y: n.y + d.y * bend }
+  const mid = Array.from({ length: 61 }, (_, i) => {
+    const u = (i / 60) ** 2, v = 1 - u
+    return { x: v * v * n.x + 2 * u * v * c.x + u * u * to.x, y: v * v * n.y + 2 * u * v * c.y + u * u * to.y }
+  })
+  const upTo = mid.reduce<number[]>((l, p, i) => [...l, i ? l[i - 1] + Math.hypot(p.x - mid[i - 1].x, p.y - mid[i - 1].y) : 0], [])
+  const all = upTo[60], cap = Math.min(10, full / 2), stretch = (all - cap) / (full - cap)
+  const place = ([x, y, z]: P3): P3 => {
+    const s = (x - n.x) * d.x + (y - n.y) * d.y, side = (y - n.y) * d.x - (x - n.x) * d.y
+    if (s <= 0) return [x, y, z]
+    const along = s > full - cap ? all - (full - s) : s * stretch
+    const i = Math.max(1, Math.min(60, upTo.findIndex((l) => l >= along) + 1 || 60)), a = mid[i - 1], b = mid[i], l = upTo[i] - upTo[i - 1]
+    const e = { x: (b.x - a.x) / l, y: (b.y - a.y) / l }, on = along - upTo[i - 1]
+    return [a.x + e.x * on - e.y * side, a.y + e.y * on + e.x * side, z + lift * Math.min(1, s / 6)]
+  }
+  const tips = new Map<string, number>()
+  const strands = t.strands.map((path, strand) => {
+    const spans = loop.turns.flatMap((q, k) => (q.strand === strand ? [n.ends[k]] : []))
+    const out: P3[] = []
+    path.forEach((p, i) => {
+      const inside = (j: number) => spans.some(([a, b]) => j >= a && j <= b)
+      tips.set(`${strand} ${i}`, out.length)
+      out.push(inside(i) ? place(p) : p)
+      // Longer legs get more points, so that they stay round.
+      if (inside(i) && inside(i + 1)) for (let k = 1, m = Math.ceil(stretch); k < m; k++) out.push(place(p.map((v, q) => v + ((path[i + 1][q] - v) * k) / m) as P3))
+    })
+    return out
+  })
+  return { strands, loops: t.loops.map((l) => ({ ...l, at: l === loop ? to : l.at, turns: l.turns.map((q) => ({ ...q, tip: tips.get(`${q.strand} ${q.tip}`)! })) })) }
+}
+
+const moved = new Map<string, Tied>()
+/** A knot symbol with its loops where the author put them. */
+export function withLoops(kind: string, at: Record<string, Vec> | undefined): Tied | undefined {
+  const base = symbolOf(kind), wishes = base?.loops.filter((l) => at?.[l.id])
+  if (!base || !at || !wishes?.length) return base
+  const key = `${kind} ${wishes.map((l) => `${l.id} ${at[l.id].x} ${at[l.id].y}`).join(' ')}`
+  let made = moved.get(key)
+  if (!made) {
+    // Each moved loop lies over the knot, and over the loops before it.
+    const next = wishes.reduce<{ strands: P3[][]; loops: Loop[] }>((t, { id }, n) => {
+      const loop = t.loops.find((l) => l.id === id)!
+      return moveLoop({ ...base, ...t }, loop, loopAt(kind, id, at[id]), 8 * (n + 1))
+    }, base)
+    made = dressed(next.strands, next.loops)
+    if (moved.size > 200) moved.clear()
+    moved.set(key, made)
+  }
+  return made
+}
 
 /** Ports that rope runs through or that hold it without a knot. */
 const UNTIED = new Set(['hand', 'rope', 'slot', 'leg1', 'leg2', 'leg3', 'line', 'line1', 'line2', 'tail', 'tail1', 'tail2', 'start-tail', 'end-tail'])

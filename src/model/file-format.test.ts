@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { zRigExample } from '../examples/z-rig'
 import { parseFile, toFile } from './file-format'
-import { newGear, newRope } from './ops'
+import { newDesign, newGear, newRope } from './ops'
 
 it('reads back exactly what it wrote', () => {
   const d = zRigExample()
@@ -55,4 +55,17 @@ it('drops unknown languages and unsafe document values', async () => {
   expect(doc.blocks[0]).toEqual({ type: 'figure', id: expect.any(String), ref: { design: 'x', step: 'y' }, caption: {} })
   expect(doc.blocks[1]).toMatchObject({ tone: 'note' })
   expect(() => parseLibrary(JSON.stringify({ format: 'ropecanvas', version: 3, documents: [{ blocks: [{ type: 'video' }] }] }))).toThrow('unknown document part')
+})
+
+it('keeps the loops of knots where the author put them, and drops places that make no sense', () => {
+  const d = newDesign()
+  const file = JSON.stringify({ format: 'ropecanvas', version: 14, design: { ...d, steps: [{ ...d.steps[0], items: [
+    { ...newGear('double-eight-loops', { x: 0, y: 0 }), loops: { eye1: { x: -40, y: -90 }, eye2: { x: 'far', y: 0 }, __proto__x: { x: 1, y: 1 } } },
+    { ...newRope([{ x: 0, y: 0 }, { x: 0, y: 90 }], { start: 'eight-loop' }), startLoop: 25, endLoop: 'long' },
+  ] }] } })
+  const [knot, rope] = parseFile(file).steps[0].items
+  expect(knot).toMatchObject({ loops: { eye1: { x: -40, y: -90 } } })
+  expect(Object.keys((knot as { loops: object }).loops)).toEqual(['eye1'])
+  expect(rope).toMatchObject({ startLoop: 25 })
+  expect(rope).not.toHaveProperty('endLoop')
 })

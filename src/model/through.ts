@@ -1,7 +1,7 @@
 import { gearType } from './catalog'
-import { LOOPS, add, boxOf, dist, gearBox, gearPorts, len, mul, onBar, overlaps, resolveNodes, ropeShape, strandWidth, sub, unit, type Box, type WorldPort } from './geometry'
+import { LOOPS, LOOP_KEY, add, boxOf, dist, gearBox, gearPorts, knotRooms, len, mul, onBar, overlaps, resolveNodes, ropeShape, strandWidth, sub, unit, type Box, type WorldPort } from './geometry'
 import { crossings, withReach, type Knot } from './knots'
-import type { Gear, Item, Rope, RopeEnd, Vec } from './types'
+import type { Gear, Item, Rope, Vec } from './types'
 
 /** Where a rope goes through gear: over one side, and behind the other. */
 export interface Pass {
@@ -42,7 +42,7 @@ export function knotAt(rope: Rope, tip: 'start' | 'end', items: Item[]): Knot | 
   const on = LOOPS.has(rope[tip]) ? holds(rope, i, n, items) : null
   const w = strandWidth(rope)
   const reach = !on ? 0 : on.port && n.attach ? onBar(rope, items, n.attach, on.port) : (gearPorts(on.gear).find((p) => p.bar)?.r ?? 6.5 * on.gear.scale) - 2.5 * on.gear.scale + w / 2
-  return withReach(rope[tip], on ? (reach * 6) / w : null)
+  return withReach(rope[tip], on ? (reach * 6) / w : null, rope[LOOP_KEY[tip]])
 }
 
 /**
@@ -50,10 +50,10 @@ export function knotAt(rope: Rope, tip: 'start' | 'end', items: Item[]): Knot | 
  * has two legs: one lies over the bar and one behind it. `over` and `under` sections decide which.
  * A section marked `under` lies behind all gear it crosses.
  */
-export function passesOf(rope: Rope, items: Item[], room: (end: RopeEnd) => number): Pass[] {
+export function passesOf(rope: Rope, items: Item[]): Pass[] {
   const nodes = resolveNodes(rope, items), end = nodes.length - 1
   if (end < 1) return []
-  const shape = ropeShape(nodes, { start: room(rope.start), end: room(rope.end) })
+  const shape = ropeShape(nodes, knotRooms(rope))
   const closed = end > 1 && rope.start === 'none' && rope.end === 'none' && dist(nodes[0], nodes[end]) < 0.01
   const gear = items.filter((i): i is Gear => i.type === 'gear')
   const passes: Pass[] = []

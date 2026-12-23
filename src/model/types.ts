@@ -29,6 +29,8 @@ export interface Gear extends Base {
   model?: string
   /** For symbols made of rope, such as knots. */
   color?: string
+  /** For knots: where the author put their loops, by port, in symbol coordinates. */
+  loops?: Record<string, Vec>
   x: number
   y: number
   rot: number
@@ -65,6 +67,9 @@ export interface Rope extends Base {
   weight: 'rope' | 'cord'
   start: RopeEnd
   end: RopeEnd
+  /** How much longer than usual the loops of its end knots are, in knot units; negative is shorter. */
+  startLoop?: number
+  endLoop?: number
   label: string
 }
 

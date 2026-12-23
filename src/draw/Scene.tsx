@@ -1,19 +1,19 @@
 import { Fragment, memo, useId, type ReactNode } from 'react'
 import { gearType } from '../model/catalog'
 import {
-  ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, boxOf, dist, gearBox, gearLabelAnchor, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit,
+  ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, boxOf, dist, gearBox, gearLabelAnchor, knotRooms, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit,
 } from '../model/geometry'
-import { KNOTS, type Knot } from '../model/knots'
+import type { Knot } from '../model/knots'
 import { layerOf } from '../model/ops'
 import { productOf } from '../model/products'
 import { knotAt, passesOf, type Pass } from '../model/through'
-import type { Arrow, Design, Gear, Inset, Item, Rope, RopeEnd, Terrain, Vec } from '../model/types'
+import type { Arrow, Design, Gear, Inset, Item, Rope, Terrain, Vec } from '../model/types'
 import { productArt, useProductArt } from './products'
-import { ART, type Art } from './symbols'
+import { ART, loopedArt, type Art } from './symbols'
 
 const INK = '#22262b'
 /** A known product's own drawing, else the generic symbol. */
-const artOf = (g: Gear): Art | undefined => productArt(productOf(g)?.id ?? '') ?? ART[g.kind]
+const artOf = (g: Gear): Art | undefined => productArt(productOf(g)?.id ?? '') ?? loopedArt(g) ?? ART[g.kind]
 export const FONT = "'Helvetica Neue', Helvetica, Arial, sans-serif"
 /** Rope symbols draw in `currentColor`. */
 const ROPE_GREY = '#a9afb5'
@@ -48,7 +48,6 @@ function ArrowEnd({ at, dir, color }: { at: Vec; dir: Vec; color: string }) {
 export const ropeWidth = (r: Rope) => (r.weight === 'cord' ? 2.4 : 4)
 /** Knots are drawn for a 6 wide strand. */
 const knotScale = (r: Rope) => (ropeWidth(r) + 2) / 6
-const knotRoom = (r: Rope, end: RopeEnd) => (KNOTS[end]?.length ?? 0) * knotScale(r)
 
 /** A strand with its outline and twist marks, the same for plain rope and knots. */
 function Strand({ d, core = d, rope, scale = 1, from = 0 }: { d: string; core?: string; rope: Rope; scale?: number; from?: number }) {
@@ -118,7 +117,7 @@ function Crossings({ all, id }: { all: Crossing[]; id: string }) {
 
 function RopeView({ rope, items, labels }: { rope: Rope; items: Item[]; labels: boolean }) {
   const nodes = resolveNodes(rope, items)
-  const s = ropeShape(nodes, { start: knotRoom(rope, rope.start), end: knotRoom(rope, rope.end) })
+  const s = ropeShape(nodes, knotRooms(rope))
   const w = ropeWidth(rope)
   const at = s.mids[Math.floor(s.mids.length / 2)]
   const first = nodes[0], last = nodes[nodes.length - 1]
@@ -255,7 +254,7 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
 
   const ropes = of('rope')
   // Attachments are looked up in all items: hiding the gear layer must not move ropes.
-  const crossings = ropes.flatMap((rope) => passesOf(rope, items, (e) => knotRoom(rope, e)).filter((p) => shown.includes(p.gear)).map((pass) => ({ rope, pass })))
+  const crossings = ropes.flatMap((rope) => passesOf(rope, items).filter((p) => shown.includes(p.gear)).map((pass) => ({ rope, pass })))
   const back = (g: Gear) => (
     <Faded key={g.id} item={g}>
       <g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>

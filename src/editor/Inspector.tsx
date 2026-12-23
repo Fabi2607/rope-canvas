@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { gearType } from '../model/catalog'
-import { findPort } from '../model/geometry'
-import { KNOTS } from '../model/knots'
+import { LOOP_KEY, findPort } from '../model/geometry'
+import { KNOTS, LOOPS, LOOP_RANGE, loopLength, loopOfLength, loopsOf, longerRange, loopEnd } from '../model/knots'
 import { gearName, productOf, productsFor } from '../model/products'
 import { ROPE_COLORS, applyToLaterSteps, sectionLayer, setSectionLayer, updateStep, type SectionLayer } from '../model/ops'
 import type { Arrow, Gear, Inset, Item, LayerId, Rope, RopeEnd, Terrain, Text } from '../model/types'
@@ -114,7 +114,24 @@ function GearPanel({ g }: { g: Gear }) {
       {g.label && g.kind !== 'number' && g.kind !== 'load' && <Choice label="Label position" value={g.labelSide} options={[['right', 'Right'], ['left', 'Left'], ['above', 'Above'], ['below', 'Below']]} onChange={(labelSide) => editItem<Gear>(g.id, { labelSide })} />}
       <Range label="Rotation" value={((g.rot % 360) + 360) % 360} min={0} max={359} step={1} unit="°" onChange={(rot) => editItem<Gear>(g.id, { rot }, `rot ${g.id}`)} />
       <Range label="Size" value={g.scale} min={0.2} max={4} step={0.05} unit="×" onChange={(scale) => editItem<Gear>(g.id, { scale }, `scale ${g.id}`)} />
+      {!product && <KnotLoops g={g} />}
       <Check label="Mirrored" on={g.flip} onChange={(flip) => editItem<Gear>(g.id, { flip })} />
+    </>
+  )
+}
+
+/** The length of each loop of a knot. Its direction is set on the canvas. */
+function KnotLoops({ g }: { g: Gear }) {
+  const loops = loopsOf(g.kind)
+  if (!loops.length) return null
+  return (
+    <>
+      {loops.map((l, i) => (
+        <Range key={l.id} label={loops.length > 1 ? `Length of loop ${i + 1}` : 'Length of the loop'} value={loopLength(g.kind, l.id, g.loops?.[l.id])} min={LOOP_RANGE.least} max={LOOP_RANGE.most} step={0.1} unit="×"
+          onChange={(length) => editItem<Gear>(g.id, { loops: { ...g.loops, [l.id]: loopOfLength(g.kind, l.id, g.loops?.[l.id], length) } }, `loop ${l.id} ${g.id}`)} />
+      ))}
+      <p className="hint">Drag the diamond in a loop to turn it or make it longer. Double-click it to reset the loop.</p>
+      {g.loops && <button onClick={() => editItem<Gear>(g.id, { loops: undefined })}>{loops.length > 1 ? 'Reset the loops' : 'Reset the loop'}</button>}
     </>
   )
 }
@@ -130,7 +147,9 @@ function RopePanel({ r }: { r: Rope }) {
       <Colour value={r.color} onChange={(color, typing) => editItem<Rope>(r.id, { color }, typing ? `color ${r.id}` : undefined)} />
       <Choice label="Thickness" value={r.weight} options={[['rope', 'Rope'], ['cord', 'Cord or sling']]} onChange={(weight) => editItem<Rope>(r.id, { weight })} />
       <Choice label="Start knot" value={r.start} options={ends} onChange={(start) => editItem<Rope>(r.id, { start })} />
+      {LOOPS.has(r.start) && <EndLoop r={r} tip="start" />}
       <Choice label="End knot" value={r.end} options={ends} onChange={(end) => editItem<Rope>(r.id, { end })} />
+      {LOOPS.has(r.end) && <EndLoop r={r} tip="end" />}
       {wheels.map(({ n, i }) => {
         const g = items.find((x): x is Gear => x.id === n.attach!.gear)
         return <Check key={i} label={`Other side of ${gearType(g?.kind ?? '')?.name.toLowerCase() ?? 'sheave'}`} on={!!n.flip} onChange={(flip) => editItem<Rope>(r.id, { nodes: r.nodes.map((q, k) => (k === i ? { ...q, flip } : q)) })} />
@@ -138,6 +157,16 @@ function RopePanel({ r }: { r: Rope }) {
       <Sections r={r} items={items} />
       <p className="hint">Drag a diamond to add slack. Double-click the rope to add a point, double-click a point to remove it.</p>
     </>
+  )
+}
+
+/** How long the loop of a rope's end knot is. */
+function EndLoop({ r, tip }: { r: Rope; tip: 'start' | 'end' }) {
+  const [least, most] = longerRange(r[tip]), usual = loopEnd(r[tip])!
+  const at = (longer: number) => Math.round(((usual + longer) / usual) * 100) / 100
+  return (
+    <Range label={tip === 'start' ? 'Length of the start loop' : 'Length of the end loop'} value={at(r[LOOP_KEY[tip]] ?? 0)} min={at(least)} max={at(most)} step={0.1} unit="×"
+      onChange={(length) => editItem<Rope>(r.id, { [LOOP_KEY[tip]]: Math.round((length - 1) * usual) || undefined }, `loop ${tip} ${r.id}`)} />
   )
 }
 

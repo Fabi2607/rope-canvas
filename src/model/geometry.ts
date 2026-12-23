@@ -1,6 +1,6 @@
-import { KNOTS, LOOPS } from './knots'
+import { LOOPS, knotLength, longerRange, loopEnd, withReach } from './knots'
 import { shapeOf } from './products'
-import type { Arrow, Attach, Gear, Item, Rope, RopeEnd, Vec } from './types'
+import type { Arrow, Attach, Gear, Item, Rope, Vec } from './types'
 
 export interface Box { x: number; y: number; w: number; h: number }
 
@@ -23,6 +23,9 @@ export const gearPoint = (g: Gear, p: Vec): Vec =>
 
 export interface WorldPort extends Vec { id: string; r: number; gear: string; bar?: true; lead?: Vec }
 
+/** The other way round: a point of the drawing in the coordinates of a symbol. */
+export const gearLocal = (g: Gear, p: Vec): Vec => { const q = rotate(sub(p, g), -g.rot); return { x: (q.x / g.scale) * (g.flip ? -1 : 1), y: q.y / g.scale } }
+
 export const gearPorts = (g: Gear): WorldPort[] =>
   (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar, ...(p.lead && { lead: unit(sub(gearPoint(g, add(p, p.lead)), gearPoint(g, p))) }) }))
 
@@ -37,19 +40,39 @@ export const TAIL = { start: 'start-tail', end: 'end-tail' } as const
 export const ropePorts = (rope: Rope, items: Item[]): WorldPort[] =>
   (['start', 'end'] as const).flatMap((tip) => knotTail(rope, items, tip) ?? [])
 
+/** Where a rope keeps how much longer the loop at each end is. */
+export const LOOP_KEY = { start: 'startLoop', end: 'endLoop' } as const
+/** The room the knots at a rope's ends take. */
+export const knotRooms = (r: Rope) => ({ start: (knotLength(r.start, r.startLoop) * strandWidth(r)) / 6, end: (knotLength(r.end, r.endLoop) * strandWidth(r)) / 6 })
+
+/**
+ * The handle on the loop at a rope's end: where the loop meets its knot. `longer` says how much longer the loop is when
+ * the handle is dragged to a point; it clicks back to the usual length.
+ */
+export function endLoop(rope: Rope, items: Item[], tip: 'start' | 'end'): { at: Vec; longer: (p: Vec) => number } | undefined {
+  const body = loopEnd(rope[tip])
+  if (body === undefined || rope.nodes.length < 2) return undefined
+  const nodes = resolveNodes(rope, items), shape = ropeShape(nodes, knotRooms(rope)), from = tip === 'start' ? nodes[0] : nodes[nodes.length - 1]
+  const cut = tip === 'start' ? shape.startCut : shape.endCut, way = unit(sub(cut, from)), k = strandWidth(rope) / 6
+  const [least, most] = longerRange(rope[tip])
+  return {
+    at: add(from, mul(way, (body + (rope[LOOP_KEY[tip]] ?? 0)) * k)),
+    longer: (p) => { const d = sub(p, from), l = Math.round((d.x * way.x + d.y * way.y) / k - body); return Math.abs(l) < 3 ? 0 : Math.min(most, Math.max(least, l)) },
+  }
+}
+
 const resolving = new Set<string>()
 /**
  * Where the tail of the knot at one end of a rope ends, drawn as `Scene` draws the knot; rope tied on leaves along it.
  * A rope that hangs off its own tail, directly or through others, has none.
  */
 export function knotTail(rope: Rope, items: Item[], tip: 'start' | 'end'): WorldPort | undefined {
-  const knot = KNOTS[rope[tip]]
+  const knot = withReach(rope[tip], null, rope[LOOP_KEY[tip]])
   if (!knot || rope.nodes.length < 2 || resolving.has(rope.id)) return undefined
   resolving.add(rope.id)
   try {
-    const nodes = resolveNodes(rope, items), w = strandWidth(rope)
-    const room = (end: RopeEnd) => ((KNOTS[end]?.length ?? 0) * w) / 6
-    const shape = ropeShape(nodes, { start: room(rope.start), end: room(rope.end) })
+    const nodes = resolveNodes(rope, items)
+    const shape = ropeShape(nodes, knotRooms(rope))
     const at = tip === 'start' ? nodes[0] : nodes[nodes.length - 1], cut = tip === 'start' ? shape.startCut : shape.endCut
     const scale = dist(at, cut) / knot.length
     if (scale < 0.05) return undefined

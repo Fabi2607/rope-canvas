@@ -1,4 +1,5 @@
-import { gearType, searchCatalog, type Discipline, type GearType, type Port } from './catalog'
+import { gearType, loopedShape, searchCatalog, type Discipline, type GearType, type Port } from './catalog'
+import type { Vec } from './types'
 
 /**
  * Real products as versions of a generic symbol. A product has the same port ids as its
@@ -28,7 +29,7 @@ export function installProducts(list: Product[]): void {
 export const products = (): readonly Product[] => PRODUCTS
 export const brands = (): string[] => [...new Set(PRODUCTS.map((p) => p.brand))]
 
-interface Versioned { kind: string; model?: string }
+interface Versioned { kind: string; model?: string; loops?: Record<string, Vec> }
 /** The product of an item, or undefined for generic and unknown ones. */
 export const productOf = (g: Versioned): Product | undefined => {
   const p = g.model ? byId.get(g.model) : undefined
@@ -36,7 +37,7 @@ export const productOf = (g: Versioned): Product | undefined => {
 }
 export const productsFor = (kind: string): Product[] => PRODUCTS.filter((p) => p.kind === kind)
 /** Size and ports of an item in its chosen version. */
-export const shapeOf = (g: Versioned): Pick<GearType, 'box' | 'ports'> | undefined => productOf(g) ?? gearType(g.kind)
+export const shapeOf = (g: Versioned): Pick<GearType, 'box' | 'ports'> | undefined => productOf(g) ?? (g.loops ? loopedShape(g.kind, g.loops) : gearType(g.kind))
 export const gearName = (g: Versioned): string => {
   const p = productOf(g)
   return p ? `${p.brand} ${p.name}` : (gearType(g.kind)?.name ?? g.kind)

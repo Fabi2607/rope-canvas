@@ -46,13 +46,15 @@ function crossed(strands: P3[][]): number[][] {
 }
 
 function tighten(name: string): P3[][] {
-  const { strands, peg, eye = 0, bar = 0, zoom = 1.8, depth = 5, flat = 0.03, pull = 0.12, reach, rounds: ROUNDS = 3000 } = LOOSE[name]
+  const { strands, peg, pegs = peg ? [peg] : [], eye = 0, bar = 0, zoom = 1.8, depth = 5, flat = 0.03, pull = 0.12, reach, taut, stiff = 0.5, rounds: ROUNDS = 3000 } = LOOSE[name]
   let S = strands.map((s) => spaced(s.map(([x, y, z]) => [x * zoom, y * zoom, z * depth]), STEP))
   const from = S.map((s) => [s[0], s[s.length - 1]].map((p) => [...p]))
   const to = strands.map((s) => [s[0], s[s.length - 1]])
   let closest = 1, where = '', slide = false
   for (let round = 0; round < ROUNDS; round++) {
     const k = Math.min(1, (2 * round) / ROUNDS)
+    // What stands in the loops comes in from where the blown up knot has it.
+    const q = Math.min(1, 1.2 * k), posts = pegs.map((o) => { const [x, y] = 'from' in o && o.from ? o.from : [o.x, o.y]; return o === peg ? o : { r: o.r, x: x * zoom * (1 - q) + o.x * q, y: y * zoom * (1 - q) + o.y * q } })
     const thick = THICK * Math.min(1, 0.35 + 1.3 * k)
     const away = (p: P3) => (peg ? (p[0] - peg.x) * peg.out[0] + (p[1] - peg.y) * peg.out[1] : 0)
     if (peg && round % 10 === 0) {
@@ -72,7 +74,8 @@ function tighten(name: string): P3[][] {
         const w = pull * Math.min(1, Math.max(0, (away(s[i]) - 6) / 8)) * Math.min(1, i / 12, (end - i) / 12)
         s[i][0] -= peg.out[0] * w; s[i][1] -= peg.out[1] * w
       }
-      const q = Math.min(1, 1.2 * k)
+      // A loaded strand stays straight, whatever is wound round it.
+      if (taut) for (let i = 1; i < end && s[i][1] > taut; i++) { s[i][0] += stiff * (s[0][0] - s[i][0]); s[i][2] *= 1 - 0.4 * stiff }
       for (const [e, i] of [[0, 0], [1, end]]) for (let c = 0; c < 3; c++) s[i][c] = from[n][e][c] + ((c < 2 || bar ? to[n][e][c] : 0) - from[n][e][c]) * q
     })
     const all = S.flatMap((s, n) => s.map((p, i) => ({ p, n, i, free: i > 0 && i < s.length - 1 })))
@@ -96,7 +99,7 @@ function tighten(name: string): P3[][] {
           for (let c = 0; c < 3; c++) { const d = (b.p[c] - a.p[c]) * push; if (a.free) a.p[c] -= d; if (b.free) b.p[c] += d }
         }
         if (bar) { const l = Math.hypot(a.p[1], a.p[2]), m = bar + thick / 2; if (l < m && l > 1e-9) { a.p[1] *= m / l; a.p[2] *= m / l } }
-        if (peg) { const u = a.p[0] - peg.x, w = a.p[1] - peg.y, l = Math.hypot(u, w); if (l < peg.r && l > 1e-9) { a.p[0] = peg.x + (u * peg.r) / l; a.p[1] = peg.y + (w * peg.r) / l } }
+        for (const o of posts) { const u = a.p[0] - o.x, w = a.p[1] - o.y, l = Math.hypot(u, w); if (l < o.r && l > 1e-9) { a.p[0] = o.x + (u * o.r) / l; a.p[1] = o.y + (w * o.r) / l } }
       })
     }
     if (round % 8 === 0) S = S.map((s) => spaced(s, STEP))
@@ -117,7 +120,7 @@ function trimmed(name: string): P3[][] {
     return s.slice(a, b + 1).map((p) => p.map((v) => Math.round(v * 100) / 100) as P3)
   })
   // Rope ends are tied at the origin.
-  const by = start === undefined ? -(peg?.x ?? 0) : start - cut[0][0][0]
+  const by = bar ? 0 : start === undefined ? -(peg?.x ?? 0) : start - cut[0][0][0]
   if (!by) return cut
   return cut.map((s) => s.map(([x, y, z]): P3 => [Math.round((x + by) * 100) / 100, y, z]))
 }
