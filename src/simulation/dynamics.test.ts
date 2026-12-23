@@ -50,6 +50,16 @@ describe('one step in time, against cases worked out by hand', () => {
     expect(momentOf(single(1.5, { ...none, lets: 'start' }, 'pulley-capture')).moving).toEqual([])
     expect(momentOf(single(0, { ...none, lets: 'start' }, 'pulley-capture')).moving[0].force.y).toBeCloseTo(W, 2)
   })
+  it('sets a load in a sling off along the sling, whatever pulls at its top from the side', () => {
+    // A ring between two ropes at 45 degrees, with the load 100 below it. Each rope carries W / √2 at rest.
+    const a = seat('a', 'hanger', 'eye', v(-300, 0)), ring = seat('ring', 'maillon', 'top', v(0, 300)), m = seat('m', 'load', 'eye', v(0, 400)), top = v(300, 0)
+    const at_ = (end?: number) => momentOf([a, ring, m, rope('l', [on(a, 'eye'), on(ring, 'top')], { load: { stretch: 0.2 } }), rope('r', [on(ring, 'top'), at(top.x, top.y)], { load: { stretch: 0.2, end } }), rope('s', [on(ring, 'bottom'), on(m, 'eye')], { load: { stretch: 0.2 } })])
+    expect(at_().moving).toEqual([])
+    // Half the pull: the ring weighs nothing and can only be in balance if the sling carries half as much, so half the weight is left.
+    const { force } = at_(W / Math.SQRT2 / 2).moving[0]
+    expect(force.x).toBeCloseTo(0, 1)
+    expect(force.y).toBeCloseTo(W / 2, 1)
+  })
   it('runs two loads against each other over a pulley', () => {
     const top = seat('top', 'pulley', 'eye', v(0, 0), { load: { fixed: true, ...none } }), hub = portOf(top, 'wheel'), m = seat('m', 'load', 'eye', v(hub.x - 11, 400)), c = seat('c', 'load', 'eye', v(hub.x + 11, 250), { load: { mass: 60 } })
     const l = momentOf([top, m, c, rope('r', [on(m, 'eye'), on(top, 'wheel'), on(c, 'eye')], { load: { stretch: 0.5 } })])
@@ -71,7 +81,8 @@ function impossible({ net, tension, pose }: Moment): string[] {
 const KNOWN = [
   // A load on a line that is pulled tighter goes a short way and rests again: the app tells of the first moment, the step of where it leads.
   /^pulleys 2, line\//,
-  // Several loads that hang in each other; not cleared up yet. Two of these pulls do not settle in the step.
+  // The stretcher hangs in a short sling, which can only pull along itself. So it sets off straight up or down, as the
+  // step says. The app holds it on the path it takes later on, where the sling leans.
   /^shaft-exit 1, (below|haul1)/,
 ]
 describe('against what the app reckons', () => {
@@ -80,9 +91,9 @@ describe('against what the app reckons', () => {
     c.design.steps.forEach((s, k) => {
       const same = (items: Item[], say: string) => {
         const l = loadsOf(items), m = momentOf(items)
-        if (KNOWN.some((r) => r.test(say))) return l
         expect(m.settled, say).toBe(true)
         expect(impossible(m), say).toEqual([])
+        if (KNOWN.some((r) => r.test(say))) return l
         for (const id of new Set([...l.moving, ...m.moving].map((x) => x.id))) {
           const [a, b] = [l, m].map((x) => x.moving.find((y) => y.id === id)?.force ?? { x: 0, y: 0 })
           expect(Math.hypot(a.x - b.x, a.y - b.y), `${say}: ${id}`).toBeLessThan(0.05)

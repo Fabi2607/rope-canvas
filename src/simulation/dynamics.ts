@@ -56,20 +56,18 @@ export function momentOf(items: Item[]): Moment {
 
 /**
  * Light gear and slack rope find a new place first, which lets loads go a little way too. So the step is repeated, from
- * rest each time, until nothing moves any more, or a load has gone too far to call that settling. What moves then is told
- * as of the first step in which it did so as it does in the end.
+ * rest each time, until nothing moves any more, or a load has gone too far to call that settling. Then it is told how it
+ * sets off.
  */
 function follow(net: Network, pulls: Map<Hand, number>, first: Step): Step {
-  const all = [first]
-  let gone = 0
+  let now = first, gone = 0
   for (let k = 0; k < 40 && gone < NEAR; k++) {
-    const last = all.at(-1)!, next = last.settled && last.moving.length ? step(net, last.pose, pulls, last.state, 3 * FALL) : null
-    if (!next) return last
-    all.push(next)
-    gone += Math.max(0, ...next.moving.map((m) => (m.acceleration / GRAVITY) * 3 * FALL))
+    if (!now.settled || !now.moving.length) return now
+    now = step(net, now.pose, pulls, now.state, 3 * FALL)
+    gone += Math.max(0, ...now.moving.map((m) => (m.acceleration / GRAVITY) * 3 * FALL))
   }
-  const end = all.at(-1)!, like = (s: Step) => s.moving.length === end.moving.length && s.moving.every((m, i) => Math.hypot(m.force.x - end.moving[i].force.x, m.force.y - end.moving[i].force.y) < 0.1 * Math.hypot(end.moving[i].force.x, end.moving[i].force.y))
-  return all.find(like)!
+  // What only creeps, such as a load that still swings into line, is told as it is by now.
+  return gone < NEAR ? now : first
 }
 
 /** Of a person in the middle of a rope, the pull goes to the side that carries more, or else to where something hangs. */
@@ -254,18 +252,18 @@ function step(net: Network, pose: Rest, pulls: Map<Hand, number>, from?: State, 
     return false
   }
   // How much friction takes depends on the tension, and that on the friction.
-  let settled = n === 0, t = tensions(x)
+  let settled = n === 0, fine = true, t = tensions(x)
   for (let round = 0; round < 80 && !settled; round++) {
     let off = 0
     ropes.forEach((o, i) => o.r.passes.forEach((_, k) => {
       const next = [t[i][k] * (1 - o.keeps[k]), t[i][k + 1] * (1 - o.keeps[k])]
       next.forEach((m, z) => { off = Math.max(off, Math.abs(m - o.most[k][z])); o.most[k][z] = m })
     }))
-    if (round && off < 1e-4) { settled = true; break }
-    // The edges of friction are sharp, so it starts out softer.
-    if (!round) for (slip = 1000 * SLIP; slip > 2 * SLIP; slip /= 10) least()
-    slip = SLIP
-    if (!least()) break
+    if (round && fine && off < 1e-4) { settled = true; break }
+    // The edges of friction are sharp, so it starts out softer, and does so again where that does not get there.
+    const soften = (by: number) => { for (slip = 1000 * SLIP; slip > 1.5 * SLIP; slip /= by) least(); slip = SLIP; return least() }
+    // Not every round has to get there, as the next one knows friction better.
+    fine = (round ? least() : soften(10)) || soften(3)
     t = tensions(x)
   }
 
