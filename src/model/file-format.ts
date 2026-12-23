@@ -14,8 +14,9 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 9: files may say which states of their designs and documents have been exchanged before (`known`, see exchange.ts).
  * 10: handbooks may be divided into parts and modules.
  * 11: handbooks may say how their numbers are written, and chapters may have a number of their own.
+ * 12: a contents block may say how deep it goes.
  */
-export const FILE_VERSION = 11
+export const FILE_VERSION = 12
 
 /**
  * Of each design and document, by `design:<id>` or `doc:<id>`: the fingerprints of the states it has been exchanged in,
@@ -264,7 +265,8 @@ function parseBlock(v: unknown): Block {
     }
     case 'facts': return { type: 'facts', id, rows: (Array.isArray(v.rows) ? v.rows : []).map((r: unknown) => ({ label: words(isObj(r) ? r.label : {}), value: words(isObj(r) ? r.value : {}) })) }
     case 'glossary': return { type: 'glossary', id, entries: (Array.isArray(v.entries) ? v.entries : []).map((e: unknown) => ({ term: words(isObj(e) ? e.term : {}), text: words(isObj(e) ? e.text : {}) })) }
-    case 'equipment': case 'contents': case 'pageBreak': case 'revisions': return { type: v.type, id }
+    case 'contents': return { type: 'contents', id, ...(v.depth === 1 || v.depth === 3 ? { depth: v.depth } : {}) }
+    case 'equipment': case 'pageBreak': case 'revisions': return { type: v.type, id }
     default: throw new FileError(`The file contains an unknown document part (${String(v.type)}).`)
   }
 }

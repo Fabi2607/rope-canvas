@@ -1,16 +1,32 @@
 /*
  * Text of documents may be bold and italic, written as in Markdown: **bold**, *italic*, ***both***, or with underscores.
- * A backslash before a mark keeps it as a sign (\*). Everything else of Markdown stays as written. Cross-references
+ * A backslash before a mark keeps it as a sign (\*). A web address is a link, as is [text](https://…). Everything else of
+ * Markdown stays as written. Cross-references
  * (`REF`) stand as they are inside or beside it.
  */
 export type Inline =
   | { kind: 'text'; text: string }
   | { kind: 'ref'; id: string }
   | { kind: 'strong' | 'em'; of: Inline[] }
+  /** `bare` when the text is the address itself. */
+  | { kind: 'link'; href: string; of: Inline[]; bare?: true }
 
 type Run = { kind: 'run'; mark: string; n: number; opens: boolean; closes: boolean }
 
-const TOKEN = /\[\[ref:([A-Za-z0-9_-]+)\]\]|\\([*_])|\*+|_+/g
+// In order: a cross-reference, a mark kept as a sign, a link with its text, a web address, marks.
+const TOKEN = /\[\[ref:([A-Za-z0-9_-]+)\]\]|\\([*_])|\[([^[\]\n]+)\]\(((?:https?:\/\/|mailto:|www\.)(?:[^\s()]|\([^\s()]*\))+)\)|(?<![\p{L}\d@./])((?:https?:\/\/|www\.)[\p{L}\d][^\s<>"„“”|]*)|\*+|_+/gu
+/** Only web and mail addresses become links. One without its scheme is a web address. */
+const hrefOf = (address: string) => (address.startsWith('www.') ? `https://${address}` : address).replace(/\u200b/g, '')
+/** An address without the punctuation of the sentence around it. */
+function addressIn(found: string): string {
+  let a = found
+  for (;;) {
+    const open = a.split('(').length, closed = a.split(')').length
+    const next = a.endsWith(')') && closed > open ? a.slice(0, -1) : a.replace(/[.,;:!?'’*_…\]\u200b]+$/u, '')
+    if (next === a) return a
+    a = next
+  }
+}
 const SPACE = /^\s?$/u, SIGN = /[\p{P}\p{S}]/u, DIGIT = /\d/
 
 /** Whether a run of marks can start or end emphasis, by the characters beside it, as Markdown has it. */
@@ -26,8 +42,8 @@ function run(mark: string, before: string, after: string): Run {
 }
 
 /** Text with its emphasis and cross-references told apart. Marks without a partner stay as written. */
-export function parseInline(text: string): Inline[] {
-  if (!/\[\[ref:|[*_]/.test(text)) return text ? [{ kind: 'text', text }] : []
+export function parseInline(text: string, links = true): Inline[] {
+  if (!/\[\[ref:|[*_]|https?:|www\.|\]\(/.test(text)) return text ? [{ kind: 'text', text }] : []
   let out: (Inline | Run)[] = []
   const settle = (xs: (Inline | Run)[]): Inline[] => {
     const done: Inline[] = []
@@ -65,9 +81,24 @@ export function parseInline(text: string): Inline[] {
     }
   }
   let at = 0
-  for (const m of text.matchAll(TOKEN)) {
+  const token = new RegExp(TOKEN)
+  for (let m = token.exec(text); m; m = token.exec(text)) {
     write(text.slice(at, m.index))
     at = m.index + m[0].length
+    if (m[4]) {
+      const of = parseInline(m[3], false)
+      if (links) out.push({ kind: 'link', href: hrefOf(m[4]), of })
+      else out.push(...of)
+      continue
+    }
+    if (m[5]) {
+      const address = addressIn(m[5])
+      // What follows the address is read as text again: marks may end there.
+      token.lastIndex = at = m.index + address.length
+      if (links) out.push({ kind: 'link', href: hrefOf(address), of: [{ kind: 'text', text: address }], bare: true })
+      else write(address)
+      continue
+    }
     if (m[1]) { out.push({ kind: 'ref', id: m[1] }); continue }
     if (m[2]) { write(m[2]); continue }
     const r = run(m[0], text[m.index - 1] ?? '', text[at] ?? '')

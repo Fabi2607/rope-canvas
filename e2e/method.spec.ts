@@ -105,6 +105,8 @@ test('exports SVG, PNG and a project file that comes back as an update, and asks
   expect(sent.known[key]).toEqual([fingerprint({ of: 'design', item: sent.design })])
   const title = page.getByRole('textbox', { name: 'Design title' })
   const bring = async (name: string, file: object) => {
+    // The message of the import before comes up a moment before its dialog closes.
+    await expect(page.getByRole('dialog', { name: 'Designs' })).toBeHidden()
     await page.getByRole('button', { name: 'Designs' }).click()
     await page.getByLabel('Project file').setInputFiles({ name, mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(file)) })
   }

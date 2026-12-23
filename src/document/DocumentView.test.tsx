@@ -64,7 +64,25 @@ describe('document view', () => {
     const out = html(doc, lib, 'en')
     expect(out).toContain('The <em>Munter</em> hitch</h2>')
     expect(out).toContain('<span>The Munter hitch</span>')
-    expect(out).toContain('Do <strong>not</strong> let go, see <strong><span class="xref">“The Munter hitch”')
+    expect(out).toContain('Do <strong>not</strong> let go, see <strong><a class="xref" href="#at-h">“The Munter hitch”')
+  })
+  it('lists as many levels as its contents ask for, and leads to each', () => {
+    const h = (level: 1 | 2 | 3, id: string): Block => ({ type: 'heading', id, level, text: { en: id } })
+    const chapter: Doc = { ...newDoc('notice'), id: 'n', title: { en: 'Chapter' }, blocks: [h(1, 'one'), h(2, 'two'), h(3, 'three')] }
+    const entries = (doc: Doc, depth?: 1 | 3) => {
+      const d: Doc = { ...doc, blocks: [{ type: 'contents', id: 'toc', ...(depth ? { depth } : {}) }, ...doc.blocks] }
+      const out = html(d, { ...lib, docs: [d, chapter] }, 'en')
+      const found = [...out.matchAll(/<li class="level-\d"><a href="#([^"]+)"><span>(?:<b[^>]*>[^<]*<\/b>)?([^<]*)/g)]
+      for (const m of found) expect(out.split(`id="${m[1]}"`)).toHaveLength(2)
+      return found.map((m) => m[2])
+    }
+    const book: Doc = { ...newDoc('handbook'), id: 'b', blocks: [{ type: 'include', id: 'i', doc: 'n' }] }
+    expect([entries(book, 1), entries(book), entries(book, 3)]).toEqual([['Chapter'], ['Chapter', 'one'], ['Chapter', 'one', 'two']])
+    expect([entries(chapter, 1), entries(chapter), entries(chapter, 3)]).toEqual([['one'], ['one', 'two'], ['one', 'two', 'three']])
+  })
+  it('shows web addresses as links that may break after their strokes', () => {
+    const doc: Doc = { ...notice, blocks: [{ type: 'paragraph', id: 'p', text: { en: 'See www.example.org/a/b.' } }] }
+    expect(html(doc, lib, 'en')).toContain('See <a class="link" href="https://www.example.org/a/b" target="_blank" rel="noopener noreferrer">www.example.org/<wbr/>a/<wbr/>b</a>.')
   })
   it('lets a table of more than a few rows run over pages, under its header', () => {
     const rows = (n: number) => Array.from({ length: n }, (_, i) => [{ en: i ? `Row ${i}` : 'Part' }, { en: 'Note' }])
@@ -167,7 +185,7 @@ describe('document view', () => {
     const out = renderToStaticMarkup(<DocumentView doc={book} lib={l} lang="de" />)
     expect(out).toContain('<h2 class="division part"><span class="division-no">Teil III</span>Fachausbildung</h2>')
     expect(out).toContain('<h2 class="division module"><span class="division-no">Modul 1</span>Horizontal</h2>')
-    expect(out).toContain('Kapitel 1.1</span>.')
+    expect(out).toContain('Kapitel 1.1</a>.')
     expect([...out.matchAll(/<li class="([^"]*)"/g)].map((x) => x[1])).toEqual(['part', 'module', 'level-1', 'level-2'])
   })
   it('runs a long contents over pages, entry by entry, with a chapter kept with the entry after it', () => {

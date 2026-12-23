@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Scene } from '../draw/Scene'
 import { stepBox, viewBox } from '../export/render'
 import { parseInline, plainText, type Inline } from '../model/markup'
@@ -69,13 +69,24 @@ function refLabel(c: Ctx, id: string): string | null {
     }
   }
 }
-/** Text with its emphasis, and its cross-references shown as what they point to. */
+/** The id a placed block has on the page, for the contents and cross-references to lead to. */
+const anchor = (key: string) => `at-${key.replace(/[^\w-]/g, '.')}`
+/** While editing, a click picks the block a link is in; with Ctrl or Cmd it opens the link all the same. */
+const unlessPicking = (c: Ctx) => (c.options.pick
+  ? { tabIndex: -1, onClick: (e: MouseEvent) => { if (!e.ctrlKey && !e.metaKey) e.preventDefault() } }
+  : {})
+/** Text with its emphasis and links, and its cross-references shown as what they point to. */
 function inline(c: Ctx, text: string): ReactNode {
   const show = (xs: Inline[]): ReactNode => xs.map((x, i) => {
     if (x.kind === 'text') return x.text
+    if (x.kind === 'link') {
+      // A long address breaks after its strokes.
+      const of = x.bare && x.of[0].kind === 'text' ? x.of[0].text.split(/(?<=[/_?=&-])(?=[^/])/).flatMap((t, k) => (k ? [<wbr key={k} />, t] : [t])) : show(x.of)
+      return <a key={i} className="link" href={x.href} target="_blank" rel="noopener noreferrer" {...unlessPicking(c)}>{of}</a>
+    }
     if (x.kind !== 'ref') { const As = x.kind; return <As key={i}>{show(x.of)}</As> }
     const label = refLabel(c, x.id)
-    return label ? <span key={i} className="xref">{label}</span> : <span key={i} className="xref broken">[{c.words.brokenRef}]</span>
+    return label ? <a key={i} className="xref" href={`#${anchor(c.targets.get(x.id)!.key)}`} {...unlessPicking(c)}>{label}</a> : <span key={i} className="xref broken">[{c.words.brokenRef}]</span>
   })
   const parts = parseInline(text)
   return parts.length === 1 && parts[0].kind === 'text' ? parts[0].text : parts.length ? show(parts) : ''
@@ -258,11 +269,11 @@ function piecesOf(order: Placed[], c: Ctx, chapterPage?: ChapterPage): DocPiece[
       if (!rows.length) rows.push({ key: p.key, placed: p, part: { row: [], first: 0 } })
       return designWord(c, d, 'notes', d.notes) ? [...rows, { key: `${p.key}#notes`, placed: p, part: 'notes', before: 2 }] : rows
     }
-    // The contents run over pages entry by entry; a division or chapter stays with the entry after it.
+    // The contents run over pages entry by entry; one with entries under it stays with the first of them.
     if (b.type === 'contents') {
-      const entries = contentsOf(scoped(order, p), c)
+      const entries = contentsOf(scoped(order, p), c, b.depth)
       if (entries.length < 2) return [{ key: p.key, placed: p }]
-      return entries.map((e, k): DocPiece => ({ key: `${p.key}#${k}`, placed: p, contents: { entries: [e], first: k === 0 }, before: k ? -GAP : 0, keep: e.level <= 1 }))
+      return entries.map((e, k): DocPiece => ({ key: `${p.key}#${k}`, placed: p, contents: { entries: [e], first: k === 0 }, before: k ? -GAP : 0, keep: k + 1 < entries.length && rank(entries[k + 1]) > rank(e) }))
     }
     if (b.type === 'list' && b.items.length > 1) {
       const starts = b.items.flatMap((it, i) => (i === 0 || it.level === 0 ? [i] : []))
@@ -319,12 +330,14 @@ function PieceView({ p, c, order }: PieceProps) {
         : <PlacedView p={placed} order={order} c={c} lead={p.lead} />
   const pick = c.options.pick
   const style = p.before ? { marginTop: `${p.before}mm` } : undefined
-  if (!pick) return <div className="piece" data-piece={p.key} style={style}>{view}</div>
-  const id = placed.key.split('/')[0]
+  // What leads to a block leads to its first piece.
+  const id = /#[^0]|#0./.test(p.key) ? undefined : anchor(placed.key)
+  if (!pick) return <div id={id} className="piece" data-piece={p.key} style={style}>{view}</div>
+  const block = placed.key.split('/')[0]
   return (
     <div
-      className={`piece pickable${pick.selected === id ? ' picked' : ''}${placed.key.includes('/') ? ' inside' : ''}`}
-      data-piece={p.key} data-block={id} style={style} onClick={() => pick.onPick(id)}
+      id={id} className={`piece pickable${pick.selected === block ? ' picked' : ''}${placed.key.includes('/') ? ' inside' : ''}`}
+      data-piece={p.key} data-block={block} style={style} onClick={() => pick.onPick(block)}
     >{view}</div>
   )
 }
@@ -421,7 +434,7 @@ function BlockView({ b, doc, figures, order, c, lead }: { b: Block; doc: Doc; fi
       </dl>
     )
     case 'equipment': return <EquipmentView order={order} c={c} />
-    case 'contents': return <ContentsView entries={contentsOf(order, c)} first c={c} />
+    case 'contents': return <ContentsView entries={contentsOf(order, c, b.depth)} first c={c} />
     case 'revisions': return <RevisionsView doc={doc} c={c} />
     case 'glossary': return <GlossaryView b={b} doc={doc} c={c} />
     // The page itself shows the break; while editing, a mark at the foot of the page can be picked.
@@ -613,20 +626,27 @@ function RevisionsView({ doc, c }: { doc: Doc; c: Ctx }) {
 /** An entry of a contents: a part or module (`level` 0), a chapter (1, with its number) or a section. */
 interface Entry { key: string; level: number; no: string; text: string; division?: DivisionType }
 
-/** The entries of a contents: in a handbook its chapters and the sections in them, else headings of two levels. */
-function contentsOf(order: Placed[], c: Ctx): Entry[] {
+/** How far down an entry stands: a part, a module, a chapter, a section. */
+const rank = (e: Entry) => (e.division === 'module' ? 0.5 : e.level)
+
+/**
+ * The entries of a contents, down to `depth`: in a handbook its chapters (1), the sections in them (2) and theirs (3),
+ * else headings of as many levels. Parts and modules are always listed.
+ */
+function contentsOf(order: Placed[], c: Ctx, depth: 1 | 2 | 3 = 2): Entry[] {
   const chaptered = order.some((x) => x.kind === 'chapter')
   return order.flatMap((p): Entry[] => {
     if (p.kind === 'chapter') return p.doc && !p.key.includes('/') ? [{ key: p.key, level: 1, no: p.number, text: say(c, p.doc.title, p.doc) }] : []
     const b = p.block
     if ((b.type === 'part' || b.type === 'module') && p.number) return [{ key: p.key, level: 0, no: `${c.words[b.type]} ${p.number}`, text: plain(c, say(c, b.text, p.doc)) || c.words.untitledPart, division: b.type }]
-    return p.block.type === 'heading' && p.block.level < (chaptered ? 2 : 3) ? [{ key: p.key, level: chaptered ? 2 : p.block.level, no: '', text: plain(c, say(c, p.block.text, p.doc)) }] : []
+    const level = b.type === 'heading' ? b.level + (chaptered ? 1 : 0) : Infinity
+    return b.type === 'heading' && level <= depth ? [{ key: p.key, level, no: '', text: plain(c, say(c, b.text, p.doc)) }] : []
   }).filter((e) => e.text)
 }
 
 /** The contents, or a part of it when it runs over pages: the first part has the title. */
 function ContentsView({ entries, first, c }: { entries: Entry[]; first: boolean; c: Ctx }) {
-  const list = <ol>{entries.map((e) => <li key={e.key} className={e.division ?? `level-${e.level}`}><span>{e.no && <b className="chapter-no">{e.no}</b>}{e.text}</span>{c.pageOf?.has(e.key) && <span className="page-no">{c.pageOf.get(e.key)}</span>}</li>)}</ol>
+  const list = <ol>{entries.map((e) => <li key={e.key} className={e.division ?? `level-${e.level}`}><a href={`#${anchor(e.key)}`} {...unlessPicking(c)}><span>{e.no && <b className="chapter-no">{e.no}</b>}{e.text}</span>{c.pageOf?.has(e.key) && <span className="page-no">{c.pageOf.get(e.key)}</span>}</a></li>)}</ol>
   if (!first) return <div className="contents">{list}</div>
   return <nav className="contents" aria-label={c.words.contents}><h2>{c.words.contents}</h2>{list}</nav>
 }

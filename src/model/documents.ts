@@ -61,8 +61,10 @@ export type Block =
   | { type: DivisionType; id: string; text: Words; number?: string }
   /** Terms and what they mean, listed alphabetically in the reading language. */
   | { type: 'glossary'; id: string; entries: { term: Words; text: Words }[] }
-  /** Generated: the equipment list, the contents, a page break, the list of the document's releases. */
-  | { type: 'equipment' | 'contents' | 'pageBreak' | 'revisions'; id: string }
+  /** Generated: the contents, with headings of two levels, a handbook's chapters counting as the first; or of one or three. */
+  | { type: 'contents'; id: string; depth?: 1 | 3 }
+  /** Generated: the equipment list, a page break, the list of the document's releases. */
+  | { type: 'equipment' | 'pageBreak' | 'revisions'; id: string }
 
 export type BlockType = Block['type']
 export type DivisionType = 'part' | 'module'
