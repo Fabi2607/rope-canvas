@@ -71,24 +71,24 @@ function Pulling({ loads, name, items }: { loads: Loads; name: (id: string) => s
     <>
       {pulled && <div className="notice" role="status">
         <b>{who(pulled.hand)}: {kN(pulled.force)}</b><br />
-        {pulled.does === 'raises' ? `This pulls the load on along its path, with ${kN(pulled.surplus)} more than it takes. It is shown held back where it is drawn.`
-          : pulled.does === 'sinks' ? `The load would sink: ${kN(-pulled.surplus)} are missing along its path. It is shown held where it is drawn.`
+        {pulled.does === 'raises' ? `This pulls the load on along its path: ${kN(pulled.surplus)} is left over to set it moving. It is shown held back where it is drawn.`
+          : pulled.does === 'sinks' ? `The load would sink: ${kN(-pulled.surplus)} is left over to set it moving. It is shown held where it is drawn.`
           : pulled.by === 'capture' ? 'The load stays: the progress capture holds it.' : 'The load stays: friction holds the rest.'}
         <br /><button onClick={() => pullWith(pulled.hand, items)}>Hold instead</button>
       </div>}
-      {ignored.length > 0 && <p className="notice" role="status">Only one pull is shown at a time. Taken as held: {ignored.map(who).join(', ')}.</p>}
+      {ignored.length > 0 && <p className="notice" role="status">Only one pull can move a load at a time. Taken as held: {ignored.map(who).join(', ')}.</p>}
       {hauls.length > 0 && <>
         <table>
           <thead><tr><th>Pull at</th><th>Holds</th><th>Raises</th></tr></thead>
           <tbody>{hauls.map((h) => (
             <tr key={h.hand.id + h.hand.run}>
               <td><Pick id={h.hand.gear ?? h.hand.rope}>{who(h.hand)}</Pick></td>
-              <td><button title="Show this pull" onClick={() => pullWith(h.hand, items, more(h.holds))}>{h.captured ? 'capture' : kN(h.holds)}</button></td>
-              <td><button title="Show this pull" onClick={() => pullWith(h.hand, items, more(h.raises))}>{kN(h.raises)}</button></td>
+              <td>{h.shared ? 'also held elsewhere' : <button title="Show this pull" onClick={() => pullWith(h.hand, items, more(h.holds))}>{h.captured ? 'capture' : kN(h.holds)}</button>}</td>
+              <td>{h.blocked ? 'capture stops it' : <button title="Show this pull" onClick={() => pullWith(h.hand, items, more(h.raises))}>{kN(h.raises)}</button>}</td>
             </tr>
           ))}</tbody>
         </table>
-        <p>{hauls.every((h) => h.captured) ? 'With less than this the progress capture holds the load, with more it rises.' : 'With less than the first the load sinks, with more than the second it rises. In between friction keeps it still.'} Click a value to show it.</p>
+        <p>{hauls.every((h) => h.captured && !h.blocked) ? 'With less than this the progress capture holds the load, with more it rises.' : hauls.every((h) => h.blocked) ? 'With less than this the load sinks. The progress capture keeps it from being raised from here.' : 'With less than the first the load sinks, with more than the second it rises. In between friction keeps it still.'} Click a value to show it.</p>
       </>}
     </>
   )
@@ -104,6 +104,7 @@ function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => 
       <p>An estimate for a system at rest. It does not say whether a system is safe.</p>
       {!loads.settled && <p className="notice" role="status">No balance was found for this drawing, so no forces are shown.</p>}
       {loads.falling.length > 0 && <p className="notice" role="status">Nothing holds: {loads.falling.map(name).join(', ')}. Attach it to an anchor or a rope to include it.</p>}
+      {loads.settled && loads.ran.length > 0 && <p className="notice" role="status">Nothing keeps it in place: {loads.ran.map(name).join(', ')}. It runs along its rope, and the forces are those where it comes to rest, away from where it is drawn.</p>}
       {loads.settled && <>
         <label className="check"><input type="checkbox" checked={settled} onChange={(e) => set({ settled: e.target.checked })} />Show the system under load</label>
         <p>{loads.mass > 0 ? `${Math.round(loads.mass)} kg hang in the system.` : 'Nothing with a weight hangs here yet. Click what should carry a load, such as a carabiner, and enter its weight.'}</p>
@@ -112,7 +113,7 @@ function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => 
           return <div className="notice" role="status" key={b.rope}>
             <b>{name(b.rope)}: loads on both sides, nobody holds it</b><br />
             {b.does === 'runs' ? <>It would run, with {kN(b.surplus)} more than friction takes. It is shown held back where it is drawn.{down && <><br />Goes down: {down}.</>}{up && <><br />Goes up: {up}.</>}</>
-              : b.by === 'capture' ? 'The progress capture holds it. The drawing does not say which way it lets the rope run.' : 'It stays: friction makes up for the difference in weight.'}
+              : b.by === 'capture' ? 'The progress capture holds it.' : 'It stays: friction makes up for the difference in weight.'}
           </div>
         })}
         {loads.moving.length > 0 && <>
@@ -150,6 +151,22 @@ function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => 
   )
 }
 
+/** Which way a progress capture lets its rope run. */
+function Lets({ g }: { g: Gear }) {
+  const { items } = stepOf(useStore()), name = names(items), r = items.find((i): i is Rope => i.type === 'rope' && !i.ghost && i.nodes.some((n) => n.attach?.gear === g.id))
+  if (!r) return null
+  const end = (n: Rope['nodes'][number] | undefined, which: string) => { const at = n?.attach && name(n.attach.gear); return `Towards the ${which} end${at ? ` (${at})` : ''}` }
+  return (
+    <label className="field"><span>Lets the rope run</span>
+      <select value={g.load?.lets ?? ''} onChange={(e) => change(g, { lets: (e.target.value || undefined) as GearLoad['lets'] }, 'lets')}>
+        <option value="">Towards whoever pulls</option>
+        <option value="start">{end(r.nodes[0], 'first')}</option>
+        <option value="end">{end(r.nodes.at(-1), 'last')}</option>
+      </select>
+    </label>
+  )
+}
+
 function GearLoads({ g, loads, name }: { g: Gear; loads: Loads; name: string }) {
   const force = loads.reactions.find((r) => r.kind === 'gear' && r.id === g.id), through = loads.through.get(g.id) ?? 0, fixed = isFixed(g), moves = loads.moving.find((m) => m.id === g.id), category = gearType(g.kind)?.category
   return (
@@ -163,6 +180,7 @@ function GearLoads({ g, loads, name }: { g: Gear; loads: Loads; name: string }) 
       {canPull(g) && <p>Empty holds the rope, 0 lets it go. The load stays where it is drawn, and the overview says which way it would go.</p>}
       {!fixed && massOf(g) > 0 && <label className="check"><input type="checkbox" checked={!!g.load?.jammed} onChange={(e) => change(g, { jammed: e.target.checked || undefined }, 'jammed')} />Stuck: takes all that a pull has too much</label>}
       {g.kind === 'pulley-capture' && <label className="check"><input type="checkbox" checked={captures(g)} onChange={(e) => change(g, { grip: e.target.checked ? undefined : false }, 'grip')} />Stops the rope from running back</label>}
+      {captures(g) && <Lets g={g} />}
       {canGrip(g) && g.kind !== 'pulley-capture' && <label className="check"><input type="checkbox" checked={grips(g)} onChange={(e) => change(g, { grip: e.target.checked }, 'grip')} />Holds the rope that runs through it</label>}
       {(canGrip(g) || g.kind === 'edge-roller') && !grips(g) && <Amount label="Efficiency at half a turn" unit="%" value={g.load?.efficiency} usual={String(efficiencyOf({ ...g, load: undefined }))} limits={LOAD_LIMITS.efficiency} onChange={(efficiency) => change(g, { efficiency }, 'efficiency')} />}
       {category === 'Descenders' && grips(g) && <p>It holds the rope as if the brake strand were held firmly.</p>}

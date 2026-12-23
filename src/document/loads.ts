@@ -47,6 +47,7 @@ export function loadsNote(step: Step, lang: Lang): string | null {
     ...l.balances.filter((b) => b.does === 'runs').map((b) => fill(w.counterweightRuns, { force: kN(b.surplus, lang) })),
     l.moving.length ? w.moving : '',
     l.ignored.length ? w.pullsHeld : '',
+    l.ran.length ? w.ranOff : '',
     l.falling.length ? w.notHeld : '',
   ].filter(Boolean)
   return notes.length ? notes.join(' ') : null

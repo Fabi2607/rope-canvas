@@ -36,24 +36,37 @@ export function swingsOf(net: Network, limit: number): Swing[] {
   const free = (i: number, last: boolean) => { const b = net.runs[i].places.at(last ? -1 : 0)!.body; return b !== undefined && !net.bodies[b].fixed }
   const open = net.runs.flatMap((r, i) => (r.passes.length && (free(i, false) || free(i, true)) && !net.hands.some((h) => h.run === i) ? [i] : []))
   if (!open.length) return []
-  const all = open.map((run): Lock => ({ run, pass: 0 }))
-  return open.flatMap((run) => {
+  /** The way through a lock, with other ropes locked as told. */
+  const through = (run: number, others: Lock[]): Swing | undefined => {
     for (let pass = 0; pass < net.runs[run].passes.length; pass++) {
-      const { net: held, first } = locked(net, all.map((l) => (l.run === run ? { run, pass } : l))), k = first.get(run)!
+      const { net: held, first } = locked(net, [...others, { run, pass }]), k = first.get(run)!
       if (held.runs[k].length < 5 || held.runs[k + 1].length < 5) continue
       const at = settle(held, limit)
       if (!at.settled) continue
       const [a, b] = [held.runs[k].length, held.runs[k + 1].length], shift = (d: number) => settle(held, limit, { lengths: new Map([[k, a - d], [k + 1, b + d]]) }, at)
       const over = (r: Rest) => r.tension[k].at(-1)! - r.tension[k + 1][0], most = Math.max(at.tension[k].at(-1)!, at.tension[k + 1][0])
       // A side that carries nothing is slack, and no load on the other could run against it.
-      if (Math.min(at.tension[k].at(-1)!, at.tension[k + 1][0]) < 0.005) continue
+      if (Math.min(at.tension[k].at(-1)!, at.tension[k + 1][0]) < Math.min(0.005, 0.02 * most) || !most) continue
       const more = shift(BIT), less = shift(-BIT)
       if (!more.settled || !less.settled) continue
       const firm = (over(more) - over(less)) / (2 * BIT)
-      if (firm * NEAR <= Math.abs(over(at)) + 0.02 * most) return [{ lock: { run, pass }, at, more, less }]
+      if (firm * NEAR <= Math.abs(over(at)) + 0.02 * most) return { lock: { run, pass }, at, more, less }
     }
-    return []
-  })
+    return undefined
+  }
+  const found: Swing[] = open.flatMap((run) => through(run, open.filter((o) => o !== run).map((o) => ({ run: o, pass: 0 }))) ?? [])
+  // Ropes side by side hold each other when all are locked, so each that is left is tried with the rest of them free.
+  let left = open.filter((run) => !found.some((s) => s.lock.run === run))
+  while (left.length > 1) {
+    const [run, ...rest] = left, s = through(run, found.map((f) => f.lock))
+    left = rest
+    if (!s || net.bodies.some((b, i) => b.weight && Math.hypot(s.at.moves[i].x, s.at.moves[i].y) > limit / 3)) continue
+    found.push(s)
+    // Those that run along with it are the same swing.
+    const [more, less] = [linesAt(net, s.more), linesAt(net, s.less)]
+    left = left.filter((o) => net.runs[o].passes.every((_, k) => Math.abs(longOf(more[o].slice(0, k + 2)) - longOf(less[o].slice(0, k + 2))) < 0.5 * BIT))
+  }
+  return found
 }
 
 /** Where all places of all ropes are. */

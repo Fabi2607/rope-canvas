@@ -19,8 +19,9 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 14: the loops of knots may be moved and made longer.
  * 15: gear and ropes may say what the load view reckons with.
  * 17: ropes may name a product and say that they are dynamic.
+ * 18: a progress capture may say which way it lets the rope run.
  */
-export const FILE_VERSION = 17
+export const FILE_VERSION = 18
 
 /**
  * Of each design and document, by `design:<id>` or `doc:<id>`: the fingerprints of the states it has been exchanged in,
@@ -123,6 +124,7 @@ function loadOf(v: unknown, numbers: readonly (keyof typeof LOAD_LIMITS)[], flag
   const load = Object.fromEntries([
     ...numbers.flatMap((k) => { const n = v[k], [least, most] = LOAD_LIMITS[k]; return typeof n === 'number' && Number.isFinite(n) ? [[k, Math.min(most, Math.max(least, n))]] : [] }),
     ...flags.flatMap((k) => (typeof v[k] === 'boolean' ? [[k, v[k]]] : [])),
+    ...(v.lets === 'start' || v.lets === 'end' ? [['lets', v.lets]] : []),
   ])
   return Object.keys(load).length ? { load } : {}
 }
