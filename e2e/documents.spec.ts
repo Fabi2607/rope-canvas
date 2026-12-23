@@ -321,6 +321,46 @@ test('puts notices together as the chapters of a handbook', async ({ page }) => 
   await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Hauling')
 })
 
+test('divides a handbook into parts and modules, each optional', async ({ page }) => {
+  await withExample(page)
+  await newNotice(page)
+  await page.getByRole('textbox', { name: 'Document title' }).fill('Rigging')
+  await saved(page)
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await page.getByRole('button', { name: 'Documents' }).click()
+  await page.getByRole('button', { name: 'New handbook' }).click()
+  await add(page, 'Contents')
+  const chapter = async () => {
+    await add(page, 'Chapter')
+    await page.getByRole('dialog', { name: 'Choose a notice' }).getByRole('button', { name: /^Rigging/ }).click()
+  }
+  const numbers = paper(page).locator('h2.division .division-no, h2.chapter .chapter-no')
+  // A module without a part.
+  await add(page, 'Module')
+  await panel(page).getByLabel('Title').fill('Horizontal')
+  await chapter()
+  await expect(numbers).toHaveText(['Module 1', '1.1'])
+  // A chapter can stand after the module.
+  await chapter()
+  await panel(page).getByLabel('Stands after the module, not in it').check()
+  await expect(numbers).toHaveText(['Module 1', '1.1', '2'])
+  // A part with a number of its own, before the module.
+  await outline(page).locator('.outline-item').first().click()
+  await add(page, 'Part')
+  await panel(page).getByLabel('Title').fill('Specialist training')
+  await panel(page).getByLabel('Number').fill('III')
+  await expect(numbers).toHaveText(['Part III', 'Module 1', '1.1', '2'])
+  await expect(paper(page).locator('.contents li.part')).toContainText('Part IIISpecialist training')
+  await expect(paper(page).locator('.contents li.module')).toContainText('Module 1Horizontal')
+  // A part without a module.
+  await outline(page).locator('.outline-item').nth(2).click()
+  await outline(page).getByRole('button', { name: 'Delete' }).click()
+  await expect(numbers).toHaveText(['Part III', '1', '2'])
+  await saved(page)
+  await page.reload()
+  await expect(numbers).toHaveText(['Part III', '1', '2'])
+})
+
 test('opens the example handbook as a copy of its own, in either language', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByText('Saved on this device')).toBeAttached()

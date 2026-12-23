@@ -49,14 +49,21 @@ export type Block =
   | { type: 'method'; id: string; design: string; pin?: number }
   | { type: 'callout'; id: string; tone: CalloutTone; text: Words }
   | { type: 'table'; id: string; rows: Words[][] }
-  /** A notice as a chapter of a handbook. */
-  | { type: 'include'; id: string; doc: string; pin?: number }
+  /** A notice as a chapter of a handbook. With `endsModule` it stands after the module before it, not in it. */
+  | { type: 'include'; id: string; doc: string; pin?: number; endsModule?: true }
+  /**
+   * Divisions of a handbook, over its chapters: a part ("Part III"), and a module, whose chapters are numbered within
+   * it (2.1, 2.2). Both are optional, and either stands without the other. `number` is the author's own number, such
+   * as "III" or "0"; without one it counts on from the one before.
+   */
+  | { type: DivisionType; id: string; text: Words; number?: string }
   /** Terms and what they mean, listed alphabetically in the reading language. */
   | { type: 'glossary'; id: string; entries: { term: Words; text: Words }[] }
   /** Generated: the equipment list, the contents, a page break, the list of the document's releases. */
   | { type: 'equipment' | 'contents' | 'pageBreak' | 'revisions'; id: string }
 
 export type BlockType = Block['type']
+export type DivisionType = 'part' | 'module'
 
 export interface DocMeta {
   author: string
@@ -120,6 +127,7 @@ export function newBlock(type: BlockType, at: { design?: string; step?: string; 
     case 'list': return { type, id, ordered: false, items: [{ text: {}, level: 0 }] }
     case 'facts': return { type, id, rows: [{ label: {}, value: {} }] }
     case 'include': return { type, id, doc: at.doc ?? '' }
+    case 'part': case 'module': return { type, id, text: {} }
     case 'glossary': return { type, id, entries: [{ term: {}, text: {} }] }
     default: return { type, id }
   }
@@ -158,7 +166,7 @@ export function withText(t: Words, lang: Lang, value: string): Words {
 /** Every text a block holds. */
 export function textsOf(b: Block): Words[] {
   switch (b.type) {
-    case 'heading': case 'paragraph': case 'callout': return [b.text]
+    case 'heading': case 'paragraph': case 'callout': case 'part': case 'module': return [b.text]
     case 'figure': case 'picture': return [b.caption]
     case 'compare': return b.figures.map((f) => f.caption)
     case 'table': return b.rows.flat()
@@ -456,57 +464,103 @@ export function bundleOf(lib: Library, root: Doc): Library {
 export type Placed =
   /**
    * `figures` holds the figure numbers of a figure (one) or a comparison (one per figure), such as "4", or "3.2" in
-   * the third chapter. `chapter` is the number of the chapter it is in.
+   * the third chapter. `chapter` is the number of the chapter it is in, with its part's where there are several.
+   * `number` is that of a part or module. `part` is the number of the part it is in, where the document has several.
    */
-  | { kind: 'block'; key: string; block: Block; doc: Doc; figures: string[]; chapter?: string }
-  | { kind: 'chapter'; key: string; block: Extract<Block, { type: 'include' }>; doc?: Doc; changed: boolean; number: string }
+  | { kind: 'block'; key: string; block: Block; doc: Doc; figures: string[]; chapter?: string; number?: string; part?: string }
+  | { kind: 'chapter'; key: string; block: Extract<Block, { type: 'include' }>; doc?: Doc; changed: boolean; number: string; part?: string }
+
+const ROMAN: [number, string][] = [[100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]
+/** A number in Roman numerals, as parts are numbered. */
+export function roman(n: number): string {
+  let out = ''
+  for (const [v, s] of ROMAN) for (; n >= v; n -= v) out += s
+  return out
+}
+/** What an author's own number counts as, so that the next division counts on from it: "III" is 3. Null if it is none. */
+function counted(own: string): number | null {
+  if (/^\d{1,4}$/.test(own)) return Number(own)
+  for (let n = 1; n < 400; n++) if (roman(n) === own.toUpperCase()) return n
+  return null
+}
 
 /**
  * A document in reading order, with included documents opened in place. The documents it includes are its chapters,
  * numbered 1, 2, 3; figures are numbered within their chapter (3.1, 3.2), and throughout where there are no chapters.
  * Documents included by a chapter belong to it. A document that includes itself, directly or through others, is shown once.
+ *
+ * Parts are numbered I, II, III. Modules, and chapters outside them, share one count that starts anew in each part: a
+ * chapter 2 may stand before a module 3. In a module, chapters are numbered within it (3.1, and figures 3.1.1), until
+ * the next module or part, or a chapter that ends it. Where there are several parts, `part` tells their chapters
+ * apart. Only the document's own divisions count, not those of one it includes.
  */
 export function readingOrder(lib: Library, root: Doc): Placed[] {
   const out: Placed[] = []
-  let chapters = 0, figure = 0, inChapter = 0
+  let count = 0, parts = 0, figure = 0, inChapter = 0
+  const several = root.blocks.filter((b) => b.type === 'part').length > 1
+  let part: string | undefined
+  let module: { number: string; chapters: number } | null = null
+  const divide = (b: Extract<Block, { type: DivisionType }>): string => {
+    const own = b.number?.trim()
+    if (b.type === 'part') {
+      parts = own ? counted(own) ?? parts : parts + 1
+      const number = own || roman(parts)
+      if (several) part = number
+      count = 0
+      module = null
+      return number
+    }
+    count = own ? counted(own) ?? count : count + 1
+    module = { number: own || String(count), chapters: 0 }
+    return module.number
+  }
   const walk = (d: Doc, path: string, open: string[], chapter?: string) => {
     for (const b of d.blocks) {
       const key = `${path}${b.id}`
       if (b.type === 'include') {
         const { doc, changed } = docFor(lib, b.doc, b.pin)
-        const number = chapter ?? String(++chapters)
+        if (!chapter && b.endsModule) module = null
+        const number = chapter ?? (module ? `${module.number}.${++module.chapters}` : String(++count))
         if (!chapter) inChapter = 0
-        out.push({ kind: 'chapter', key, block: b, doc, changed, number })
+        out.push({ kind: 'chapter', key, block: b, doc, changed, number, ...(part ? { part } : {}) })
         if (doc && !open.includes(doc.id)) walk(doc, `${key}/`, [...open, doc.id], number)
         continue
       }
       const n = b.type === 'figure' || b.type === 'picture' ? 1 : b.type === 'compare' ? b.figures.length : 0
       const next = () => (chapter ? `${chapter}.${++inChapter}` : String(++figure))
-      out.push({ kind: 'block', key, block: b, doc: d, figures: Array.from({ length: n }, next), ...(chapter ? { chapter } : {}) })
+      out.push({ kind: 'block', key, block: b, doc: d, figures: Array.from({ length: n }, next), ...(chapter ? { chapter: inPart(part, chapter) } : {}), ...(d === root && !path && (b.type === 'part' || b.type === 'module') ? { number: divide(b) } : {}), ...(part ? { part } : {}) })
     }
   }
   walk(root, '', [root.id])
   return out
 }
 
+/** A number with that of its part before it, where a document has several: "III 1.2". */
+const inPart = (part: string | undefined, number: string) => (part ? `${part} ${number}` : number)
+
 /** A cross-reference in text: `[[ref:<block id>]]`. It shows the number of what it points to, wherever that moves. */
 export const REF = /\[\[ref:([A-Za-z0-9_-]+)\]\]/g
 export const refToken = (block: string) => `[[ref:${block}]]`
 
-/** What a cross-reference can point to: a figure or comparison, a chapter, or a heading. */
+/** What a cross-reference can point to: a figure or comparison, a chapter, a part or module, or a heading. */
 export type Target =
   | { kind: 'figure'; key: string; numbers: string[]; block: Block; doc: Doc }
   | { kind: 'chapter'; key: string; number: string; doc?: Doc }
+  | { kind: DivisionType; key: string; number: string; text: Words; doc: Doc }
   | { kind: 'heading'; key: string; text: Words; doc: Doc }
 
-/** The targets of a document in reading order, by block id. The first place a block is shown wins. */
+/**
+ * The targets of a document in reading order, by block id, with their numbers as a reference reads them: with the
+ * part's, where there are several. The first place a block is shown wins.
+ */
 export function targetsOf(order: Placed[]): Map<string, Target> {
   const out = new Map<string, Target>()
   for (const p of order) {
     const id = p.block.id
     if (out.has(id)) continue
-    if (p.kind === 'chapter') out.set(id, { kind: 'chapter', key: p.key, number: p.number, doc: p.doc })
-    else if (p.figures.length) out.set(id, { kind: 'figure', key: p.key, numbers: p.figures, block: p.block, doc: p.doc })
+    if (p.kind === 'chapter') out.set(id, { kind: 'chapter', key: p.key, number: inPart(p.part, p.number), doc: p.doc })
+    else if (p.figures.length) out.set(id, { kind: 'figure', key: p.key, numbers: p.chapter ? p.figures.map((n) => inPart(p.part, n)) : p.figures, block: p.block, doc: p.doc })
+    else if ((p.block.type === 'part' || p.block.type === 'module') && p.number) out.set(id, { kind: p.block.type, key: p.key, number: p.block.type === 'module' ? inPart(p.part, p.number) : p.number, text: p.block.text, doc: p.doc })
     else if (p.block.type === 'heading') out.set(id, { kind: 'heading', key: p.key, text: p.block.text, doc: p.doc })
   }
   return out

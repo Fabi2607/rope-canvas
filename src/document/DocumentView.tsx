@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Scene } from '../draw/Scene'
 import { stepBox, viewBox } from '../export/render'
-import { REF, designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, targetsOf, type Target, textIn, type Block, type Doc, type FigureRef, type Library, type ListItem, type Placed, type Shown } from '../model/documents'
+import { REF, designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, targetsOf, type Target, textIn, type Block, type DivisionType, type Doc, type FigureRef, type Library, type ListItem, type Placed, type Shown } from '../model/documents'
 import { union, type Box } from '../model/geometry'
 import { equipment, type PartRow } from '../model/ops'
 import type { Design, Lang, Step, Words } from '../model/types'
@@ -15,7 +15,7 @@ import { dateIn, wordsIn, type Word } from './words'
  * The one renderer of documents: on screen, in print, and for the sheet, which is a document with one method in it.
  * It lays the document out on A4 pages, on screen as in print: blocks do not break across pages, a method runs over
  * pages row by row, headings stay with what follows, and a page break block starts a new page. A handbook opens with
- * a front cover, and each of its chapters starts a page with the chapter's number and title.
+ * a front cover, and each of its parts, modules and chapters starts a page with its number and title.
  */
 
 export interface ViewOptions {
@@ -60,7 +60,7 @@ function refLabel(c: Ctx, id: string): string | null {
   const w = c.words
   switch (t.kind) {
     case 'figure': return `${w.figure} ${t.numbers.length > 1 ? `${t.numbers[0]}–${t.numbers[t.numbers.length - 1]}` : t.numbers[0]}`
-    case 'chapter': return `${w.chapter} ${t.number}`
+    case 'chapter': case 'part': case 'module': return `${w[t.kind]} ${t.number}`
     case 'heading': {
       const page = c.pageOf?.get(t.key)
       return `${w.quoteOpen}${say(c, t.text, t.doc).replace(REF, '')}${w.quoteClose}${page ? ` (${w.page} ${page})` : ''}`
@@ -106,7 +106,7 @@ export const DocumentView = memo(function DocumentView({ doc, lib, lang, options
   const pageOf = new Map<string, number>()
   if (starts) pages.forEach((ps, i) => ps.forEach((p) => pageOf.set(p.key.split('#')[0], i + first)))
   const kindOf = (ps: DocPiece[], i: number): PageKind =>
-    ps[0]?.placed.kind === 'chapter' && opens(ps[0].placed) ? 'chapter' : i === 0 && !cover ? 'first' : 'later'
+    ps[0] && (opens(ps[0].placed) || divides(ps[0].placed)) ? 'chapter' : i === 0 && !cover ? 'first' : 'later'
   const c: Ctx = { ...base, pageOf: starts ? pageOf : undefined }
   // What every cross-reference reads now: a piece that shows the same as before is not drawn again (`Piece`).
   const refs = [...c.targets.keys()].map((id) => refLabel(c, id)).join('\n')
@@ -202,6 +202,9 @@ interface DocPiece extends Piece {
 /** A chapter of the handbook itself, not one inside a chapter: it starts a page, with its title as an opener. */
 const opens = (p: Placed) => p.kind === 'chapter' && !p.key.includes('/')
 
+/** A part or module of the handbook itself: it starts a page, with what introduces it. */
+const divides = (p: Placed) => p.kind === 'block' && p.number !== undefined
+
 /** The pieces a document is laid out in, in its style: what pagination gets. */
 export function piecesFor(doc: Doc, lib: Library, lang: Lang, options: ViewOptions = {}): DocPiece[] {
   const order = readingOrder(lib, doc)
@@ -241,6 +244,7 @@ function piecesOf(order: Placed[], c: Ctx, chapterPage?: ChapterPage): DocPiece[
     if (held.has(i)) return [{ key: p.key, placed: p, keep: true }]
     // In a handbook each chapter starts a new page.
     if (p.kind === 'chapter') return [{ key: p.key, placed: p, keep: true, breakBefore: opens(p) }]
+    if (divides(p)) return [{ key: p.key, placed: p, keep: true, breakBefore: true }]
     const b = p.block
     if (b.type === 'method') {
       const d = designFor(c.lib, b.design, b.pin).design
@@ -252,11 +256,11 @@ function piecesOf(order: Placed[], c: Ctx, chapterPage?: ChapterPage): DocPiece[
       if (!rows.length) rows.push({ key: p.key, placed: p, part: { row: [], first: 0 } })
       return designWord(c, d, 'notes', d.notes) ? [...rows, { key: `${p.key}#notes`, placed: p, part: 'notes', before: 2 }] : rows
     }
-    // The contents run over pages entry by entry; a chapter stays with the entry after it.
+    // The contents run over pages entry by entry; a division or chapter stays with the entry after it.
     if (b.type === 'contents') {
       const entries = contentsOf(scoped(order, p), c)
       if (entries.length < 2) return [{ key: p.key, placed: p }]
-      return entries.map((e, k): DocPiece => ({ key: `${p.key}#${k}`, placed: p, contents: { entries: [e], first: k === 0 }, before: k ? -GAP : 0, keep: e.level === 1 }))
+      return entries.map((e, k): DocPiece => ({ key: `${p.key}#${k}`, placed: p, contents: { entries: [e], first: k === 0 }, before: k ? -GAP : 0, keep: e.level <= 1 }))
     }
     if (b.type === 'list' && b.items.length > 1) {
       const starts = b.items.flatMap((it, i) => (i === 0 || it.level === 0 ? [i] : []))
@@ -276,7 +280,7 @@ function samePiece(a: DocPiece, b: DocPiece): boolean {
   const x = a.placed, y = b.placed
   if (x.block !== y.block || x.doc !== y.doc || x.key !== y.key || a.lead !== b.lead || a.before !== b.before) return false
   if (x.kind === 'chapter' || y.kind === 'chapter') return x.kind === 'chapter' && y.kind === 'chapter' && x.number === y.number && x.changed === y.changed
-  if (SUMMARIES.includes(x.block.type) || x.figures.join() !== y.figures.join() || x.chapter !== y.chapter) return false
+  if (SUMMARIES.includes(x.block.type) || x.figures.join() !== y.figures.join() || x.chapter !== y.chapter || x.number !== y.number) return false
   if (a.points?.join() !== b.points?.join()) return false
   const row = (p: DocPiece) => (p.part === undefined ? '' : p.part === 'notes' ? 'notes' : `${p.part.first}:${p.part.row.map((s) => s.id).join()}`)
   return row(a) === row(b)
@@ -330,6 +334,9 @@ function PlacedView({ p, order, c, lead }: { p: Placed; order: Placed[]; c: Ctx;
   // Only contents and equipment read the order, those in a chapter its part of it: filtering it for every block made
   // laying out a long handbook quadratic.
   const own = p.block.type === 'contents' || p.block.type === 'equipment' ? scoped(order, p) : order
+  if (p.block.type === 'part' || p.block.type === 'module') return (
+    <h2 className={`division ${p.block.type}`}>{p.number && <span className="division-no">{c.words[p.block.type]} {p.number}</span>}{shown(c, p.block.text, p.doc, `Untitled ${p.block.type}`)}</h2>
+  )
   return <BlockView b={p.block} doc={p.doc} figures={p.figures} order={own} c={c} lead={lead} />
 }
 
@@ -390,7 +397,8 @@ function BlockView({ b, doc, figures, order, c, lead }: { b: Block; doc: Doc; fi
     case 'glossary': return <GlossaryView b={b} doc={doc} c={c} />
     // The page itself shows the break; while editing, a mark at the foot of the page can be picked.
     case 'pageBreak': return c.options.pick ? <div className="page-break" aria-hidden><span>{c.words.pageBreak}</span></div> : null
-    case 'include': return null
+    // Drawn by `PlacedView`.
+    case 'include': case 'part': case 'module': return null
   }
 }
 
@@ -573,21 +581,23 @@ function RevisionsView({ doc, c }: { doc: Doc; c: Ctx }) {
 }
 
 /** Chapters and the top two heading levels, with the page they start on. */
-/** An entry of a contents: a chapter (`level` 1, with its number) or a section. */
-interface Entry { key: string; level: number; no: string; text: string }
+/** An entry of a contents: a part or module (`level` 0), a chapter (1, with its number) or a section. */
+interface Entry { key: string; level: number; no: string; text: string; division?: DivisionType }
 
 /** The entries of a contents: in a handbook its chapters and the sections in them, else headings of two levels. */
 function contentsOf(order: Placed[], c: Ctx): Entry[] {
   const chaptered = order.some((x) => x.kind === 'chapter')
-  return order.flatMap((p) => {
+  return order.flatMap((p): Entry[] => {
     if (p.kind === 'chapter') return p.doc && !p.key.includes('/') ? [{ key: p.key, level: 1, no: p.number, text: say(c, p.doc.title, p.doc) }] : []
+    const b = p.block
+    if ((b.type === 'part' || b.type === 'module') && p.number) return [{ key: p.key, level: 0, no: `${c.words[b.type]} ${p.number}`, text: plain(c, say(c, b.text, p.doc)) || c.words.untitledPart, division: b.type }]
     return p.block.type === 'heading' && p.block.level < (chaptered ? 2 : 3) ? [{ key: p.key, level: chaptered ? 2 : p.block.level, no: '', text: plain(c, say(c, p.block.text, p.doc)) }] : []
   }).filter((e) => e.text)
 }
 
 /** The contents, or a part of it when it runs over pages: the first part has the title. */
 function ContentsView({ entries, first, c }: { entries: Entry[]; first: boolean; c: Ctx }) {
-  const list = <ol>{entries.map((e) => <li key={e.key} className={`level-${e.level}`}><span>{e.no && <b className="chapter-no">{e.no}</b>}{e.text}</span>{c.pageOf?.has(e.key) && <span className="page-no">{c.pageOf.get(e.key)}</span>}</li>)}</ol>
+  const list = <ol>{entries.map((e) => <li key={e.key} className={e.division ?? `level-${e.level}`}><span>{e.no && <b className="chapter-no">{e.no}</b>}{e.text}</span>{c.pageOf?.has(e.key) && <span className="page-no">{c.pageOf.get(e.key)}</span>}</li>)}</ol>
   if (!first) return <div className="contents">{list}</div>
   return <nav className="contents" aria-label={c.words.contents}><h2>{c.words.contents}</h2>{list}</nav>
 }

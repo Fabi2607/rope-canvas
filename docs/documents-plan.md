@@ -39,6 +39,7 @@ type Block =
   | { type: 'callout'; id; tone: 'warning' | 'note' | 'tip'; text: Text }
   | { type: 'table'; id; rows: Text[][] }
   | { type: 'include'; id; doc: string; pin?: number }        // a notice as a chapter of a handbook
+  | { type: 'part' | 'module'; id; text: Text; number?: string } // optional divisions of a handbook, over its chapters
   | { type: 'equipment' | 'contents' | 'pageBreak'; id }
 
 interface Doc {

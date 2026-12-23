@@ -23,7 +23,7 @@ describe('blocks', () => {
     expect(removeBlock(d, b.id).blocks.map((x) => x.id)).toEqual([a.id, c.id])
   })
   it('starts each kind of block empty but complete', () => {
-    for (const type of ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'include', 'equipment', 'contents', 'pageBreak', 'revisions', 'glossary'] as const) {
+    for (const type of ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'include', 'part', 'module', 'equipment', 'contents', 'pageBreak', 'revisions', 'glossary'] as const) {
       expect(newBlock(type).type).toBe(type)
     }
     expect(newBlock('compare')).toMatchObject({ figures: [{ caption: {} }, { caption: {} }] })
@@ -214,6 +214,52 @@ describe('reading order', async () => {
     expect(targetsOf(readingOrder(lib, moved)).get('i2')).toMatchObject({ kind: 'chapter', number: '1' })
     expect(targetsOf(readingOrder(lib, moved)).get('h')).toMatchObject({ kind: 'heading' })
     expect(brokenRefs(lib, book)).toEqual(['nowhere'])
+  })
+  describe('with parts and modules', () => {
+    const a = design('A')
+    const one: Doc = { ...newDoc(), id: 'one', blocks: [figure(a)] }
+    const ch = (id: string): Block => ({ type: 'include', id, doc: 'one' })
+    const div = (type: 'part' | 'module', id: string, number?: string): Block => ({ type, id, text: { en: id }, ...(number ? { number } : {}) })
+    const read = (blocks: Block[], docs: Doc[] = [one]) => readingOrder({ designs: [a], docs, releases: [], pictures: [] }, { ...newDoc('handbook'), blocks })
+      .map((p) => (p.kind === 'chapter' ? p.number : p.number !== undefined ? `${p.block.type} ${p.number}` : p.figures.join()))
+    it('numbers chapters within their module, and anew in each part', () => {
+      expect(read([div('part', 'A'), div('module', 'x'), ch('1'), ch('2'), div('part', 'B'), div('module', 'y'), ch('3')]))
+        .toEqual(['part I', 'module 1', '1.1', '1.1.1', '1.2', '1.2.1', 'part II', 'module 1', '1.1', '1.1.1'])
+    })
+    it('takes parts without modules, and modules without parts', () => {
+      expect(read([div('part', 'A'), ch('1'), ch('2'), div('part', 'B'), ch('3')])).toEqual(['part I', '1', '1.1', '2', '2.1', 'part II', '1', '1.1'])
+      expect(read([div('module', 'x'), ch('1'), div('module', 'y'), ch('2')])).toEqual(['module 1', '1.1', '1.1.1', 'module 2', '2.1', '2.1.1'])
+    })
+    it('counts chapters outside modules with the modules', () => {
+      expect(read([ch('1'), div('module', 'x'), ch('2'), { ...ch('3'), endsModule: true } as Block, ch('4'), div('module', 'y')]))
+        .toEqual(['1', '1.1', 'module 2', '2.1', '2.1.1', '3', '3.1', '4', '4.1', 'module 5'])
+    })
+    it('counts on from the numbers an author gives', () => {
+      expect(read([div('part', 'A', 'III'), div('module', 'x', '0'), ch('1'), div('module', 'y'), ch('2'), div('part', 'B'), div('module', 'z', 'A'), ch('3'), div('module', 'w')]))
+        .toEqual(['part III', 'module 0', '0.1', '0.1.1', 'module 1', '1.1', '1.1.1', 'part IV', 'module A', 'A.1', 'A.1.1', 'module 1'])
+    })
+    it('names the part in references where there are several', async () => {
+      const { targetsOf } = await import('./documents')
+      const two: Doc = { ...newDoc(), id: 'two', blocks: [figure(a)] }
+      const at = (blocks: Block[]) => targetsOf(readingOrder({ designs: [a], docs: [one, two], releases: [], pictures: [] }, { ...newDoc('handbook'), blocks }))
+      const book = [div('part', 'A'), ch('1'), div('part', 'B'), div('module', 'x'), { type: 'include', id: '2', doc: 'two' } as Block]
+      expect(at(book).get('2')).toMatchObject({ number: 'II 1.1' })
+      expect(at(book).get('x')).toMatchObject({ number: 'II 1' })
+      expect(at(book).get(two.blocks[0].id)).toMatchObject({ numbers: ['II 1.1.1'] })
+      expect(at(book.slice(2)).get('2')).toMatchObject({ number: '1.1' })
+    })
+    it('does not count the divisions of an included document', () => {
+      const inner: Doc = { ...newDoc('handbook'), id: 'inner', blocks: [div('module', 'q'), figure(a)] }
+      expect(read([div('module', 'x'), { type: 'include', id: 'i', doc: 'inner' }, div('module', 'y')], [inner])).toEqual(['module 1', '1.1', '', '1.1.1', 'module 2'])
+    })
+    it('lets cross-references point at them, and keeps them in files', async () => {
+      const { targetsOf } = await import('./documents')
+      const { parseLibrary, toBundle } = await import('./file-format')
+      const book: Doc = { ...newDoc('handbook'), blocks: [div('part', 'A', 'III'), div('module', 'x'), { ...ch('1'), endsModule: true } as Block] }
+      const lib: Library = { designs: [], docs: [book], releases: [], pictures: [] }
+      expect(targetsOf(readingOrder(lib, book)).get('A')).toMatchObject({ kind: 'part', number: 'III' })
+      expect(parseLibrary(toBundle(lib)).docs[0].blocks).toEqual(book.blocks)
+    })
   })
   it('shows a document that includes itself once', () => {
     const d = newDoc()

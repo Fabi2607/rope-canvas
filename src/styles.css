@@ -214,6 +214,10 @@ h2:first-child { margin-top: 0; }
 .document .chapter { font-size: 17pt; margin: 9mm 0 0; padding-bottom: 2mm; border-bottom: 0.4mm solid var(--line); break-after: avoid; }
 /* A handbook's chapter starts a page with an opener: a large number over the title, low on the page. */
 .document .chapter.opener { margin: 30mm 0 3mm; padding-bottom: 4mm; font-size: 24pt; line-height: 1.15; border-bottom: 0.8mm solid var(--doc-accent); }
+/* A part or module of a handbook starts a page too: its number over its title, further down than a chapter's. */
+.document .division { margin: 70mm 0 5mm; padding-bottom: 5mm; font-size: 28pt; line-height: 1.15; border-bottom: 0.8mm solid var(--doc-accent); break-after: avoid; }
+.document .division.part { margin-top: 90mm; font-size: 36pt; border-bottom-width: 2.5mm; }
+.document .division-no { display: block; margin: 0 0 3mm; font-size: 0.6em; line-height: 1.2; color: var(--doc-accent); }
 .document .chapter.opener .chapter-no { display: block; margin: 0 0 3mm; font-size: 60pt; line-height: 1; }
 /* A handbook's front cover: the logo at the top, the title a third of the way down under a band, the release line under it. */
 .paper.page-cover .cover-head { margin-top: 70mm; padding-top: 7mm; border-top: 2.5mm solid var(--doc-accent); }
@@ -283,6 +287,9 @@ h2:first-child { margin-top: 0; }
 .paper .parts thead td, .paper .parts thead th { border-top: 0; padding-bottom: 0; }
 .contents ol { list-style: none; margin: 0; padding: 0; }
 .contents li { display: flex; justify-content: space-between; gap: 4mm; padding: 0.8mm 0; border-top: 0.2mm solid var(--line); }
+.contents li.part, .contents li.module { margin-top: 3mm; font-weight: 600; }
+.contents li.part { font-size: 1.15em; border-top: 0.5mm solid var(--doc-accent); }
+.contents li.part .chapter-no, .contents li.module .chapter-no { margin-right: 3mm; }
 .contents li.level-2 { padding-left: 6mm; color: var(--soft); }
 .page-break { margin-top: 3mm; border-top: 0.3mm dashed var(--line); text-align: center; height: 0; }
 .page-break span { position: relative; top: -2.2mm; padding: 0 2mm; background: #fff; color: var(--soft); font-size: 8pt; }

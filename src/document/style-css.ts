@@ -20,6 +20,7 @@ export function styleCss(className: string, s: PackStyle): string {
     `${at} .paper h1, ${at} .paper h2, ${at} .paper h3, ${at} .paper h4, ${at} .paper caption, ${at} .heading, ${at} .chapter { font-family: ${f.headings}; font-weight: ${f.headingWeight}; color: ${c.headings}; }`,
     `${at} .paper .chapter { border-bottom: 0.3mm solid ${c.accent}; }`,
     `${at} .paper .chapter.opener { font-size: ${Math.round(f.titleSize * 1.1)}pt; border-bottom-width: 0.8mm; }`,
+    `${at} .paper .division { font-size: ${Math.round(f.titleSize * 1.4)}pt; } ${at} .paper .division.part { font-size: ${Math.round(f.titleSize * 1.7)}pt; }`,
     s.cover
       ? `${at} .paper.page-cover h1 { font-size: ${s.cover.titleSize}pt; line-height: ${s.cover.lineHeight}; } ${at} .paper.page-cover { --cover-picture: ${s.cover.pictureHeight}mm; }`
       : `${at} .paper.page-cover h1 { font-size: ${Math.round(f.titleSize * 1.7)}pt; }`,
