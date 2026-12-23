@@ -1,6 +1,6 @@
 import { add, dist, itemsBox, mid, mul, resolveNodes, sub, wheelSide } from '../model/geometry'
 import type { Item, Rope, Vec } from '../model/types'
-import { pullOn, type Haul, type Pulled } from './haul'
+import { pullOn, type Balance, type Haul, type Pulled } from './haul'
 import { massOf, type Place } from './network'
 import { placeAt } from './solve'
 
@@ -18,6 +18,8 @@ export interface Loads {
   falling: string[]
   /** For whoever holds a rope that carries something: the pulls that hold and raise it. */
   hauls: Haul[]
+  /** Loads that balance each other over a pulley. */
+  balances: Balance[]
   /** The pull that was entered, and what it does. */
   pulled?: Pulled
   /** People and ends whose pull is not shown, as they are taken to hold. */
@@ -34,7 +36,7 @@ const size = (v: Vec) => Math.hypot(v.x, v.y)
 
 export function loadsOf(items: Item[]): Loads {
   const box = itemsBox(items) ?? { x: 0, y: 0, w: 0, h: 0 }
-  const { net, rest, hauls, pulled, ignored } = pullOn(items, Math.max(600, 1.5 * Math.hypot(box.w, box.h)))
+  const { net, rest, hauls, balances, pulled, ignored } = pullOn(items, Math.max(600, 1.5 * Math.hypot(box.w, box.h)))
   const where = (p: Place): Vec => placeAt(net, rest, p)
 
   // The forces on each piece of gear, by the place they act on, and on each firm point.
@@ -73,7 +75,9 @@ export function loadsOf(items: Item[]): Loads {
     if (i.type === 'gear') return moved.get(i.id) ?? i
     if (i.type !== 'rope' || i.ghost) return i
     const taut = runs.filter((r) => r.rope === i.id).every((r) => r.tension > LEAST), last = i.nodes.length - 1
-    const nodes = i.nodes.map((n) => ({ ...n, ...(taut && { bend: undefined }) }))
+    // Ends that are knotted together move with their knot.
+    const ends = net.runs.filter((r) => r.rope.id === i.id), knot = [ends[0]?.places[0], ends.at(-1)?.places.at(-1)].map((p) => (p?.body !== undefined && !items.some((g) => g.id === net.bodies[p.body!].gear.id) ? rest.moves[p.body] : undefined))
+    const nodes = i.nodes.map((n, k) => ({ ...n, ...(!n.attach && (k === 0 || k === last) && knot[k ? 1 : 0] && add(n, knot[k ? 1 : 0]!)), ...(taut && { bend: undefined }) }))
     const keep = nodes.flatMap((n, k) => (!taut || k === 0 || k === last || n.attach || net.holds.some((h) => h.kind === 'edge' && h.rope === i.id && dist(h.at, n) < 1e-6) ? [k] : []))
     kept.set(i.id, keep)
     return { ...i, nodes: keep.map((k) => nodes[k]) }
@@ -84,7 +88,7 @@ export function loadsOf(items: Item[]): Loads {
     return { ...rope, nodes: rope.nodes.map((n, k) => (k === 0 || k === now.length - 1 || !now[k].r || now[k].way || wheelSide(now, k) === wheelSide(before, keep[k]) ? n : { ...n, flip: !n.flip })) }
   }
   return {
-    reactions, runs, hauls, pulled, ignored, settled: rest.settled,
+    reactions, runs, hauls, balances, pulled, ignored, settled: rest.settled,
     through: new Map(net.bodies.map((b, i) => [b.gear.id, Math.max(0, ...[...on[i].values()].map((x) => size(x.force)))])),
     items: atRest.map((i, k) => (i.type === 'rope' && kept.has(i.id) ? onItsSide(i, items[k] as Rope) : i)),
     falling: net.bodies.filter((b, i) => rest.falling.has(i) && b.weight > 0).map((b) => b.gear.id),

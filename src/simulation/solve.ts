@@ -13,6 +13,8 @@ import type { Network, Place } from './network'
 const JOINT = 1.5
 const GAP = 0.002
 const EASE = 1e-7
+/** Keeps the pull of a rope smooth where a pulley runs right up to what the rope comes from. */
+const TIP = 0.2
 /** A turn counts as a move of this radius. */
 const RADIUS = 20
 
@@ -25,11 +27,12 @@ export interface Ask {
   /** For each stretch of a run between two places, its share of the run's tension: friction makes them differ. */
   shares?: Map<number, number[]>
   /**
-   * Holds loads back along their path, and only there: together they stay where they are along `way`, which is scaled so
-   * that the force of the hold is the sum of what it does to each.
+   * Holds loads back along their paths, and only there: on each, the loads together stay where they are along `way`, which
+   * is scaled so that the force of the hold is the sum of what it does to each.
    */
-  path?: { body: number; at: Vec; way: Vec }[]
+  paths?: Way[][]
 }
+export interface Way { body: number; at: Vec; way: Vec }
 
 export interface Rest {
   /** How far each body's pivot has moved, and how far it has turned about it (in radians). */
@@ -38,8 +41,8 @@ export interface Rest {
   tension: number[][]
   /** The force on each side `a` of a joint. */
   joint: Vec[]
-  /** What the hold along the path keeps back, in kN: more than 0 if the loads would go on along it. */
-  surplus: number
+  /** What the hold along each path keeps back, in kN: more than 0 if the loads would go on along it. */
+  surplus: number[]
   settled: boolean
   /** Bodies that nothing holds: they fall out of the picture. */
   falling: Set<number>
@@ -85,10 +88,10 @@ function relax(net: Network, falling: Set<number>, limit: number, ask: Ask, from
   const gone = (p: Place) => p.body !== undefined && falling.has(p.body)
   const joints = net.joints.map((j) => (gone(j.a) || gone(j.b) ? null : j))
   const runs = net.runs.map((r, i) => (r.places.some(gone) ? null : { ...r, length: ask.lengths?.get(i) ?? r.length, shares: ask.shares?.get(i), pull: ask.pulled?.get(i) }))
-  const path = (ask.path ?? []).filter((p) => slot[p.body] >= 0)
+  const paths = (ask.paths ?? []).map((path) => path.filter((p) => slot[p.body] >= 0))
   const x = new Float64Array(n), taken = joints.map((_, k): Vec => (from ? { x: -from.joint[k].x, y: -from.joint[k].y } : { x: 0, y: 0 }))
   if (from) slot.forEach((s, i) => { if (s >= 0) { x[s] = from.moves[i].x; x[s + 1] = from.moves[i].y; x[s + 2] = from.moves[i].turn * RADIUS } })
-  let back = from?.surplus ?? 0
+  const back = paths.map((_, k) => from?.surplus[k] ?? 0)
 
   const where = (p: Place, v: Float64Array): Vec => {
     if (p.body === undefined) return p.at
@@ -109,12 +112,12 @@ function relax(net: Network, falling: Set<number>, limit: number, ask: Ask, from
   type Live = NonNullable<(typeof runs)[number]>
   const pull = (r: Live, pts: Vec[]) => {
     let l = 0
-    for (let k = 1; k < pts.length; k++) l += (r.shares?.[k - 1] ?? 1) * Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y)
+    for (let k = 1; k < pts.length; k++) l += (r.shares?.[k - 1] ?? 1) * Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y, TIP)
     if (r.pull !== undefined) return { e: r.pull * l, t: r.pull }
     const more = Math.max(0, l - r.length), t = (r.stiff * more) / r.length
     return { e: (t * more) / 2, t }
   }
-  const along = (v: Float64Array) => path.reduce((g, p) => { const at = where(weights[p.body], v); return g + p.way.x * (at.x - p.at.x) + p.way.y * (at.y - p.at.y) }, 0)
+  const along = (path: Way[], v: Float64Array) => path.reduce((g, p) => { const at = where(weights[p.body], v); return g + p.way.x * (at.x - p.at.x) + p.way.y * (at.y - p.at.y) }, 0)
   const energy = (v: Float64Array, slope?: Float64Array): number => {
     let e = 0
     bodies.forEach((b, i) => {
@@ -122,9 +125,9 @@ function relax(net: Network, falling: Set<number>, limit: number, ask: Ask, from
       e -= b.weight * (where(weights[i], v).y - b.gear.y)
       if (slope) put(weights[i], 0, -b.weight, v, slope)
     })
-    if (path.length) {
-      const g = along(v), f = back + JOINT * g
-      e += (JOINT * g * g) / 2 + back * g
+    for (const [k, path] of paths.entries()) {
+      const g = along(path, v), f = back[k] + JOINT * g
+      e += (JOINT * g * g) / 2 + back[k] * g
       if (slope) for (const p of path) put(weights[p.body], f * p.way.x, f * p.way.y, v, slope)
     }
     for (const [k, j] of joints.entries()) {
@@ -140,8 +143,7 @@ function relax(net: Network, falling: Set<number>, limit: number, ask: Ask, from
       e += own
       if (!slope || !t) continue
       for (let k = 1; k < pts.length; k++) {
-        const dx = pts[k].x - pts[k - 1].x, dy = pts[k].y - pts[k - 1].y, l = Math.hypot(dx, dy), f = t * (r.shares?.[k - 1] ?? 1)
-        if (l < 1e-6) continue
+        const dx = pts[k].x - pts[k - 1].x, dy = pts[k].y - pts[k - 1].y, l = Math.hypot(dx, dy, TIP), f = t * (r.shares?.[k - 1] ?? 1)
         put(r.places[k], (f * dx) / l, (f * dy) / l, v, slope); put(r.places[k - 1], (-f * dx) / l, (-f * dy) / l, v, slope)
       }
     }
@@ -156,8 +158,8 @@ function relax(net: Network, falling: Set<number>, limit: number, ask: Ask, from
     let worst = 0
     for (const s of g) worst = Math.max(worst, Math.abs(s))
     if (worst < ease) {
-      let gap = Math.abs(along(x))
-      back += JOINT * along(x)
+      let gap = 0
+      paths.forEach((path, k) => { const g = along(path, x); gap = Math.max(gap, Math.abs(g)); back[k] += JOINT * g })
       joints.forEach((j, k) => {
         if (!j) return
         const a = where(j.a, x), b = where(j.b, x), dx = a.x - b.x, dy = a.y - b.y
@@ -196,13 +198,13 @@ function relax(net: Network, falling: Set<number>, limit: number, ask: Ask, from
     // As near as the numbers allow: the rounds go on from here.
     if (!moved) { if (worst > 1e-4) break; ease = worst * 1.5; continue }
     const lost = bodies.flatMap((_, i) => (slot[i] >= 0 && Math.hypot(x[slot[i]], x[slot[i] + 1]) > limit ? [i] : []))
-    if (lost.length) return { moves: [], tension: [], joint: [], surplus: 0, settled: false, lost }
+    if (lost.length) return { moves: [], tension: [], joint: [], surplus: [], settled: false, lost }
   }
   return {
     moves: slot.map((s) => (s < 0 ? { x: 0, y: 0, turn: 0 } : { x: x[s], y: x[s + 1], turn: x[s + 2] / RADIUS })),
     tension: net.runs.map((o, i) => { const r = runs[i], t = r ? pull(r, r.places.map((p) => where(p, x))).t : 0; return o.places.slice(1).map((_, k) => t * (r?.shares?.[k] ?? 1)) }),
     joint: joints.map((j, k) => (j ? { x: -taken[k].x, y: -taken[k].y } : { x: 0, y: 0 })),
-    surplus: path.length ? back : 0, settled, lost: [],
+    surplus: back, settled, lost: [],
   }
 }
 

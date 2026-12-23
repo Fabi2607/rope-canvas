@@ -105,6 +105,14 @@ function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => 
       {loads.settled && <>
         <label className="check"><input type="checkbox" checked={settled} onChange={(e) => set({ settled: e.target.checked })} />Show the system under load</label>
         <p>{loads.mass > 0 ? `${Math.round(loads.mass)} kg hang in the system.` : 'Nothing with a weight hangs here yet. Click what should carry a load, such as a carabiner, and enter its weight.'}</p>
+        {loads.balances.map((b) => {
+          const list = (ids: string[]) => ids.map(name).join(', '), down = list(b.down), up = list(b.up)
+          return <div className="notice" role="status" key={b.rope}>
+            <b>{name(b.rope)}: loads on both sides, nobody holds it</b><br />
+            {b.does === 'runs' ? <>It would run, with {kN(b.surplus)} more than friction takes. It is shown held back where it is drawn.{down && <><br />Goes down: {down}.</>}{up && <><br />Goes up: {up}.</>}</>
+              : b.by === 'capture' ? 'The progress capture holds it. The drawing does not say which way it lets the rope run.' : 'It stays: friction makes up for the difference in weight.'}
+          </div>
+        })}
         <Pulling loads={loads} name={name} items={items} />
         {loads.reactions.length > 0 && <table>
           <thead><tr><th>Pull on</th><th>Force</th></tr></thead>

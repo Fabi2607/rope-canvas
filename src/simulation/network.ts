@@ -87,8 +87,10 @@ function nearSegment(p: Vec, a: Vec, b: Vec): { d: number; t: number } {
 /** A point of a rope this near to rock lies on it. */
 const EDGE = 10
 export const onEdge = (p: Vec, items: Item[]): boolean => items.some((i): i is Terrain => i.type === 'terrain' && !i.ghost && i.fill !== 'water' && i.points.some((a, k) => nearSegment(p, a, i.points[(k + 1) % i.points.length]).d < EDGE))
+/** Slings that end this near to each other share a knot, and what lies there hangs in it. */
+const KNOTTED = 10
 /** A grab placed on a rope without a point of the rope in it. */
-const ON_ROPE = 8
+const ON_ROPE = 12
 
 export function networkOf(items: Item[]): Network {
   const gear = items.filter((i): i is Gear => i.type === 'gear' && !i.ghost && !!gearType(i.kind) && !['Marks', 'Site & tools'].includes(gearType(i.kind)!.category) || (i.type === 'gear' && !i.ghost && i.kind === 'hand'))
@@ -127,6 +129,18 @@ export function networkOf(items: Item[]): Network {
     if (side) joints.push({ a: placeOn(index.get(device.id)!, lock, 'lock'), b: placeOn(index.get(connector.id)!, lock, 'side') })
   }
 
+  // ---- master points: slings that end together at a point without gear are knotted there
+  const rings: { at: Vec; body: number }[] = []
+  const closed = ropes.filter((r) => !r.nodes[0].attach && !r.nodes.at(-1)!.attach && dist(r.nodes[0], r.nodes.at(-1)!) < 1 && r.nodes.some((n) => n.attach && index.has(n.attach.gear)))
+  const nearest = (p: Vec) => closed.some((r) => dist(r.nodes[0], p) < KNOTTED)
+  const ringAt = (p: Vec): { at: Vec; body: number } | undefined => rings.find((r) => dist(r.at, p) < KNOTTED)
+  const ring = (p: Vec) => { const old = ringAt(p) ?? { at: { x: p.x, y: p.y }, body: gear.length + rings.length }; if (!rings.includes(old)) rings.push(old); return old }
+  gear.forEach((_, i) => {
+    const p = ports[i].find((q) => solid(q) && (q.bar || plain(q)) && !used[i].has(q.id) && nearest(q))
+    if (p) { const r = ring(p); joints.push({ a: placeOn(i, r.at, p.id), b: { body: r.body, at: { x: 0, y: 0 } } }) }
+  })
+  for (const r of ropes) if (!closed.includes(r)) for (const [n, pull] of [[r.nodes[0], r.load?.start], [r.nodes.at(-1)!, r.load?.end]] as const) if (!n.attach && pull === undefined && nearest(n)) ring(n)
+
   // ---- ropes
   const holds: Hold[] = [], hands: Hand[] = [], runs: Run[] = []
   /** The gear and port an end is tied to, also by way of the tail of another rope's knot. */
@@ -154,6 +168,8 @@ export function networkOf(items: Item[]): Network {
       if (tip) {
         const tied = tiedTo(rope, tip)
         if (tied) return put({ at, place: placeOn(tied.i, tied.port, tied.port.id), stop: true, hand: handOf(tied.i, tied.port.id) })
+        const knot = load[tip] === undefined && ringAt(at)
+        if (knot) return put({ at, place: { body: knot.body, at: { x: 0, y: 0 } }, stop: true })
         holds.push({ kind: 'end', rope: rope.id, at })
         return put({ at, place: { at }, stop: true, hand: { id: `${rope.id}/${tip}`, rope: rope.id, pull: load[tip] } })
       }
@@ -194,5 +210,6 @@ export function networkOf(items: Item[]): Network {
     const own = { x: m.x * Math.cos(spin) - m.y * Math.sin(spin), y: m.x * Math.sin(spin) + m.y * Math.cos(spin) }
     return { gear: g, fixed: isFixed(g), weight: (massOf(g) * GRAVITY) / 1000, centre: at.length > 1 && g.kind.startsWith('stretcher') ? own : sub(middle, g), pivot: sub(middle, g) }
   })
+  for (const r of rings) bodies.push({ gear: { type: 'gear', id: `knot at ${r.at.x} ${r.at.y}`, kind: 'maillon', x: r.at.x, y: r.at.y, rot: 0, scale: 1 } as Gear, fixed: false, weight: 0, centre: { x: 0, y: 0 }, pivot: { x: 0, y: 0 } })
   return { bodies, joints, runs, holds, hands }
 }
