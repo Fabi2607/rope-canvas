@@ -176,6 +176,11 @@ describe('tightened knots are still the knots they claim to be', () => {
       const [first, second] = crossingsOf(l, path.slice(a, b + 1)).sort((x, y) => x.i - y.i)
       expect(first.iOver).not.toBe(second.iOver)
     }
+    // It lies beside the lobe there: in front it crosses the two ropes and nothing else, and it closes behind the knot.
+    const met = crossings(path).flatMap((c) => [{ at: c.i, with: c.j, over: c.iOver }, { at: c.j, with: c.i, over: !c.iOver }]).sort((x, y) => x.at - y.at)
+    const onRope = (c: { with: number }) => c.with < 20 || c.with > path.length - 20
+    const first = met.findIndex((c) => c.at > a && c.at < b && c.over && onRope(c))
+    expect(met.slice(first - 1, first + 3).map((c) => [c.over, onRope(c)])).toEqual([[false, false], [true, true], [true, true], [false, false]])
     expect(t.behind).toHaveLength(2)
   })
   it('figure-eight bend with a loop: an eight on a bight, and the other rope follows it', () => {

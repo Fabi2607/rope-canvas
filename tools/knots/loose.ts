@@ -172,23 +172,24 @@ const HALTERBUND = (() => {
 })()
 /**
  * Double figure of eight with two loops, tied on a bight: both strands make the eight and go out through its last lobe
- * as two loops, one beside the other. They come back the same way, and what is left of the bight is folded over the
- * knot and lies round the ropes.
+ * as two loops, one beside the other. They come back the same way. What is left of the bight was passed over the whole
+ * knot, so it lies round the ropes: beside the lobe there, over the ropes in front, and closed behind the knot.
  */
 const TWO_LOOPS = (() => {
   const G = 2.3, eight = spline(EIGHT.map(([x, y, z]): P3 => [x * 2, y * 2, z * 1.8])).reverse()
-  // From the standing part (+x) to the loops (-x). The way back ends where the strands come into the last lobe.
-  const turn = eight.findIndex(([x, y], i) => i > eight.length / 2 && x < 6 && y > 11)
+  const from = (test: (x: number, y: number) => boolean) => eight.findIndex(([x, y], i) => i > eight.length / 4 && test(x, y))
+  // From the standing part (+x) to the loops (-x). On the way back, the strand on the inside of the lobe round the ropes
+  // turns behind the knot before it gets there; the other one follows the lobe on its outside, back to where it began.
+  const begin = eight.findIndex(([x, y], i) => i > eight.length / 2 && x < 3 && y > 9), lobe = from((x, y) => x > 16 && y < -13)
   const strand = (s: 1 | -1) => {
-    const out = beside(eight, s * G), back = beside(eight.slice(turn), 3 * s * G).reverse()
+    const out = beside(eight, s * G), back = beside(eight, 3 * s * G).slice(s > 0 ? begin : lobe).reverse()
     const a = last(out), b = back[0], n = -s
     const ear: P3[] = [[-62, n * 14, 0], [-80, n * 22, 0], [-92, n * 32, 0], [-88, n * 42, 0], [-76, n * 38, 0], [-60, n * 22, 0]]
     return { out, ear: spline([a, ...(Math.abs(a[1]) < Math.abs(b[1]) ? ear : ear.reverse()), b]).slice(1, -1), back }
   }
-  const a = strand(1), b = strand(-1), up = last(a.back)[1] > last(b.back)[1] ? a : b, low = up === a ? b : a
-  // The lower one goes over the lobe and the ropes, the upper one round outside and behind them.
-  const collar = spline([last(low.back), [19, 9, 6], [32, 5, 7], [43, 0, 6], [48, -8, 3], [51, -12, 0], [54, -8, -3], [54, 2, -5], [50, 15, -4], [36, 24, -1], [19, 24, -1], last(up.back)]).slice(1, -1)
-  return [...low.out, ...low.ear, ...low.back, ...collar, ...up.back.reverse(), ...up.ear.reverse(), ...up.out.reverse()]
+  const inner = strand(1), outer = strand(-1)
+  const behind = spline([last(inner.back), [7, 6, -4.5], [11, 0, -7], [12, -9, -7.5], [13, -18, -5], last(outer.back)]).slice(1, -1)
+  return [...inner.out, ...inner.ear, ...inner.back, ...behind, ...outer.back.reverse(), ...outer.ear.reverse(), ...outer.out.reverse()]
 })()
 /**
  * Figure of eight with three loops: a long bight is tied into an eight, and its end follows the knot all the way back.
