@@ -229,6 +229,7 @@ export const ART: Record<string, Art> = {
   'munter-hitch': hitch(TIED['munter-hitch']),
   'double-munter': hitch(TIED['double-munter']),
   'munter-tied-off': hitch(TIED['munter-tied-off']),
+  'munter-mule-overhand': hitch(TIED['munter-mule-overhand']),
   'girth-hitch': hitch(TIED['girth-hitch']),
   halterbund: cordHitch(TIED.halterbund),
   'eight-three-loops': tied(TIED['eight-three-loops']),

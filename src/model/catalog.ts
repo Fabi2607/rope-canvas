@@ -44,7 +44,7 @@ const around = (t: Tied): GearType['box'] => {
   const [xs, ys] = [0, 1].map((c) => t.strands.flat().map((q) => q[c]))
   return [Math.min(...xs) - 4, Math.min(...ys) - 4, Math.max(...xs) + 4, Math.max(...ys) + 4]
 }
-const { 'double-eight': double, 'double-eight-loops': doubleLoops, 'flat-overhand': flat, 'bowline-bight': twoLoops, butterfly, 'clove-hitch': clove, 'munter-hitch': munter, 'double-munter': doubleMunter, 'munter-tied-off': tiedOff, 'girth-hitch': girth, halterbund, 'eight-three-loops': threeLoops, 'eight-bend-loop': loopedBend, 'load-sharing-knot': sharing, 'friction-hitch': prusik, autoblock } = TIED
+const { 'double-eight': double, 'double-eight-loops': doubleLoops, 'flat-overhand': flat, 'bowline-bight': twoLoops, butterfly, 'clove-hitch': clove, 'munter-hitch': munter, 'double-munter': doubleMunter, 'munter-tied-off': tiedOff, 'munter-mule-overhand': muleOverhand, 'girth-hitch': girth, halterbund, 'eight-three-loops': threeLoops, 'eight-bend-loop': loopedBend, 'load-sharing-knot': sharing, 'friction-hitch': prusik, autoblock } = TIED
 /** Where the two legs of a friction hitch meet. */
 const legsOf = (t: Tied): Port => { const [a, b] = [t.strands[0][0], t.strands[0][9]]; return p('eye', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 2) }
 /** The ports in the loops of a knot. */
@@ -118,7 +118,8 @@ export const CATALOG: GearType[] = [
   { kind: 'clove-hitch', name: 'Clove hitch', category: 'Knots', rope: true, box: around(clove), ports: [tip('line1', clove.strands[0], 0), tip('line2', clove.strands[0], -1)], also: 'anchor adjust' },
   { kind: 'munter-hitch', name: 'Munter hitch', category: 'Knots', rope: true, box: around(munter), ports: [tip('line1', munter.strands[0], 0), tip('line2', munter.strands[0], -1)], also: 'italian friction hms halbmastwurf' },
   { kind: 'double-munter', name: 'Double munter hitch', category: 'Knots', rope: true, box: around(doubleMunter), ports: [tip('line1', doubleMunter.strands[0], 0), tip('line2', doubleMunter.strands[0], -1)], also: 'italian friction hms super munter lowering doppelter halbmastwurf' },
-  { kind: 'munter-tied-off', name: 'Munter hitch, tied off', category: 'Knots', rope: true, box: around(tiedOff), ports: [tip('line', tiedOff.strands[0], 0), tip('tail', tiedOff.strands[0], -1)], also: 'italian hms mule slip releasable halbmastwurf schleifknoten' },
+  { kind: 'munter-tied-off', name: 'Munter hitch, tied off', category: 'Knots', rope: true, box: around(tiedOff), ports: [...eyesIn(tiedOff), tip('line', tiedOff.strands[0], 0), tip('tail', tiedOff.strands[0], -1)], also: 'italian hms mule slip releasable halbmastwurf schleifknoten' },
+  { kind: 'munter-mule-overhand', name: 'Munter mule overhand', category: 'Knots', rope: true, box: around(muleOverhand), ports: [...eyesIn(muleOverhand), tip('line', muleOverhand.strands[0], 0), tip('tail', muleOverhand.strands[0], -1)], also: 'mmo italian hms tied off releasable backup halbmastwurf schleifknoten sackstich' },
   { kind: 'girth-hitch', name: 'Girth hitch', category: 'Knots', rope: true, box: around(girth), ports: [tip('line1', girth.strands[0], 0), tip('line2', girth.strands[0], -1)], also: 'lark cow sling anchor ankerstich' },
   { kind: 'halterbund', name: 'Halterbund', category: 'Knots', rope: true, box: around(halterbund), ports: [0, 1].flatMap((n) => [tip(`line${n + 1}`, halterbund.strands[n], 0), tip(`tail${n + 1}`, halterbund.strands[n], -1)]), also: 'releasable hitch cord doubled munter' },
   { kind: 'eight-three-loops', name: 'Figure-eight with three loops', category: 'Knots', rope: true, box: around(threeLoops), ports: [...eyesIn(threeLoops), tip('line1', threeLoops.strands[0], 0), tip('line2', threeLoops.strands[0], -1)], also: 'triple y-knot anchor achter drei schlaufen' },
