@@ -35,8 +35,6 @@ export interface Clip {
   rim?: number
   /** The rim is in the back part of the gear. */
   low?: true
-  /** The bars of connectors that lie across the gear, over its rim. */
-  above?: Vec[][]
 }
 const BIG = new Set(['boulder', 'tree'])
 /** So wide is an eye whose size is not known, such as an own hole of a product. */
@@ -45,7 +43,6 @@ const HOLE = 3.5
 /** Finds every connector that goes through an eye or through another connector. Pale and solid gear do not touch. */
 export function clipsOf(gear: Gear[]): Clip[] {
   const solid = gear.filter((g) => !g.ghost), connectors = solid.filter((g) => gearType(g.kind)?.ports.some((p) => p.bar)), out: Clip[] = []
-  const across = new Map(locksOf(solid).filter((l) => !l.behind).map((l) => [l.device, lines(l.connector)]))
   const eyes = solid.flatMap((g) => {
     const known = gearType(g.kind)!
     if (!known || known.category === 'Knots' || known.category === 'Marks') return []
@@ -56,7 +53,7 @@ export function clipsOf(gear: Gear[]): Clip[] {
     bars.forEach((bar, n) => {
       const ring = lines(c)[n]
       if (!ring) return
-      for (const { g, p, hole, rim, low } of eyes) if (g !== c && dist(p, bar) < ON * 0.8 * Math.max(c.scale, g.scale)) out.push({ connector: c, gear: g, side, at: { x: p.x, y: p.y }, hole, ring, ...(rim && { rim }), ...(low && { low }), ...(across.has(g) && { above: across.get(g) }) })
+      for (const { g, p, hole, rim, low } of eyes) if (g !== c && dist(p, bar) < ON * 0.8 * Math.max(c.scale, g.scale)) out.push({ connector: c, gear: g, side, at: { x: p.x, y: p.y }, hole, ring, ...(rim && { rim }), ...(low && { low }) })
       for (const other of connectors.slice(k + 1)) for (const p of gearPorts(other).filter((q) => q.bar)) {
         if (dist(p, bar) < 1.5 * (barHalf(c, bar) + barHalf(other, p))) out.push({ connector: c, gear: other, side, at: mid(p, bar), hole: 0, ring })
       }

@@ -65,3 +65,17 @@ it('shows every connector, and a connector in every kind of gear with an eye', (
   expect(connectors.filter((k) => !clips.some((c) => c.connector.kind === k || c.gear.kind === k))).toEqual([])
   expect(eyes.filter((k) => !clips.some((c) => c.gear.kind === k))).toEqual([])
 })
+it('draws the connector across a plate once more on top where it lies in front, and not where it lies behind', () => {
+  const { design } = OWN.find((e) => e.id === 'plates')!, count = (n: number) => stepSvg(design, design.steps[n]).match(/<mask [^>]*across/g)?.length ?? 0
+  expect([count(0), count(1), count(2)]).toEqual([0, 2, 1])
+})
+it('keeps the rim of a bolt over the carabiner when a plate hangs from the other end', () => {
+  const { design } = OWN.find((e) => e.id === 'plates')!
+  for (const step of design.steps.slice(0, 2)) {
+    // What the clip at the plate draws again of the carabiner, over everything: the bolt's eye is at y = 0.
+    const again = [...stepSvg(design, step).matchAll(/<mask id="[^"]*high\d+a"[^>]* y="([-\d.]+)"[^>]*height="([-\d.]+)"[^>]*><path d="([^"]+)"/g)]
+      .filter(([, y, h]) => Number(y) + Number(h) / 2 > 30)
+    expect(again.length).toBeGreaterThanOrEqual(2)
+    for (const [, , , d] of again) expect(Math.min(...[...d.matchAll(/[ML]\S+ ([-\d.]+)/g)].map((m) => Number(m[1])))).toBeGreaterThan(10)
+  }
+})
