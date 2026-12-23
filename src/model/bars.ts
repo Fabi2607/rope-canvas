@@ -33,6 +33,8 @@ export interface Clip {
   ring: Vec[]
   /** How far the rim reaches, where the eye is a ring or a loop on something big: the connector lies in front of the rest. */
   rim?: number
+  /** The rim is in the back part of the gear. */
+  low?: true
 }
 const BIG = new Set(['boulder', 'tree'])
 /** So wide is an eye whose size is not known, such as an own hole of a product. */
@@ -44,14 +46,14 @@ export function clipsOf(gear: Gear[]): Clip[] {
   const eyes = solid.flatMap((g) => {
     const known = gearType(g.kind)!
     if (!known || known.category === 'Knots' || known.category === 'Marks') return []
-    return gearPorts(g).flatMap((p) => { const rim = known.category === 'People & loads' || BIG.has(g.kind); const own = known.ports.find((q) => q.id === p.id); return own?.hole ? [{ g, p, hole: (productOf(g) ? Math.min(own.hole, HOLE) : own.hole) * g.scale, ...(rim && { rim: (own.hole + (BIG.has(g.kind) ? 4 : 2.8)) * g.scale }) }] : [] })
+    return gearPorts(g).flatMap((p) => { const rim = known.category === 'People & loads' || BIG.has(g.kind); const own = known.ports.find((q) => q.id === p.id); return own?.hole ? [{ g, p, hole: (productOf(g) ? Math.min(own.hole, HOLE) : own.hole) * g.scale, ...(rim && { rim: (own.hole + (BIG.has(g.kind) ? 4 : 2.8)) * g.scale }), ...(own.behind && { low: true as const }) }] : [] })
   })
   connectors.forEach((c, k) => {
     const right = gearPoint(c, { x: 1, y: 0 }), side = unit(sub(right, c)), bars = gearPorts(c).filter((p) => p.bar)
     bars.forEach((bar, n) => {
       const ring = lines(c)[n]
       if (!ring) return
-      for (const { g, p, hole, rim } of eyes) if (g !== c && dist(p, bar) < ON * 0.8 * Math.max(c.scale, g.scale)) out.push({ connector: c, gear: g, side, at: { x: p.x, y: p.y }, hole, ring, ...(rim && { rim }) })
+      for (const { g, p, hole, rim, low } of eyes) if (g !== c && dist(p, bar) < ON * 0.8 * Math.max(c.scale, g.scale)) out.push({ connector: c, gear: g, side, at: { x: p.x, y: p.y }, hole, ring, ...(rim && { rim }), ...(low && { low }) })
       for (const other of connectors.slice(k + 1)) for (const p of gearPorts(other).filter((q) => q.bar)) {
         if (dist(p, bar) < 1.5 * (barHalf(c, bar) + barHalf(other, p))) out.push({ connector: c, gear: other, side, at: mid(p, bar), hole: 0, ring })
       }

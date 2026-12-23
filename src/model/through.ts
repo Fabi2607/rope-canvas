@@ -1,5 +1,5 @@
 import { gearType } from './catalog'
-import { LOOPS, LOOP_KEY, add, boxOf, dist, gearBox, gearPorts, knotRooms, len, mul, onBar, overlaps, resolveNodes, ropeShape, strandWidth, sub, unit, type Box, type WorldPort } from './geometry'
+import { LOOPS, LOOP_KEY, add, boxOf, dist, gearBox, gearPorts, knotRooms, len, mul, onBar, overlaps, resolveNodes, ropeShape, stretches, strandWidth, sub, unit, type Box, type WorldPort } from './geometry'
 import { crossings, withReach, type Knot } from './knots'
 import type { Gear, Item, Rope, Vec } from './types'
 
@@ -111,6 +111,15 @@ export function passesOf(rope: Rope, items: Item[]): Pass[] {
     // The first point of the leg behind may be cut short of a point of the line.
     const from = hideOn ? lengthTo(k) - points.slice(1).reduce((l, p, q) => l + dist(points[q], p), 0) : lengthTo(at)
     passes.push({ gear: g, hidden: behind[hideOn ? 1 : 0], front: { points, from }, raised })
+  })
+
+  // Inside a device, some stretches lie behind it, and some behind the connector it is clipped to.
+  nodes.forEach(({ way }, i) => {
+    const g = way && gear.find((o) => o.id === rope.nodes[i].attach?.gear)
+    if (!g) return
+    for (const hidden of stretches(way, 'behind')) passes.push({ gear: g, hidden, raised: false })
+    const eyes = gearPorts(g).filter((p) => p.id === 'eye'), clipped = gear.filter((o) => !o.ghost === !g.ghost && gearPorts(o).some((p) => p.bar && eyes.some((e) => dist(e, p) < 6 * g.scale)))
+    for (const hidden of stretches(way, 'clip')) for (const c of clipped) passes.push({ gear: c, hidden, raised: false })
   })
 
   rope.nodes.forEach((n, s) => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from 'react'
 import { Scene, terrainPath } from '../draw/Scene'
 import {
-  LOOP_KEY, add, arrowCtrl, boxOf, dist, endLoop, findPort, gearBox, gearLocal, gearPoint, gearPorts, itemBox, itemsBox, mid, overlaps, resolveNodes, ropePorts, ropeShape, sectionPoints, sub, type Box,
+  LOOP_KEY, add, arrowCtrl, boxOf, dist, endLoop, findPort, gearBox, gearLocal, gearPoint, gearPorts, itemBox, itemsBox, mid, overlaps, resolveNodes, ropePorts, ropeShape, sectionEnds, sectionPoints, sub, type Box,
 } from '../model/geometry'
 import { itemsIn } from '../model/documents'
 import { defaultEnd, loopAt, loopsOf } from '../model/knots'
@@ -250,9 +250,9 @@ export function Canvas() {
       })))
       case 'bend': return previewItems(patch<Rope>(d.id, (r) => {
         const nodes = resolveNodes(r, base)
-        const off = sub(p, mid(nodes[d.index], nodes[d.index + 1]))
+        const [a, b] = sectionEnds(nodes, d.index), off = sub(p, mid(a, b))
         // Near the straight line the rope clicks back to taut.
-        const taut = distToSegment(p, nodes[d.index], nodes[d.index + 1]) < 5 / getState().view.z
+        const taut = distToSegment(p, a, b) < 5 / getState().view.z
         return { ...r, nodes: r.nodes.map((n, i) => (i === d.index ? { ...n, bend: taut ? undefined : off } : n)) }
       }))
       case 'loop': return previewItems(patch<Gear>(d.id, (g) => dragLoop(g, d.index, p, free, base)))

@@ -299,7 +299,7 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
     </Faded>
   )
   // Gear with a front part is clipped once more over the ropes, as that part lies there.
-  const clips = clipsOf(solid), clipped = (high: boolean, id: string) => clips.map((c, i) => (!high || (!c.rim && art(c.gear)?.front)) && <Clipped key={i} clip={c} art={art} id={`${id}${high ? 'high' : 'clip'}${i}`} high={high} held={high && holds(c.connector)} />)
+  const clips = clipsOf(solid), clipped = (high: boolean, id: string) => clips.map((c, i) => (!high || (!c.rim && !c.low && art(c.gear)?.front)) && <Clipped key={i} clip={c} art={art} id={`${id}${high ? 'high' : 'clip'}${i}`} high={high} held={high && holds(c.connector)} />)
   const holds = (c: Gear) => ropes.some((r) => r.nodes.some((n) => n.attach?.gear === c.id)) || [...knots].some(([k, on]) => on && gearPorts(k).some((p) => gearPorts(c).some((q) => q.bar && dist(p, q) < 7 * c.scale)))
   /** What a rope goes through is finished after the last rope that shares it, so that later ropes can lie over all of it. */
   const low = crossings.filter((c) => !c.pass.raised && !c.rope.ghost)

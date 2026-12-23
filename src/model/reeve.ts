@@ -1,0 +1,45 @@
+import type { Vec } from './types'
+
+/** Where a strand lies: over the back of the gear, behind the gear, or behind what is clipped into its eye. */
+export type Layer = 'over' | 'behind' | 'clip'
+/** A way through a device: x and y in symbol coordinates, and what the strand lies behind until the next point. */
+export type Way = [x: number, y: number, layer?: Layer][]
+
+export interface Reeve {
+  way: Way
+  /** The round edge that the brake strand leaves over, going up on its left side: centre and radius to the middle of the rope. */
+  edge: [x: number, y: number, r: number]
+}
+
+/** How a rope runs through a device it is attached to, from the strand to the anchor to the brake strand. */
+export const REEVES: Record<string, Reeve> = {
+  // Through the ring from the front, behind its lower edge, round the neck, and out over the side of the ring.
+  'figure-eight/ring': { way: [[-4, -20], [-4.6, -14.5, 'behind'], [-6.8, -6, 'behind'], [-8.6, 1.8], [-6.4, 6], [0, 7.4], [6.4, 6], [8.6, 1.8, 'behind'], [6.8, -6, 'behind'], [5.4, -13]], edge: [12.4, -13, 7] },
+  // Down through the slot, round the carabiner, up again, and over the edge.
+  'belay-plate/slot': { way: [[-3.6, -13], [-3.6, 4], [-3.6, 17], [-2.8, 22.6], [0, 24.4, 'clip'], [2.8, 22.6, 'clip'], [3.6, 17, 'clip'], [3.6, 4], [4, -12]], edge: [10.5, -12, 6.5] },
+}
+
+export interface Led { points: Vec[]; layers: Layer[] }
+
+/** The way as a smooth line. */
+export function leadThrough(way: Way): Led {
+  const at = (i: number) => way[Math.min(way.length - 1, Math.max(0, i))], points: Vec[] = [], layers: Layer[] = []
+  for (let i = 0; i < way.length - 1; i++) {
+    const q = [at(i - 1), at(i), at(i + 1), at(i + 2)]
+    // Tangents by distance, so that close points make no loops.
+    const gap = (a: Way[number], b: Way[number]) => Math.max(0.01, Math.sqrt(Math.hypot(a[0] - b[0], a[1] - b[1])))
+    const [d0, d1, d2] = [gap(q[0], q[1]), gap(q[1], q[2]), gap(q[2], q[3])]
+    const slope = (c: 0 | 1, a: number, b: number, e: number, da: number, db: number) => ((q[b][c] - q[a][c]) / da - (q[e][c] - q[a][c]) / (da + db) + (q[e][c] - q[b][c]) / db)
+    const m1 = ([0, 1] as const).map((c) => (i ? slope(c, 0, 1, 2, d0, d1) * d1 : q[2][c] - q[1][c]))
+    const m2 = ([0, 1] as const).map((c) => (i < way.length - 2 ? slope(c, 1, 2, 3, d1, d2) * d1 : q[2][c] - q[1][c]))
+    for (let k = 0; k < 8; k++) {
+      const t = k / 8, h = [2 * t ** 3 - 3 * t ** 2 + 1, t ** 3 - 2 * t ** 2 + t, -2 * t ** 3 + 3 * t ** 2, t ** 3 - t ** 2]
+      const c = (n: 0 | 1) => h[0] * q[1][n] + h[1] * m1[n] + h[2] * q[2][n] + h[3] * m2[n]
+      points.push({ x: c(0), y: c(1) }); layers.push(layerAt(way, i))
+    }
+  }
+  const [x, y] = at(way.length - 1)
+  points.push({ x, y }); layers.push(layerAt(way, way.length - 1))
+  return { points, layers }
+}
+const layerAt = (way: Way, i: number): Layer => way[i][2] ?? 'over'
