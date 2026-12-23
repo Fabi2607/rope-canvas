@@ -1,0 +1,180 @@
+import { gearType } from '../model/catalog'
+import { spineOf, locksOf } from '../model/bars'
+import { add, dist, findPort, gearPorts, mid, mul, sub, type WorldPort } from '../model/geometry'
+import { joinReach } from '../model/ops'
+import type { Gear, Item, Rope, Terrain, Vec } from '../model/types'
+
+/** A drawing as a system of bodies and ropes. Lengths are those of the drawing, forces are in kN. */
+
+export interface Body {
+  gear: Gear
+  fixed: boolean
+  /** Its weight in kN, and where it acts, from the body's own place. */
+  weight: number
+  centre: Vec
+  /** The middle of what holds it. It turns about this, so that what hangs from one point stays turned as drawn. */
+  pivot: Vec
+}
+/** A place that moves with a body, or stays where it is. */
+export interface Place { body?: number; /** From the body's own place, as drawn; else the place itself. */ at: Vec; /** Of an end that is pulled. */ free?: number }
+export interface Joint { a: Place; b: Place }
+/** A stretch of rope with the same tension all along: it runs through what is between its ends. */
+export interface Run {
+  rope: Rope
+  places: Place[]
+  /** Unstretched, in the lengths of the drawing. */
+  length: number
+  /** The force that would double its length. */
+  stiff: number
+}
+/** A place that holds a rope and is no gear: an end held by hand, or an edge that rope runs over. */
+export interface Hold { kind: 'end' | 'edge'; rope: string; at: Vec }
+/** An end that is pulled with a given force. */
+export interface Pull { at: Vec; force: Vec; rope: string }
+export interface Network { bodies: Body[]; joints: Joint[]; runs: Run[]; holds: Hold[]; pulls: Pull[] }
+
+export const GRAVITY = 9.81
+/** Usual values, all to be changed by the author. */
+export const PERSON = 90
+const MASS: Record<string, number> = { 'rescuer-hanging': PERSON, stretcher: 100, 'stretcher-plain': 100, 'stretcher-vertical': 100, 'stretcher-inclined': 100, load: 100, bag: 10 }
+/** Per cent at 1 kN. */
+export const STRETCH = { rope: 3.5, cord: 5 }
+
+/** What is fixed unless the author says otherwise: anchors, whoever stands on the ground, and an edge roller. */
+const PLATES = new Set(['rigging-plate', 'rigging-plate-8', 'rigging-plate-12'])
+const FIRM = new Set(['rescuer-standing', 'rescuer-hauling', 'edge-roller', 'hand'])
+export const isFixed = (g: Gear): boolean => g.load?.fixed ?? (FIRM.has(g.kind) || (gearType(g.kind)?.category === 'Anchors' && !PLATES.has(g.kind)))
+/** Its mass in kilograms: as entered, as written on it, or the usual one. */
+export function massOf(g: Gear): number {
+  if (g.load?.mass !== undefined) return g.load.mass
+  const written = gearType(g.kind)?.category === 'People & loads' && /(\d+(?:[.,]\d+)?)\s*kg\b/i.exec(g.label)
+  return written ? Number(written[1].replace(',', '.')) : (MASS[g.kind] ?? 0)
+}
+/** Whether a rope that passes is held, as descenders, rope grabs and hands do, or runs. */
+export const grips = (g: Gear): boolean => g.load?.grip ?? (g.kind === 'hand' || ['Descenders', 'Rope grabs', 'People & loads'].includes(gearType(g.kind)?.category ?? ''))
+export const canGrip = (g: Gear): boolean => ['Descenders', 'Rope grabs', 'Pulleys', 'Connectors'].includes(gearType(g.kind)?.category ?? '')
+
+/** Of a line that bends away from straight, how much longer it is. */
+function sagLength(a: Vec, b: Vec, bend?: Vec): number {
+  if (!bend) return dist(a, b)
+  const c = add(mid(a, b), mul(bend, 2))
+  let l = 0, last = a
+  for (let i = 1; i <= 24; i++) {
+    const t = i / 24, p = { x: (1 - t) ** 2 * a.x + 2 * t * (1 - t) * c.x + t * t * b.x, y: (1 - t) ** 2 * a.y + 2 * t * (1 - t) * c.y + t * t * b.y }
+    l += dist(last, p); last = p
+  }
+  return l
+}
+function nearSegment(p: Vec, a: Vec, b: Vec): { d: number; t: number } {
+  const u = sub(b, a), t = Math.max(0, Math.min(1, ((p.x - a.x) * u.x + (p.y - a.y) * u.y) / (u.x * u.x + u.y * u.y || 1)))
+  return { d: dist(p, add(a, mul(u, t))), t }
+}
+/** A point of a rope this near to rock lies on it. */
+const EDGE = 10
+export const onEdge = (p: Vec, items: Item[]): boolean => items.some((i): i is Terrain => i.type === 'terrain' && !i.ghost && i.fill !== 'water' && i.points.some((a, k) => nearSegment(p, a, i.points[(k + 1) % i.points.length]).d < EDGE))
+/** A grab placed on a rope without a point of the rope in it. */
+const ON_ROPE = 8
+
+export function networkOf(items: Item[]): Network {
+  const gear = items.filter((i): i is Gear => i.type === 'gear' && !i.ghost && !!gearType(i.kind) && !['Marks', 'Site & tools'].includes(gearType(i.kind)!.category) || (i.type === 'gear' && !i.ghost && i.kind === 'hand'))
+  const ropes = items.filter((i): i is Rope => i.type === 'rope' && !i.ghost && i.nodes.length > 1)
+  const index = new Map(gear.map((g, i) => [g.id, i]))
+  const ports = gear.map(gearPorts), used = gear.map(() => new Map<string, Vec>())
+  const placeOn = (i: number, p: Vec, name: string): Place => { used[i].set(name, p); return { body: i, at: sub(p, gear[i]) } }
+
+  // ---- gear on gear
+  const joints: Joint[] = []
+  const join = (i: number, p: WorldPort, j: number, q: WorldPort) => {
+    // Both hold on to one point, so that nothing jumps where a drawing is not exact.
+    const at = p.bar ? { x: q.x, y: q.y } : { x: p.x, y: p.y }
+    joints.push({ a: placeOn(i, at, p.id), b: placeOn(j, at, q.id) })
+  }
+  const solid = (p: WorldPort) => (!p.r || p.bar) && !p.lock
+  /** An eye that may also hang right in another one, as drawings leave out the connector between them. */
+  const plain = (p: WorldPort) => !p.bar && !p.hitch && !p.lead && !['rope', 'hand', 'release', 'tip', 'line'].includes(p.id)
+  const eyes = new Map<string, string[]>()
+  const pairs: [number, WorldPort, number, WorldPort][] = []
+  gear.forEach((_, i) => gear.forEach((_, j) => {
+    if (j <= i) return
+    for (const p of ports[i].filter(solid)) for (const q of ports[j].filter(solid)) {
+      if (!(p.bar || q.bar || (plain(p) && plain(q))) || dist(p, q) >= Math.max(joinReach(p, q), p.hitch || q.hitch ? 8 : 0)) continue
+      if (p.bar && q.bar) { pairs.push([i, p, j, q]); continue }
+      if (!p.bar && !q.bar) { join(i, p, j, q); continue }
+      const [bar, eye] = p.bar ? [`${i}/${p.id}`, `${j}/${q.id}`] : [`${j}/${q.id}`, `${i}/${p.id}`]
+      eyes.set(bar, [...(eyes.get(bar) ?? []), eye])
+      join(i, p, j, q)
+    }
+  }))
+  // Two connectors in one eye hang side by side and not in each other.
+  for (const [i, p, j, q] of pairs) if (!eyes.get(`${i}/${p.id}`)?.some((e) => eyes.get(`${j}/${q.id}`)?.includes(e))) join(i, p, j, q)
+  for (const { device, connector } of locksOf(gear)) {
+    const lock = gearPorts(device).find((p) => p.lock)!, side = spineOf(connector)
+    if (side) joints.push({ a: placeOn(index.get(device.id)!, lock, 'lock'), b: placeOn(index.get(connector.id)!, lock, 'side') })
+  }
+
+  // ---- ropes
+  const holds: Hold[] = [], pulls: Pull[] = [], runs: Run[] = []
+  /** The gear and port an end is tied to, also by way of the tail of another rope's knot. */
+  const tiedTo = (r: Rope, tip: 'start' | 'end', seen: string[] = []): { i: number; port: WorldPort } | undefined => {
+    const n = tip === 'start' ? r.nodes[0] : r.nodes.at(-1)!
+    if (!n.attach || seen.includes(r.id + tip)) return undefined
+    const i = index.get(n.attach.gear), port = findPort(items, n.attach)
+    if (i !== undefined) return port && 'gear' in port ? { i, port } : undefined
+    const other = ropes.find((o) => o.id === n.attach!.gear)
+    return other && tiedTo(other, n.attach.port === 'start-tail' ? 'start' : 'end', [...seen, r.id + tip])
+  }
+  const grabs = gear.flatMap((g, i) => (gearType(g.kind)!.category === 'Rope grabs' ? ports[i].filter((p) => p.id === 'rope').map((port) => ({ g, i, port })) : []))
+  for (const rope of ropes) {
+    const load = rope.load ?? {}, last = rope.nodes.length - 1
+    interface Stop { at: Vec; place: Place; /** The rope is held here. */ stop: boolean; /** What it runs through moves with the load. */ moves?: boolean }
+    let stops: (Stop & { /** Length of the rope as drawn from the one before. */ way: number })[] = []
+    let since = 0
+    const drawn = rope.nodes.map((n) => { const p = n.attach && findPort(items, n.attach); return p ? { x: p.x, y: p.y } : { x: n.x, y: n.y } })
+    rope.nodes.forEach((n, k) => {
+      if (k) since += sagLength(drawn[k - 1], drawn[k], rope.nodes[k - 1].bend)
+      const tip = k === 0 ? 'start' : k === last ? 'end' : null, at = drawn[k]
+      const put = (s: Stop) => { stops.push({ ...s, way: since }); since = 0 }
+      if (tip) {
+        const tied = tiedTo(rope, tip)
+        if (tied) return put({ at, place: placeOn(tied.i, tied.port, tied.port.id), stop: true })
+        const force = load[tip]
+        if (force === undefined) { holds.push({ kind: 'end', rope: rope.id, at }); return put({ at, place: { at }, stop: true }) }
+        const from = drawn[k ? k - 1 : 1], way = sub(at, from), l = Math.hypot(way.x, way.y) || 1
+        pulls.push({ at, force: mul(way, force / l), rope: rope.id })
+        return put({ at, place: { at, free: pulls.length - 1 }, stop: true })
+      }
+      const i = n.attach && index.get(n.attach.gear), port = n.attach && findPort(items, n.attach)
+      if (i !== undefined && port) return put({ at, place: placeOn(i, port, port.id), stop: grips(gear[i]), moves: !isFixed(gear[i]) })
+      if (!n.attach && onEdge(at, items)) { holds.push({ kind: 'edge', rope: rope.id, at }); put({ at, place: { at }, stop: false }) }
+      // Any other point only gives the drawn rope its shape: under load the rope is straight there.
+    })
+    for (const { g, i, port } of grabs) {
+      if (rope.nodes.some((n) => n.attach?.gear === g.id)) continue
+      const k = stops.findIndex((s, j) => j > 0 && nearSegment(port, stops[j - 1].at, s.at).d < ON_ROPE)
+      if (k < 0) continue
+      const { t } = nearSegment(port, stops[k - 1].at, stops[k].at), at = add(stops[k - 1].at, mul(sub(stops[k].at, stops[k - 1].at), t))
+      stops = [...stops.slice(0, k), { at, place: placeOn(i, at, 'rope'), stop: grips(g), way: stops[k].way * t }, { ...stops[k], way: stops[k].way * (1 - t) }, ...stops.slice(k + 1)]
+    }
+    const stiff = 100 / (load.stretch ?? STRETCH[rope.weight])
+    for (let a = 0; a < stops.length - 1;) {
+      let b = a + 1
+      while (b < stops.length - 1 && !stops[b].stop) b++
+      const part = stops.slice(a, b + 1)
+      // The tension of a line is that before a load hangs on it, so without what runs on it.
+      const bare = part.filter((s, k) => k === 0 || k === part.length - 1 || !s.moves)
+      const length = load.tension ? bare.slice(1).reduce((l, s, k) => l + dist(bare[k].at, s.at), 0) / (1 + load.tension / stiff) : part.slice(1).reduce((l, s) => l + s.way, 0)
+      if (length > 0.5) runs.push({ rope, places: part.map((s) => s.place), length, stiff })
+      a = b
+    }
+  }
+
+  const bodies = gear.map((g, i): Body => {
+    const at = [...used[i].values()], known = gearType(g.kind)!
+    const middle = at.length ? mul(at.reduce(add, { x: 0, y: 0 }), 1 / at.length) : { x: g.x, y: g.y }
+    // What hangs from one point hangs as drawn. A stretcher held at several has its weight in the middle.
+    const [x0, y0, x1, y1] = known.box, spin = (g.rot * Math.PI) / 180, m = { x: ((x0 + x1) / 2) * g.scale * (g.flip ? -1 : 1), y: ((y0 + y1) / 2) * g.scale }
+    const own = { x: m.x * Math.cos(spin) - m.y * Math.sin(spin), y: m.x * Math.sin(spin) + m.y * Math.cos(spin) }
+    return { gear: g, fixed: isFixed(g), weight: (massOf(g) * GRAVITY) / 1000, centre: at.length > 1 && g.kind.startsWith('stretcher') ? own : sub(middle, g), pivot: sub(middle, g) }
+  })
+  return { bodies, joints, runs, holds, pulls }
+}

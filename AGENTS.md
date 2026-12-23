@@ -3,9 +3,9 @@
 ## Rules that do not bend
 
 1. **Offline first.** No account, backend, analytics or runtime network request.
-2. **No judgement in the drawing tool.** No force calculation, compatibility check or safe/unsafe rating. The correct/avoid/caution marks are symbols the author places.
+2. **No judgement.** No compatibility check, no comparison with strengths or limits, and no safe/unsafe rating. The load view (`src/simulation`) estimates forces and says what it leaves out; it never rates them, also not by colour. The correct/avoid/caution marks are symbols the author places.
 3. **Original artwork only.** `references/` is git-ignored third-party material: use it for style, never copy figures, symbols or layouts. See [docs/drawing-style.md](docs/drawing-style.md).
-4. **The model stands alone.** `src/model` imports nothing from other folders and no UI library (lint enforces this). A future simulation may read the model; the model never depends on it.
+4. **The model stands alone.** `src/model` imports nothing from other folders and no UI library (lint enforces this). The simulation reads the model; the model never depends on it.
 
 ## Where things are
 
@@ -15,6 +15,7 @@
 | `src/draw` | Symbol artwork and `Scene`, the only figure renderer. Canvas, thumbnails, sheet and exports all use it. |
 | `src/cases` | Reference figures. They are test cases and, through `examples.ts`, the examples library in the app (loaded on demand). A new case needs a group there. |
 | `src/examples` | Our own examples. Every build contains them, so they use no products and follow no publication. |
+| `src/simulation` | The load view's forces: `network.ts` reads a step as bodies, joints and runs of rope, `solve.ts` finds where it comes to rest, `loads.ts` turns that into forces and the drawing under load. Pure functions. |
 | `src/editor` | Store, canvas interaction, panels. |
 | `tools/knots` | Ties knots and pulls them tight; runs on the developer's machine, not in the app. |
 | `src/document` | `DocumentView`, the one renderer of documents (notices, handbooks) and of the sheet; the document editor and its store (own undo history); the words documents write themselves in each language. |
@@ -32,6 +33,7 @@
 - Carabiners are built from the measured frames in `model/carabiners.ts`: path, box and ports come from one frame, at one scale (113 mm = 54 units). `draw/carabiners.tsx` adds colours and the gate (snap, open, screw, twist); a pack's carabiners use both. Generic ones all have their ports at ±23.5, so they can replace each other.
 - A figure-eight and a belay plate have a way for the rope (`REEVES` in `model/reeve.ts`): a rope attached to their port, other than by its end, follows it through the device, and leaves over its edge towards the next node. `wayThrough` (`geometry.ts`) picks the strand to the anchor and the side of the brake strand; `flip` takes the other side. The points of a way belong to neither section of the rope (`segmentOf` holds a half there). `passesOf` hides the stretches behind the device or behind its connector.
 - Plates with slots (`SLOTS`) hold the rope with a connector that lies across a `lock` port, over the plate or behind it: by its long side (`spineOf`) or by one end. `locksOf` finds it, `backOrder` puts it on its side of the plate whatever the item order, `Across` in `Scene.tsx` draws one in front over what is clipped into the eyes, and `flip` on the rope's node says which strand carries the load.
+- The load view (mode `loads`: `LoadPanel`, `Forces`, and `Canvas`, which then shows `loads.items` and edits nothing) reckons with a system at rest, in the plane and proportions of the drawing. Gear is a rigid body that turns about the middle of what holds it; ports that lie on each other are joints; a rope is cut into runs of one tension at everything that `grips` it (devices, grabs, hands; a grab may just lie on the rope). A point of a rope without gear only gives it its shape, unless it lies on the outline of rock: then it is an edge. Rope runs without friction. What the author enters is `load` on the item (`GearLoad`, `RopeLoad`), and what is left empty takes the usual value in `network.ts`. A symbol that stands firm, weighs something or holds rope by default belongs in the lists there. `loads.test.ts` checks cases worked out by hand, and that in every example of ours the anchors carry exactly what hangs there: a new rule needs both.
 - Ropes pass between a symbol's back and front. `over` on a rope node draws the section that starts there in front of all gear, `under` behind it (one side of a carabiner, when a rope is threaded through the opening).
 - Symbols have a `back` part (under ropes) and a `front` part (over ropes).
 - Gear that connectors are clipped into marks each such port as an eye with the radius of its opening (`hole` in the catalog; products take it from their generic symbol). `clipsOf` (`model/bars.ts`) finds the connectors that lie in an eye or in each other, and `Clipped` in `Scene.tsx` draws them through it: over the rim on one side, behind it on the other, whatever the item order. Where the gear has a front part, the front side of the connector also lies over any rope that runs past it. Two connectors snap together like links of a chain (`linkPoint`). A test wants every connector and every gear with an eye in one of our examples.

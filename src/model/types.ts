@@ -21,6 +21,28 @@ interface Base {
 
 export type LabelSide = 'right' | 'left' | 'above' | 'below'
 
+/** What the load view reckons with for a piece of gear. Without a value it takes the usual one for the symbol. */
+export interface GearLoad {
+  /** In kilograms. */
+  mass?: number
+  /** Whether it stands firm, such as an anchor or someone on the ground. */
+  fixed?: boolean
+  /** Whether it holds the rope that runs through it, or lets it run. */
+  grip?: boolean
+}
+/** What the load view reckons with for a rope. */
+export interface RopeLoad {
+  /** Per cent longer at 1 kN. */
+  stretch?: number
+  /** Tension of the line before anything hangs on it, in kN. */
+  tension?: number
+  /** Its real length in metres, to give the stretch in centimetres. */
+  length?: number
+  /** The pull on an end that is tied to nothing, in kN; 0 is a loose end. Without a value the end is held where it is. */
+  start?: number
+  end?: number
+}
+
 /** Any catalog symbol: hardware, people, loads, marks. */
 export interface Gear extends Base {
   type: 'gear'
@@ -40,6 +62,7 @@ export interface Gear extends Base {
   labelSide: LabelSide
   /** Shown in the equipment list, e.g. "11 mm, EN 12278". */
   spec: string
+  load?: GearLoad
 }
 
 /** A port on gear, or the tail of the knot at one end of a rope: then `gear` is the rope's id and `port` 'start-tail' or 'end-tail'. */
@@ -71,6 +94,7 @@ export interface Rope extends Base {
   startLoop?: number
   endLoop?: number
   label: string
+  load?: RopeLoad
 }
 
 export interface Terrain extends Base {

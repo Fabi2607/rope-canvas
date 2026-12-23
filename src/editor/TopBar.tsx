@@ -3,7 +3,7 @@ import { exportJson, exportPng, exportSvg } from '../export/files'
 import { ReleaseDialog } from './ReleaseDialog'
 import { LANG_NAMES } from './Translate'
 import { LANGS } from '../model/types'
-import { edit, langOf, redoEdit, say, set, stepOf, undoEdit, useStore } from './store'
+import { edit, langOf, redoEdit, say, set, setMode, stepOf, undoEdit, useStore } from './store'
 
 export function Menu({ label, children }: { label: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDetailsElement>(null)
@@ -37,8 +37,9 @@ export function TopBar({ onDesigns, onBack }: { onDesigns: () => void; onBack?: 
       <input className="title" aria-label="Design title" value={d.title} onChange={(e) => edit((x) => ({ ...x, title: e.target.value }), 'design title')} />
       <span className={`saved ${s.saving}`} role="status">{s.saving === 'failed' ? 'Not saved. Export the project file to keep your work.' : s.saving === 'saving' ? 'Saving…' : 'Saved on this device'}</span>
       <div className="segments dark" role="group" aria-label="Mode">
-        <button aria-pressed={s.mode === 'draw'} onClick={() => set({ mode: 'draw' })}>Draw</button>
-        <button aria-pressed={s.mode === 'sheet'} onClick={() => set({ mode: 'sheet' })}>Sheet</button>
+        <button aria-pressed={s.mode === 'draw'} onClick={() => setMode('draw')}>Draw</button>
+        <button aria-pressed={s.mode === 'loads'} onClick={() => setMode('loads')}>Loads</button>
+        <button aria-pressed={s.mode === 'sheet'} onClick={() => setMode('sheet')}>Sheet</button>
       </div>
       <div className="segments dark lang" role="group" aria-label="Language">
         {LANGS.map((l) => (

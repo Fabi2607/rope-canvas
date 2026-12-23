@@ -16,7 +16,10 @@ export interface State {
   tool: Tool
   /** Library choice to place while tool is 'place': a symbol kind or a product id. */
   placing: string | null
-  mode: 'draw' | 'sheet'
+  /** 'loads' shows the forces in the drawing and leaves it as it is. */
+  mode: 'draw' | 'loads' | 'sheet'
+  /** In the load view: show the drawing as it hangs under load. */
+  settled: boolean
   panel: Panel
   grid: boolean
   view: { x: number; y: number; z: number }
@@ -32,7 +35,7 @@ const NONE: ReadonlySet<string> = new Set()
 const first = newDesign()
 let state: State = {
   history: startHistory(first), draft: null, stepId: first.steps[0].id, selected: NONE, tool: 'select', placing: null,
-  mode: 'draw', panel: null, grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null, section: null, lang: null,
+  mode: 'draw', settled: true, panel: null, grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null, section: null, lang: null,
 }
 const listeners = new Set<() => void>()
 
@@ -81,6 +84,7 @@ export const redoEdit = () => set(settle(redo(state.history)))
 
 export const select = (ids: Iterable<string>) => set({ selected: withGroups(stepOf(state).items, ids) })
 export const setTool = (tool: Tool, placing: string | null = null) => set({ tool, placing, ...(tool === 'select' ? {} : { selected: NONE }) })
+export const setMode = (mode: State['mode']) => set({ mode, tool: 'select', placing: null, draft: null, ...(state.panel === 'library' ? { panel: null } : {}) })
 export const goToStep = (stepId: string) => set({ stepId, selected: NONE })
 
 export function addItem(item: Item): void {
