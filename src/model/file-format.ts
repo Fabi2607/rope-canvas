@@ -16,8 +16,9 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 11: handbooks may say how their numbers are written, and chapters may have a number of their own.
  * 12: a contents block may say how deep it goes.
  * 13: designs and documents may have a topic.
+ * 14: the loops of knots may be moved and made longer.
  */
-export const FILE_VERSION = 13
+export const FILE_VERSION = 14
 
 /**
  * Of each design and document, by `design:<id>` or `doc:<id>`: the fingerprints of the states it has been exchanged in,
@@ -105,6 +106,14 @@ const vecs = (v: unknown, min: number): Vec[] => {
   return v.map(vec)
 }
 
+/** Where the loops of a knot are. A name or place that makes no sense is left out. */
+function loops(v: unknown): { loops?: Record<string, Vec> } {
+  if (!isObj(v)) return {}
+  const found = Object.entries(v).filter((e): e is [string, Vec] => /^[a-z]+\d?$/.test(e[0]) && isVec(e[1])).slice(0, 12)
+  return found.length ? { loops: Object.fromEntries(found.map(([id, at]) => [id, vec(at)])) } : {}
+}
+const longer = (key: 'startLoop' | 'endLoop', v: unknown) => { const n = Math.min(400, Math.max(-60, num(v, 0))); return n ? { [key]: n } : {} }
+
 function parseItem(v: unknown): Item {
   if (!isObj(v)) throw new FileError('The file contains an item that cannot be read.')
   const base = {
@@ -115,7 +124,7 @@ function parseItem(v: unknown): Item {
   }
   switch (v.type) {
     case 'gear': return {
-      ...base, type: 'gear', kind: str(v.kind), ...(typeof v.model === 'string' ? { model: v.model } : {}), ...(typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color) ? { color: v.color } : {}), ...vec(v), rot: num(v.rot, 0), scale: Math.min(10, Math.max(0.1, num(v.scale, 1))), flip: v.flip === true,
+      ...base, type: 'gear', kind: str(v.kind), ...(typeof v.model === 'string' ? { model: v.model } : {}), ...(typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color) ? { color: v.color } : {}), ...loops(v.loops), ...vec(v), rot: num(v.rot, 0), scale: Math.min(10, Math.max(0.1, num(v.scale, 1))), flip: v.flip === true,
       label: str(v.label), labelSide: oneOf(v.labelSide, ['right', 'left', 'above', 'below'] as const, 'right'), spec: str(v.spec),
     }
     case 'rope': {
@@ -131,7 +140,7 @@ function parseItem(v: unknown): Item {
       const ends = ['none', 'eight-loop', 'eight-loop-marked', 'eight-loop-marked-twice', 'bowline', 'overhand-loop', 'slip-loop', 'eight-stopper', 'barrel-stopper', 'arrow'] as const
       return {
         ...base, type: 'rope', nodes, color: /^#[0-9a-f]{6}$/i.test(str(v.color)) ? str(v.color) : '#a9afb5',
-        weight: oneOf(v.weight, ['rope', 'cord'] as const, 'rope'), start: oneOf(currentEnd(v.start), ends, 'none'), end: oneOf(currentEnd(v.end), ends, 'none'), label: str(v.label),
+        weight: oneOf(v.weight, ['rope', 'cord'] as const, 'rope'), start: oneOf(currentEnd(v.start), ends, 'none'), end: oneOf(currentEnd(v.end), ends, 'none'), ...longer('startLoop', v.startLoop), ...longer('endLoop', v.endLoop), label: str(v.label),
       }
     }
     case 'terrain': return { ...base, type: 'terrain', points: vecs(v.points, 3), fill: oneOf(v.fill, ['rock', 'cave', 'water', 'open'] as const, 'rock') }

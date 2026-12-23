@@ -1,6 +1,5 @@
 import { expect, it } from 'vitest'
 import { gearPorts, resolveNodes } from './geometry'
-import { KNOTS } from './knots'
 import { newGear, newRope } from './ops'
 import { passesOf } from './through'
 import type { Item, Rope, RopeNode } from './types'
@@ -8,7 +7,7 @@ import type { Item, Rope, RopeNode } from './types'
 const clip = newGear('carabiner-lock', { x: 0, y: 0 }, { id: 'clip' })
 const top: RopeNode = { x: 0, y: -23.5, attach: { gear: 'clip', port: 'top' } }
 const up = (x: number, over: Partial<RopeNode> = {}): RopeNode => ({ x, y: -150, ...over })
-const passes = (r: Rope, items: Item[] = []) => passesOf(r, [clip, ...items, r], () => 20)
+const passes = (r: Rope, items: Item[] = []) => passesOf(r, [clip, ...items, r])
 const far = (p: { x: number; y: number }[]) => p.reduce((a, b) => (a.y < b.y ? a : b))
 
 it('changes from the front to the back inside the opening', () => {
@@ -35,7 +34,7 @@ it('puts the eye of a knot round the bar, whatever its size', () => {
     const g = newGear('carabiner-lock', { x: 0, y: 0 }, { id: 'clip', scale })
     const r = newRope([top, { x: 0, y: -400 }], { start: 'eight-loop' })
     const bar = gearPorts(g).find((p) => p.id === 'top')!
-    const [p] = passesOf(r, [g, r], () => KNOTS['eight-loop']!.length)
+    const [p] = passesOf(r, [g, r])
     expect(p.hidden[0].y - bar.y).toBeCloseTo(bar.r! - 2.5 * scale + 3, 0)
   }
 })

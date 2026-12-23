@@ -253,3 +253,79 @@ test('ties a rope on to the tail of a knot', async ({ page }) => {
   expect(await second()).not.toBe(before)
   expect(await hits(page, 'rope').first().getAttribute('d')).not.toBe(first)
 })
+
+test('makes the loops of knots longer and turns them', async ({ page }) => {
+  const at = await blank(page)
+  await symbol(page, 'Double figure-eight').click()
+  await page.mouse.click(...at(400, 380))
+  await symbol(page, 'Carabiner').click()
+  await page.mouse.click(...at(250, 160))
+  await page.keyboard.press('Escape')
+  const knot = await center(page, 'double-eight-loops'), clip = (await hits(page, 'carabiner').boundingBox())!
+  await page.mouse.click(knot.x, knot.y)
+  const loops = page.locator('[data-handle="loop"]')
+  await expect(loops).toHaveCount(2)
+  const middle = async (l: typeof loops) => { const b = (await l.boundingBox())!; return { x: b.x + b.width / 2, y: b.y + b.height / 2 } }
+  const drag = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(to.x, to.y, { steps: 6 }); await page.mouse.up()
+  }
+
+  // Dragged near a connector, the loop goes to its bar.
+  const usual = await middle(loops.first())
+  await drag(usual, { x: clip.x + clip.width / 2 + 4, y: clip.y + clip.height - 8 })
+  const clipped = await middle(loops.first())
+  expect(Math.abs(clipped.x - clip.x - clip.width / 2)).toBeLessThan(12)
+  expect(clipped.y).toBeLessThan(usual.y - 60)
+  const length = await page.getByLabel('Length of loop 1').inputValue()
+  expect(Number(length)).toBeGreaterThan(1.3)
+  await expect(page.getByLabel('Length of loop 2')).toHaveValue('1')
+  await saved(page)
+  await page.reload()
+  const again = await center(page, 'double-eight-loops')
+  await page.mouse.click(again.x + 30, again.y + 60)
+  await expect(page.getByLabel('Length of loop 1')).toHaveValue(length)
+
+  await loops.first().dblclick()
+  await expect(page.getByLabel('Length of loop 1')).toHaveValue('1')
+  await page.getByLabel('Length of loop 2').fill('2')
+  await expect(page.getByLabel('Length of loop 2')).toHaveValue('2')
+  await page.getByRole('button', { name: 'Reset the loops' }).click()
+  await expect(page.getByLabel('Length of loop 2')).toHaveValue('1')
+})
+
+test('adds and removes points of a rope by double-clicking', async ({ page }) => {
+  const at = await blank(page)
+  await page.keyboard.press('r')
+  await page.mouse.click(...at(300, 200))
+  await page.mouse.click(...at(300, 440))
+  await page.keyboard.press('Enter')
+  const points = page.locator('[data-handle="node"]')
+  await expect(points).toHaveCount(2)
+  await page.mouse.dblclick(...at(300, 260))
+  await expect(points).toHaveCount(3)
+  await points.nth(1).dblclick()
+  await expect(points).toHaveCount(2)
+})
+
+test('makes the loop at the end of a rope longer', async ({ page }) => {
+  const at = await blank(page)
+  await symbol(page, 'Carabiner').click()
+  await page.mouse.click(...at(400, 120))
+  await page.keyboard.press('Escape')
+  const clip = (await hits(page, 'carabiner').boundingBox())!
+  await page.keyboard.press('r')
+  await page.mouse.click(clip.x + clip.width / 2, clip.y + clip.height - 6)
+  await page.mouse.click(...at(400, 480))
+  await page.keyboard.press('Enter')
+  await page.getByLabel('Start knot').selectOption('eight-loop')
+  const loop = page.locator('[data-handle="end-loop"]')
+  await expect(loop).toHaveCount(1)
+  const from = (await loop.boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(from.x + from.width / 2, from.y + 90, { steps: 5 })
+  await page.mouse.up()
+  expect((await loop.boundingBox())!.y).toBeGreaterThan(from.y + 70)
+  await page.keyboard.press('Control+z')
+  expect((await loop.boundingBox())!.y).toBeCloseTo(from.y, 0)
+})

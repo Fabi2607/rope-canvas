@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from 'react'
 import { Scene, terrainPath } from '../draw/Scene'
 import {
-  add, arrowCtrl, boxOf, dist, findPort, gearBox, gearPoint, gearPorts, itemBox, itemsBox, mid, overlaps, resolveNodes, ropePorts, ropeShape, sectionPoints, sub, type Box,
+  LOOP_KEY, add, arrowCtrl, boxOf, dist, endLoop, findPort, gearBox, gearLocal, gearPoint, gearPorts, itemBox, itemsBox, mid, overlaps, resolveNodes, ropePorts, ropeShape, sectionPoints, sub, type Box,
 } from '../model/geometry'
 import { itemsIn } from '../model/documents'
-import { defaultEnd } from '../model/knots'
-import { moveItems, nearestPort, newGear, newId, newRope, nextSectionLayer, sectionLayer, setSectionLayer, snapMove, connectedGear, type MoveSnap } from '../model/ops'
-import { choiceOf } from '../model/products'
+import { defaultEnd, loopAt, loopsOf } from '../model/knots'
+import { moveItems, nearestPort, newGear, newId, newRope, nextSectionLayer, sectionLayer, setLoop, setSectionLayer, snapMove, connectedGear, type MoveSnap } from '../model/ops'
+import { choiceOf, productOf } from '../model/products'
 import type { Arrow, Gear, Item, Rope, RopeNode, Vec } from '../model/types'
 import { onKey } from './shortcuts'
 import {
@@ -229,6 +229,15 @@ export function Canvas() {
     drag.current = { kind: 'move', from: p, ids: getState().selected, moved: false }
   }
 
+  /** A loop goes to the bar of a connector when one is near; close to its usual place it clicks back. */
+  const dragLoop = (g: Gear, index: number, p: Vec, free: boolean, base: Item[]): Gear => {
+    const loop = loopsOf(g.kind)[index]
+    const bars = base.filter((i): i is Gear => i.type === 'gear' && i.id !== g.id).flatMap(gearPorts).filter((q) => q.bar && dist(q, p) < reach)
+    const bar = bars.sort((a, b) => dist(a, p) - dist(b, p))[0]
+    const usual = !free && !bar && dist(gearPoint(g, loop.at), p) < 6 / getState().view.z
+    return setLoop(g, loop.id, usual ? undefined : loopAt(g.kind, loop.id, gearLocal(g, free ? p : (bar ?? toGrid(p, false)))))
+  }
+
   const dragHandle = (d: Extract<Drag, { kind: 'handle' }>, p: Vec, free: boolean) => {
     const base = getState().history.now.steps.find((x) => x.id === getState().stepId)!.items
     switch (d.name) {
@@ -245,6 +254,11 @@ export function Canvas() {
         // Near the straight line the rope clicks back to taut.
         const taut = distToSegment(p, nodes[d.index], nodes[d.index + 1]) < 5 / getState().view.z
         return { ...r, nodes: r.nodes.map((n, i) => (i === d.index ? { ...n, bend: taut ? undefined : off } : n)) }
+      }))
+      case 'loop': return previewItems(patch<Gear>(d.id, (g) => dragLoop(g, d.index, p, free, base)))
+      case 'end-loop': return previewItems(patch<Rope>(d.id, (r) => {
+        const tip = d.index ? 'end' : 'start', longer = endLoop(r, base, tip)?.longer(p)
+        return { ...r, [LOOP_KEY[tip]]: longer || undefined }
       }))
       case 'corner': return previewItems(patch(d.id, (t) => (t.type === 'terrain' ? { ...t, points: t.points.map((q, i) => (i === d.index ? toGrid(p, free) : q)) } : t)))
       case 'a': case 'b': return previewItems(patch<Arrow>(d.id, (a) => ({ ...a, [d.name]: toGrid(p, free) })))
@@ -336,13 +350,19 @@ export function Canvas() {
   const onDoubleClick = (e: React.MouseEvent) => {
     if (tool === 'rope' || tool === 'terrain') { finishPath(); return }
     const p = world(e)
-    const el = (e.target as Element).closest<SVGElement>('[data-handle], [data-item]')
+    // The canvas captures the pointer on a press, so the event itself names the canvas and not what is under it.
+    const el = document.elementFromPoint(e.clientX, e.clientY)?.closest<SVGElement>('[data-handle], [data-item]')
     const one = items.find((i) => i.id === (el?.dataset.item ?? (el ? [...selected][0] : '')))
     if (!one) return
     if (el?.dataset.handle === 'node' && one.type === 'rope' && one.nodes.length > 2) {
       editItems(patch<Rope>(one.id, (r) => ({ ...r, nodes: r.nodes.filter((_, i) => i !== Number(el.dataset.index)) })))
     } else if (el?.dataset.handle === 'corner' && one.type === 'terrain' && one.points.length > 3) {
       editItems(patch(one.id, (t) => (t.type === 'terrain' ? { ...t, points: t.points.filter((_, i) => i !== Number(el.dataset.index)) } : t)))
+    } else if (el?.dataset.handle === 'loop' && one.type === 'gear') {
+      const id = loopsOf(one.kind)[Number(el.dataset.index)].id
+      editItems(patch<Gear>(one.id, (g) => setLoop(g, id)))
+    } else if (el?.dataset.handle === 'end-loop' && one.type === 'rope') {
+      editItems(patch<Rope>(one.id, (r) => ({ ...r, [LOOP_KEY[Number(el.dataset.index) ? 'end' : 'start']]: undefined })))
     } else if (el?.dataset.handle) return
     else if (one.type === 'rope') {
       const shape = ropeShape(resolveNodes(one, items))
@@ -450,7 +470,7 @@ function Hit({ item, items, px }: { item: Item; items: Item[]; px: number }) {
 
 function Handles({ item, items, px, lit }: { item: Item; items: Item[]; px: number; lit: number | null }) {
   const dot = (name: string, p: Vec, index = 0, extra = '') => <circle key={name + index} cx={p.x} cy={p.y} r={5.5 * px} strokeWidth={2 * px} className={`handle ${extra}`} data-handle={name} data-index={index} />
-  const diamond = (name: string, p: Vec, index = 0) => <rect key={name + index} x={p.x - 4.5 * px} y={p.y - 4.5 * px} width={9 * px} height={9 * px} strokeWidth={1.8 * px} transform={`rotate(45 ${p.x} ${p.y})`} className="handle bend" data-handle={name} data-index={index}><title>Drag to bend</title></rect>
+  const diamond = (name: string, p: Vec, index = 0) => <rect key={name + index} x={p.x - 4.5 * px} y={p.y - 4.5 * px} width={9 * px} height={9 * px} strokeWidth={1.8 * px} transform={`rotate(45 ${p.x} ${p.y})`} className="handle bend" data-handle={name} data-index={index}><title>{name.endsWith('loop') ? 'Drag to move the loop' : 'Drag to bend'}</title></rect>
   switch (item.type) {
     case 'gear': {
       const b = gearBox({ ...item, x: 0, y: 0, rot: 0 })
@@ -464,6 +484,7 @@ function Handles({ item, items, px, lit }: { item: Item; items: Item[]; px: numb
           <path d={`M${edge.x} ${edge.y}L${top.x} ${top.y}`} className="outline strong" strokeWidth={1.5 * px} />
           {dot('rotate', top, 0, 'turn')}
           <rect x={corner.x - 5 * px} y={corner.y - 5 * px} width={10 * px} height={10 * px} strokeWidth={2 * px} className="handle size" data-handle="scale" />
+          {!productOf(item) && loopsOf(item.kind).map((l, i) => { const at = gearPorts(item).find((q) => q.id === l.id); return at && diamond('loop', at, i) })}
         </g>
       )
     }
@@ -477,6 +498,7 @@ function Handles({ item, items, px, lit }: { item: Item; items: Item[]; px: numb
           {litPoints.length > 1 && <path d={`M${litPoints.map((p) => `${p.x} ${p.y}`).join('L')}`} className="section-lit" strokeWidth={10 * px} pointerEvents="none" />}
           {shape.mids.map((m, i) => diamond('bend', m, i))}
           {nodes.map((n, i) => dot('node', n, i, item.nodes[i].attach ? 'on' : ''))}
+          {(['start', 'end'] as const).map((tip, i) => { const loop = endLoop(item, items, tip); return loop && diamond('end-loop', loop.at, i) })}
           {shape.mids.map((m, i) => <SectionTag key={`s${i}`} at={tagAt(shape, i, m, 16 * px)} index={i} layer={sectionLayer(item, i)} px={px} />)}
         </g>
       )

@@ -1,5 +1,5 @@
 import { CARABINERS, type CarabinerKind } from './carabiners'
-import { END_TIED, KNOTS, LOOPS, SHARING, TIED, type P3, type Tied } from './knots'
+import { END_TIED, KNOTS, LOOPS, SHARING, TIED, withLoops, type P3, type Tied } from './knots'
 import type { RopeEnd } from './types'
 import type { Vec } from './types'
 
@@ -27,6 +27,8 @@ export interface GearType {
   ports: Port[]
   /** Made of rope: the user picks its colour. */
   rope?: true
+  /** Kept for the drawings that use it, and no longer offered. */
+  old?: true
   /** Searched in addition to the name. */
   also?: string
 }
@@ -42,9 +44,11 @@ const around = (t: Tied): GearType['box'] => {
   const [xs, ys] = [0, 1].map((c) => t.strands.flat().map((q) => q[c]))
   return [Math.min(...xs) - 4, Math.min(...ys) - 4, Math.max(...xs) + 4, Math.max(...ys) + 4]
 }
-const { 'double-eight': double, 'flat-overhand': flat, 'bowline-bight': twoLoops, butterfly, 'clove-hitch': clove, 'munter-hitch': munter, 'load-sharing-knot': sharing, 'friction-hitch': prusik, autoblock } = TIED
+const { 'double-eight': double, 'double-eight-loops': doubleLoops, 'flat-overhand': flat, 'bowline-bight': twoLoops, butterfly, 'clove-hitch': clove, 'munter-hitch': munter, 'double-munter': doubleMunter, 'munter-tied-off': tiedOff, 'girth-hitch': girth, halterbund, 'eight-three-loops': threeLoops, 'eight-bend-loop': loopedBend, 'load-sharing-knot': sharing, 'friction-hitch': prusik, autoblock } = TIED
 /** Where the two legs of a friction hitch meet. */
 const legsOf = (t: Tied): Port => { const [a, b] = [t.strands[0][0], t.strands[0][9]]; return p('eye', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 2) }
+/** The ports in the loops of a knot. */
+const eyesIn = (t: Tied): Port[] => t.loops.map((l) => p(l.id, l.at.x, l.at.y))
 const sharingTop = around(sharing)[1]
 /** Box and ports of a carabiner, from its frame. */
 const body = (kind: CarabinerKind): Pick<GearType, 'box' | 'ports'> => ({ box: CARABINERS[kind].box, ports: CARABINERS[kind].ports })
@@ -106,12 +110,19 @@ export const CATALOG: GearType[] = [
     ports: [...(LOOPS.has(end as RopeEnd) ? [p('eye', 0, 0)] : []), tip('line', t.strands[0], -1), tip('tail', t.strands[0], 0)],
     also: 'rope end',
   })),
-  { kind: 'double-eight', name: 'Double figure-eight', category: 'Knots', rope: true, box: around(double), ports: [tip('line1', double.strands[0], 0), tip('line2', double.strands[1], 0), p('leg1', double.strands[1].at(-1)![0], double.strands[1].at(-1)![1] + 2), p('leg2', double.strands[0].at(-1)![0], double.strands[0].at(-1)![1] + 2)], also: 'bunny ears y-knot two loops' },
+  { kind: 'double-eight-loops', name: 'Double figure-eight', category: 'Knots', rope: true, box: around(doubleLoops), ports: [...eyesIn(doubleLoops), tip('line1', doubleLoops.strands[0], 0), tip('line2', doubleLoops.strands[0], -1)], also: 'bunny ears y-knot two loops hasenohr doppelter achter schlaufen' },
+  { kind: 'double-eight', name: 'Double figure-eight, loops drawn as ropes', category: 'Knots', rope: true, old: true, box: around(double), ports: [tip('line1', double.strands[0], 0), tip('line2', double.strands[1], 0), p('leg1', double.strands[1].at(-1)![0], double.strands[1].at(-1)![1] + 2), p('leg2', double.strands[0].at(-1)![0], double.strands[0].at(-1)![1] + 2)], also: 'bunny ears y-knot two loops' },
   { kind: 'bowline-bight', name: 'Bowline on a bight', category: 'Knots', rope: true, box: around(twoLoops), ports: [p('eye', 0, 0), tip('line1', twoLoops.strands[0], 0), tip('line2', twoLoops.strands[0], -1)], also: 'two loops y-knot' },
   { kind: 'butterfly', name: 'Butterfly knot', category: 'Knots', rope: true, box: around(butterfly), ports: [p('eye', 0, -14), tip('line1', butterfly.strands[0], 0), tip('line2', butterfly.strands[0], -1)], also: 'alpine traverse line' },
   { kind: 'flat-overhand', name: 'Flat overhand bend', category: 'Knots', rope: true, box: around(flat), ports: [tip('line1', flat.strands[0], -1), tip('line2', flat.strands[1], -1), tip('tail1', flat.strands[0], 0), tip('tail2', flat.strands[1], 0)], also: 'join two ropes' },
   { kind: 'clove-hitch', name: 'Clove hitch', category: 'Knots', rope: true, box: around(clove), ports: [tip('line1', clove.strands[0], 0), tip('line2', clove.strands[0], -1)], also: 'anchor adjust' },
-  { kind: 'munter-hitch', name: 'Munter hitch', category: 'Knots', rope: true, box: around(munter), ports: [tip('line1', munter.strands[0], 0), tip('line2', munter.strands[0], -1)], also: 'italian friction hms' },
+  { kind: 'munter-hitch', name: 'Munter hitch', category: 'Knots', rope: true, box: around(munter), ports: [tip('line1', munter.strands[0], 0), tip('line2', munter.strands[0], -1)], also: 'italian friction hms halbmastwurf' },
+  { kind: 'double-munter', name: 'Double munter hitch', category: 'Knots', rope: true, box: around(doubleMunter), ports: [tip('line1', doubleMunter.strands[0], 0), tip('line2', doubleMunter.strands[0], -1)], also: 'italian friction hms super munter lowering doppelter halbmastwurf' },
+  { kind: 'munter-tied-off', name: 'Munter hitch, tied off', category: 'Knots', rope: true, box: around(tiedOff), ports: [tip('line', tiedOff.strands[0], 0), tip('tail', tiedOff.strands[0], -1)], also: 'italian hms mule slip releasable halbmastwurf schleifknoten' },
+  { kind: 'girth-hitch', name: 'Girth hitch', category: 'Knots', rope: true, box: around(girth), ports: [tip('line1', girth.strands[0], 0), tip('line2', girth.strands[0], -1)], also: 'lark cow sling anchor ankerstich' },
+  { kind: 'halterbund', name: 'Halterbund', category: 'Knots', rope: true, box: around(halterbund), ports: [0, 1].flatMap((n) => [tip(`line${n + 1}`, halterbund.strands[n], 0), tip(`tail${n + 1}`, halterbund.strands[n], -1)]), also: 'releasable hitch cord doubled munter' },
+  { kind: 'eight-three-loops', name: 'Figure-eight with three loops', category: 'Knots', rope: true, box: around(threeLoops), ports: [...eyesIn(threeLoops), tip('line1', threeLoops.strands[0], 0), tip('line2', threeLoops.strands[0], -1)], also: 'triple y-knot anchor achter drei schlaufen' },
+  { kind: 'eight-bend-loop', name: 'Figure-eight bend with a loop', category: 'Knots', rope: true, box: around(loopedBend), ports: [p('eye', 0, 0), tip('line1', loopedBend.strands[0], -1), tip('line2', loopedBend.strands[1], 0), tip('tail1', loopedBend.strands[0], 0), tip('tail2', loopedBend.strands[1], -1)], also: 'join two ropes knot passing flemish achter' },
 
   { kind: 'pulley', name: 'Pulley', category: 'Pulleys', box: [-19, -32, 19, 26], ports: [p('eye', 0, -24), p('wheel', 0, 6, 14)] },
   { kind: 'pulley-double', name: 'Double pulley', category: 'Pulleys', box: [-21, -36, 21, 40], ports: [p('eye', 0, -28), p('outer', 0, 2, 17), p('inner', 0, 2, 10), p('becket', 0, 32)] },
@@ -165,8 +176,16 @@ export const CATEGORIES = [...new Set(CATALOG.map((t) => t.category))]
 export function searchCatalog(query: string, discipline: Discipline | 'all'): GearType[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   return CATALOG.filter((t) => {
+    if (t.old) return false
     if (discipline !== 'all' && t.only && t.only !== discipline) return false
     const hay = `${t.name} ${t.category} ${t.also ?? ''}`.toLowerCase()
     return words.every((w) => hay.includes(w))
   })
+}
+
+/** Size and ports of a knot whose loops the author has moved. */
+export function loopedShape(kind: string, loops: Record<string, Vec>): Pick<GearType, 'box' | 'ports'> | undefined {
+  const type = gearType(kind), t = withLoops(kind, loops)
+  if (!type || !t) return type
+  return { box: around(t), ports: type.ports.map((q) => { const l = t.loops.find((x) => x.id === q.id); return l ? { ...q, ...l.at } : q }) }
 }

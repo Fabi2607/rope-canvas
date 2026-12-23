@@ -115,6 +115,93 @@ const CLOVE: P3[] = [
   [11, 0, 6], [10, -7, 0], [5, 0, -6], [4, 9, -3], [3, 17, 15], [-4, 26, 14], [-8, 50, 8], [-10, 70, 0],
 ]
 
+/**
+ * Double munter: a munter whose brake strand goes on behind the loaded strand and once more round the bar, from the
+ * front to the back.
+ */
+const DOUBLE_MUNTER: P3[] = [
+  [0, 90, 0], [0, 44, 3], [0, 30, 3], [-1, 14, 3], [-1, 0, 6], [-3, -7, 0], [-7, 0, -6], [-10, 9, -3], [-6, 16, 5], [0, 18, 10], [6, 16, 5],
+  [9, 9, -3], [8, 0, -6], [9, -7, 0], [12, 0, 6], [15, 14, 5], [12, 26, 0], [0, 30, -6], [-13, 26, 0], [-16, 12, 6], [-16, 0, 6], [-18, -7, 0], [-21, 0, -6], [-23, 14, -5], [-25, 40, 0], [-28, 90, 0],
+]
+/**
+ * Munter tied off with a slip knot round the loaded strand: the brake strand makes a ring over the loaded strand, and a
+ * bight of it comes round behind the loaded strand, over the rim of the ring and down through it.
+ */
+const TIED_OFF_MUNTER: P3[] = [
+  [0, 150, 0], [0, 100, 0], [0, 50, 0], [0, 30, 0], [-1, 14, 3], [-1, 0, 6], [-3, -7, 0], [-8, 0, -6], [-11, 9, -3], [-7, 16, 5], [0, 18, 10], [7, 16, 5],
+  [10, 9, -3], [9, 0, -6], [7, -7, 0], [8, 0, 6], [12, 14, 5], [16, 30, 2],
+  // The ring.
+  [12, 42, 3], [0, 47, 5], [-14, 48, 0], [-25, 53, 0], [-29, 61, 0], [-24, 69, 1], [-12, 72, 2], [0, 71, 5], [10, 66, 0], [14, 56, -1], [12, 46, -3],
+  // Behind the loaded strand, over the rim, through the ring and out below it; and back beside itself.
+  [6, 38, -5], [0, 34, -6], [-8, 34, -2], [-12, 41, 3], [-13, 48, 5], [-14, 60, 0], [-14, 72, -4], [-13, 88, 0], [-14, 98, 0], [-19, 103, 0], [-24, 98, 0],
+  [-22, 88, 0], [-20, 72, -4], [-20, 60, 0], [-20, 48, 5], [-19, 38, 3], [-13, 28, -2], [0, 26, -6], [14, 24, -4], [34, 26, 0], [90, 34, 0],
+]
+/** Girth hitch: the crosspiece comes from behind the bar and lies in front of both strands. */
+const GIRTH: P3[] = [
+  [-3.2, 70, 0], [-3.2, 30, 0], [-3.2, 14, 3], [-3.2, 0, 6], [-5, -7, 0], [-10, 0, -6], [-12, 9, -3], [-8, 16, 5], [0, 18, 10], [8, 16, 5],
+  [12, 9, -3], [10, 0, -6], [5, -7, 0], [3.2, 0, 6], [3.2, 14, 3], [3.2, 30, 0], [3.2, 70, 0],
+]
+/**
+ * The Halterbund: a munter hitch tied with doubled cord. Its two brake strands then go once more round the loaded ones,
+ * and out between them, which holds them. The last two numbers say in which direction the one strand lies beside the other.
+ */
+const HALTERBUND = (() => {
+  const way: [...P3, number, number][] = [
+    [0, 150, 0, 1, 0], [0, 90, 0, 1, 0], [0, 40, 0, 1, 0], [0, 20, 3, 1, 0], [0, 0, 6, 1, 0], [-4, -8, 0, 1, 0], [-11, 0, -6, 1, 0], [-14, 12, -4, 1, 0],
+    // The crosspiece, and round the bar again.
+    [-14, 20, 0, 0.7, -0.7], [-8, 25, 6, 0, -1], [0, 25, 9, 0, -1], [8, 24, 6, 0, -1], [14, 19, 0, -0.7, -0.7], [14, 10, -4, -1, 0], [12, 0, -6, -1, 0], [14, -8, 0, -1, 0], [18, 0, 6, -1, 0], [20, 14, 6, -1, 0],
+    // Round the loaded strands, and between them.
+    [18, 30, 4, -0.7, -0.7], [10, 39, 6, 0, -1], [0, 43, 8, 0, -1], [-12, 46, 4, 0, -1], [-18, 51, 0, 0, -1], [-12, 56, -5, 0, -1], [0, 59, -8, 0, -1], [12, 62, -5, 0, -1], [18, 68, 0, 0, -1],
+    [12, 74, 5, 0, -1], [5, 76, 6, 0, -1], [-5, 79, -6, 0, -1], [-14, 83, -5, 0, -1], [-30, 93, 0, 0, -1], [-80, 125, 0, 0, -1],
+  ]
+  return [2.9, -2.9].map((by) => spline(way.map(([x, y, z, u, v]): P3 => [x + u * by, y + v * by, z])))
+})()
+/**
+ * Double figure of eight with two loops, tied on a bight: both strands make the eight and go out through its last lobe
+ * as two loops, one beside the other. They come back the same way, and what is left of the bight is folded over the
+ * knot and lies round the ropes.
+ */
+const TWO_LOOPS = (() => {
+  const G = 2.3, eight = spline(EIGHT.map(([x, y, z]): P3 => [x * 2, y * 2, z * 1.8])).reverse()
+  // From the standing part (+x) to the loops (-x). The way back ends where the strands come into the last lobe.
+  const turn = eight.findIndex(([x, y], i) => i > eight.length / 2 && x < 6 && y > 11)
+  const strand = (s: 1 | -1) => {
+    const out = beside(eight, s * G), back = beside(eight.slice(turn), 3 * s * G).reverse()
+    const a = last(out), b = back[0], n = -s
+    const ear: P3[] = [[-62, n * 14, 0], [-80, n * 22, 0], [-92, n * 32, 0], [-88, n * 42, 0], [-76, n * 38, 0], [-60, n * 22, 0]]
+    return { out, ear: spline([a, ...(Math.abs(a[1]) < Math.abs(b[1]) ? ear : ear.reverse()), b]).slice(1, -1), back }
+  }
+  const a = strand(1), b = strand(-1), up = last(a.back)[1] > last(b.back)[1] ? a : b, low = up === a ? b : a
+  // The lower one goes over the lobe and the ropes, the upper one round outside and behind them.
+  const collar = spline([last(low.back), [19, 9, 6], [32, 5, 7], [43, 0, 6], [48, -8, 3], [51, -12, 0], [54, -8, -3], [54, 2, -5], [50, 15, -4], [36, 24, -1], [19, 24, -1], last(up.back)]).slice(1, -1)
+  return [...low.out, ...low.ear, ...low.back, ...collar, ...up.back.reverse(), ...up.ear.reverse(), ...up.out.reverse()]
+})()
+/**
+ * Figure of eight with three loops: a long bight is tied into an eight, and its end follows the knot all the way back.
+ * That gives two loops side by side, and a third, the end of the bight, that stands free beside the ropes.
+ */
+const THREE_LOOPS = (() => {
+  const G = 2.6, eight = spline(EIGHT.map(([x, y, z]): P3 => [x * 3.4, y * 3.4, z * 2])).reverse()
+  // Side by side: one rope out, its way back, the other rope out, its way back.
+  const [out1, back1, out2, back2] = [-3, -1, 1, 3].map((by) => beside(eight, by * G))
+  const ear = (from: P3, to: P3): P3[] => {
+    const s = Math.sign(from[1] + to[1]), inner: P3[] = [[-88, s * 7, 0], [-108, s * 16, 0], [-124, s * 28, 0], [-126, s * 40, 0], [-112, s * 42, 0], [-90, s * 23, 0]]
+    return spline([from, ...(Math.abs(from[1]) < Math.abs(to[1]) ? inner : inner.reverse()), to]).slice(1, -1)
+  }
+  // The third loop goes over the second rope and out to that side.
+  const a = back1[0], b = back2[0], s = Math.sign(b[1])
+  const third = spline([a, [84, a[1], 4], [96, s * 6, 7], [110, s * 22, 5], [124, s * 38, 0], [118, s * 48, 0], [104, s * 42, 0], [88, s * 20, 0], b]).slice(1, -1)
+  const strand = [...out1, ...ear(last(out1), last(back1)), ...back1.reverse(), ...third, ...back2, ...ear(last(back2), last(out2)), ...out2.reverse()]
+  return { strand, side: s }
+})()
+/** Figure-eight bend with a loop: one rope makes a figure-eight on a bight, the other follows it from the loop's side. */
+const LOOPED_BEND = (() => {
+  const c = shift(EIGHT.map(([x, y, z]): P3 => [x * 3.4, y * 3.4, z * 2]), 92), G = 2.6
+  const mid = spline(c), a = beside(mid, -G), b = beside(mid, G).reverse(), other = beside(mid, 3 * G)
+  const loop = spline([last(b), ...LOOP, a[0]]).slice(1, -1)
+  return [[...b, ...loop, ...a], other]
+})()
+
 /** Turns round the bar: up in front of it, over, and down behind. Angles in turns, 0 is in front. */
 const coil = (x0: number, x1: number, t0: number, t1: number, r = 11): P3[] => {
   const n = Math.ceil(Math.abs(t1 - t0) * 10)
@@ -139,6 +226,12 @@ export interface Loose {
   strands: P3[][]
   /** What the loop is tied round, and the way from there to the knot. */
   peg?: { x: number; y: number; r: number; out: [number, number] }
+  /** What stands in the loops, where it is more or less than the peg. `from` is where it stands in the loose knot. */
+  pegs?: { x: number; y: number; r: number; from?: [number, number] }[]
+  /** The first end of each strand is loaded: it stays straight as far as this height below the bar. */
+  taut?: number
+  /** How strongly, up to 1. */
+  stiff?: number
   /** Distance from the peg to the knot. */
   eye?: number
   /** Or the distance from the peg to the far side of the knot, where the loops cross each other. */
@@ -191,6 +284,19 @@ export const LOOSE: Record<string, Loose> = {
   'flat-overhand': { strands: [2.6, -2.6].map((by) => upDown(place(beside(spline([[-30, 0, 0], ...OVERHAND, [24, 0, 0]]), by), (x, y) => [y * 1.15, x * 1.15]))), keep: [9, 9] },
   'munter-hitch': { strands: [MUNTER], bar: 3.4, zoom: 1.3, depth: 1.3, keep: [12, 12] },
   'clove-hitch': { strands: [CLOVE], bar: 3.4, zoom: 1.3, depth: 1.3, keep: [12, 12] },
+  'double-munter': { strands: [DOUBLE_MUNTER], bar: 3.4, zoom: 1.3, depth: 1.3, keep: [12, 12] },
+  'munter-tied-off': { strands: [TIED_OFF_MUNTER], bar: 3.4, zoom: 1.3, depth: 1.3, keep: [12, 12], taut: 24, peg: { x: 0, y: 0, r: 0, out: [0, 1] }, reach: 42, pegs: [{ x: -18, y: 74, r: 5, from: [-18, 92] }] },
+  'girth-hitch': { strands: [GIRTH], bar: 3.4, zoom: 1.3, depth: 1.3, keep: [12, 12] },
+  halterbund: { strands: HALTERBUND, taut: 26, stiff: 0.06, peg: { x: 0, y: 0, r: 0, out: [0, 1] }, reach: 62, bar: 4.6, zoom: 1.3, depth: 1.3, keep: [12, 12] },
+  'double-eight-loops': {
+    strands: [led(TWO_LOOPS, [TWO_LOOPS[0][0] + 90, TWO_LOOPS[0][1]], [last(TWO_LOOPS)[0] + 90, last(TWO_LOOPS)[1]])], peg: { x: 0, y: 0, r: 0, out: [1, 0] }, reach: 31, keep: [9, 9],
+    pegs: [1, -1].map((s) => ({ x: -72, y: s * 26, r: 5.6, from: [-82, s * 31] as [number, number] })),
+  },
+  'eight-three-loops': {
+    strands: [led(THREE_LOOPS.strand, [200, THREE_LOOPS.strand[0][1]], [200, last(THREE_LOOPS.strand)[1]])], zoom: 1.15, rounds: 6000, keep: [9, 9],
+    pegs: [...[1, -1].map((s) => ({ x: -78, y: s * 26, r: 5.6, from: [-116, s * 33] as [number, number] })), { x: 66, y: THREE_LOOPS.side * 30, r: 5.6, from: [113, THREE_LOOPS.side * 38] }],
+  },
+  'eight-bend-loop': { strands: [led(LOOPED_BEND[0], [200, 2.6], [200, -2.6]), led(LOOPED_BEND[1], [-90, 12], [200, 7.8])], peg: PEG, eye: 16, zoom: 1.15, rounds: 9000, keep: [9, 9] },
   'friction-hitch': { strands: [PRUSIK], bar: 4.1, zoom: 1, depth: 1, keep: [99, 99] },
   autoblock: { strands: [AUTOBLOCK], bar: 4.1, zoom: 1, depth: 1, keep: [99, 99] },
   // Three loops tied as one: a figure of eight in six strands.

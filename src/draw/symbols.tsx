@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { INCLINED, gearType } from '../model/catalog'
 import { CARABINERS } from '../model/carabiners'
-import { CORD, END_TIED, SHARING, TIED, type KnotRun, type Tied } from '../model/knots'
+import { END_TIED, SHARING, TIED, withLoops, type KnotRun, type Tied } from '../model/knots'
+import type { Gear } from '../model/types'
 import { CarabinerArt, type Looks } from './carabiners'
 
 /*
@@ -99,6 +100,12 @@ const Litter = () => (
 
 const disc = (fill: string, inner: ReactNode): Art => ({ front: <><circle r={12} fill={fill} />{inner}</> })
 
+/** Drawn as cord is in the figure: thinner, and without the marks of a rope. */
+const CordRuns = ({ runs }: { runs: KnotRun[] }) => (
+  <g fill="none" strokeLinejoin="round">
+    {runs.map((r) => <g key={r.d}><path d={r.d} stroke={INK} strokeWidth={4.4} /><path d={r.core} stroke="currentColor" strokeWidth={2.4} /></g>)}
+  </g>
+)
 /** `pale` is the rope drawn lighter, to tell two ropes apart. */
 const Runs = ({ runs, pale, scale = 1 }: { runs: KnotRun[]; pale?: number; scale?: number }) => (
   <g fill="none" strokeLinejoin="round">
@@ -116,8 +123,16 @@ const Runs = ({ runs, pale, scale = 1 }: { runs: KnotRun[]; pale?: number; scale
 )
 /** Over the ropes, which end below it. */
 const tied = (t: Tied, pale?: number, scale?: number): Art => ({ ...(t.behind.length ? { back: <Runs runs={t.behind} pale={pale} scale={scale} /> } : {}), front: <Runs runs={t.runs} pale={pale} scale={scale} /> })
+/** The rope of a knot that is drawn lighter. */
+const PALE: Record<string, number> = { 'flat-overhand': 1, 'eight-bend-loop': 1 }
+/** A knot whose loops the author has moved. */
+export function loopedArt(g: Gear): Art | undefined {
+  const t = g.loops && withLoops(g.kind, g.loops)
+  return t && tied(t, PALE[g.kind], g.kind === 'load-sharing-knot' ? SHARING.scale : undefined)
+}
 /** A hitch goes round the bar of a connector: place it before the connector. */
-const hitch = (t: Tied, scale?: number): Art => ({ back: <Runs runs={t.behind} scale={scale} />, front: <Runs runs={t.runs} scale={scale} /> })
+const hitch = (t: Tied): Art => ({ back: <Runs runs={t.behind} />, front: <Runs runs={t.runs} /> })
+const cordHitch = (t: Tied): Art => ({ back: <CordRuns runs={t.behind} />, front: <CordRuns runs={t.runs} /> })
 
 export const ART: Record<string, Art> = {
   hanger: {
@@ -209,10 +224,17 @@ export const ART: Record<string, Art> = {
   'double-eight': tied(TIED['double-eight']),
   'bowline-bight': tied(TIED['bowline-bight']),
   butterfly: tied(TIED.butterfly),
-  'flat-overhand': tied(TIED['flat-overhand'], 1),
+  'flat-overhand': tied(TIED['flat-overhand'], PALE['flat-overhand']),
   'clove-hitch': hitch(TIED['clove-hitch']),
   'munter-hitch': hitch(TIED['munter-hitch']),
-  autoblock: hitch(TIED.autoblock, CORD),
+  'double-munter': hitch(TIED['double-munter']),
+  'munter-tied-off': hitch(TIED['munter-tied-off']),
+  'girth-hitch': hitch(TIED['girth-hitch']),
+  halterbund: cordHitch(TIED.halterbund),
+  'eight-three-loops': tied(TIED['eight-three-loops']),
+  'double-eight-loops': tied(TIED['double-eight-loops']),
+  'eight-bend-loop': tied(TIED['eight-bend-loop'], PALE['eight-bend-loop']),
+  autoblock: cordHitch(TIED.autoblock),
 
   'load-sharing-knot': tied(TIED['load-sharing-knot'], undefined, SHARING.scale),
 
@@ -285,7 +307,7 @@ export const ART: Record<string, Art> = {
       </>
     ),
   },
-  'friction-hitch': hitch(TIED['friction-hitch'], CORD),
+  'friction-hitch': cordHitch(TIED['friction-hitch']),
 
   'rescuer-standing': {
     back: (

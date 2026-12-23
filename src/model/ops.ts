@@ -33,6 +33,12 @@ export const newGear = (kind: string, at: Vec, over: Partial<Gear> = {}): Gear =
   id: newId(), type: 'gear', kind, x: at.x, y: at.y, rot: 0, scale: 1, flip: false, label: '', labelSide: 'right', spec: '', ...over,
 })
 
+/** Puts one loop of a knot somewhere else; without a place it goes back to its usual one. */
+export function setLoop(g: Gear, id: string, at?: Vec): Gear {
+  const rest = Object.fromEntries(Object.entries(g.loops ?? {}).filter(([k]) => k !== id)), loops = at ? { ...rest, [id]: at } : rest
+  return { ...g, loops: Object.keys(loops).length ? loops : undefined }
+}
+
 export const newRope = (nodes: Rope['nodes'], over: Partial<Rope> = {}): Rope => ({
   id: newId(), type: 'rope', nodes, color: ROPE_COLORS[0].value, weight: 'rope', start: 'none', end: 'none', label: '', ...over,
 })
