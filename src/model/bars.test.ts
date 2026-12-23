@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { backOrder, hitchOn } from './bars'
+import { backOrder, knotOn } from './bars'
 import { lineOf } from './carabiners'
 import { CATALOG } from './catalog'
 import { gearPorts } from './geometry'
-import { TIED, isHitch, type Tied } from './knots'
+import { TIED, isHitch, loopsOf, type Tied } from './knots'
 import { newGear } from './ops'
 import type { Vec } from './types'
 
@@ -25,7 +25,7 @@ describe.each(CONNECTORS)('on a %s', (kind) => {
       // A hitch hangs from the end it is on.
       const c = newGear(kind, { x: 100, y: 50 }, { id: 'c', rot }), p = gearPorts(c).find((q) => q.id === end)!
       const h = newGear(hitch, p, { id: 'h', rot: rot + (end === 'top' ? 180 : 0) })
-      const t = hitchOn(h, [c, h])!
+      const t = knotOn(h, [c, h])!
       expect(t).toBeDefined()
       const s = end === 'top' ? -1 : 1, port = CATALOG.find((e) => e.kind === kind)!.ports.find((q) => q.id === end)!
       const ring = lineOf(kind)!.map(([x, y]) => ({ x: s * (x - port.x), y: s * (y - port.y) }))
@@ -38,8 +38,8 @@ describe.each(CONNECTORS)('on a %s', (kind) => {
 
 it('leaves a hitch as it is away from a bar, and across one', () => {
   const c = newGear('carabiner-lock', { x: 0, y: 0 }, { id: 'c' }), p = gearPorts(c).find((q) => q.id === 'bottom')!
-  expect(hitchOn(newGear('munter-hitch', { x: 0, y: 80 }, { id: 'h' }), [c])).toBeUndefined()
-  expect(hitchOn(newGear('munter-hitch', p, { id: 'h', rot: 90 }), [c])).toBeUndefined()
+  expect(knotOn(newGear('munter-hitch', { x: 0, y: 80 }, { id: 'h' }), [c])).toBeUndefined()
+  expect(knotOn(newGear('munter-hitch', p, { id: 'h', rot: 90 }), [c])).toBeUndefined()
 })
 
 it('draws what lies behind a connector first, whichever was placed first', () => {
@@ -50,4 +50,25 @@ it('draws what lies behind a connector first, whichever was placed first', () =>
     expect(backOrder([k, c]).map((g) => g.id)).toEqual(['k', 'c'])
   }
   expect(backOrder([c, newGear('eight-loop', { x: 90, y: 90 }, { id: 'k' })]).map((g) => g.id)).toEqual(['c', 'k'])
+})
+
+const LOOPED = ['eight-loop', 'bowline', 'overhand-loop', 'slip-loop', 'butterfly', 'bowline-bight', 'eight-bend-loop', 'double-eight-loops', 'eight-three-loops', 'load-sharing-knot', 'munter-tied-off', 'munter-mule-overhand']
+describe.each(CONNECTORS)('loops on a %s', (kind) => {
+  it.each(LOOPED)('each loop of a %s goes to the back in the opening, and comes out clear of the bar', (knot) => {
+    const k = newGear(knot, { x: 0, y: 0 }, { id: 'k' })
+    for (const { id, at, turns } of loopsOf(knot)) for (const scale of [0.8, 1, 1.5]) for (const tilt of [-20, 0, 20]) {
+      // The connector pulls away from the knot.
+      const tip = TIED[knot as keyof typeof TIED]?.strands[turns[0].strand][turns[0].tip] ?? [0, -6]
+      const down = tip[1] > at.y, c = newGear(kind, { x: 0, y: 0 }, { id: 'c', scale, rot: tilt + (down ? 180 : 0) }), p = gearPorts(c).find((q) => q.id === 'bottom')!
+      const on = { ...c, x: at.x - p.x, y: at.y - p.y }, t = knotOn(k, [on, k])!, port = CATALOG.find((e) => e.kind === kind)!.ports.find((q) => q.id === 'bottom')!
+      const ring = lineOf(kind)!.map(([x, y]) => { const a = (on.rot * Math.PI) / 180, u = (x - port.x) * scale, v = (y - port.y) * scale; return { x: at.x + u * Math.cos(a) - v * Math.sin(a), y: at.y + u * Math.sin(a) + v * Math.cos(a) } })
+      const loop = t.loops.find((l) => l.id === id)!, what = `${id} ${scale} ${tilt}`
+      expect(loop.behind, what).toHaveLength(turns.length)
+      loop.behind!.forEach((b, n) => {
+        const s = t.strands[b.strand], ends = [b.from, b.to].map((i) => ({ x: s[i][0], y: s[i][1] })), near = Math.abs(b.from - loop.turns[n].tip) < Math.abs(b.to - loop.turns[n].tip) ? 0 : 1
+        expect(inside(ends[near], ring), `${what} in`).toBe(true)
+        expect(inside(ends[1 - near], ring), `${what} out`).toBe(false)
+      })
+    }
+  })
 })

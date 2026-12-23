@@ -85,11 +85,12 @@ function deviation(): Design {
   const pull = unit(add(unit(sub(start, bend)), v(0, 1)))
   const eye = add(bend, mul(pull, -126)), rot = aim(eye, bend)
   const side = seat('side-bolt', 'hanger', 'eye', eye, { rot, scale: 0.9 })
-  const ring = seat('side-clip', 'carabiner', 'bottom', bend, { rot, scale: 0.8 })
+  // Its wide end holds the rope.
+  const ring = seat('side-clip', 'carabiner', 'top', bend, { rot: rot + 180, scale: 0.8 })
   const person = seat('person', 'rescuer-hanging', 'chest', v(78, 400), { flip: true })
   return design('Deviation that keeps the rope off the rock', [
     step('Rope on the rock', [left, right, bolt, clip, rope('main', [on(clip, 'bottom'), at(6, 190), at(4, 540)], { start: 'eight-loop', color: BLUE }), caution(62, 212)], 'From the anchor the rope hangs against a bulge. It would rub there with every movement.'),
-    step('Deviation placed', [left, right, bolt, clip, side, ring, cord('side-sling', [on(side, 'eye'), on(ring, 'top')]), rope('main', [on(clip, 'bottom'), on(ring, 'bottom'), on(person, 'chest'), at(78, 540)], { start: 'eight-loop', color: BLUE }), person], 'A sling on the other wall pulls the rope aside. Below the carabiner it hangs free.\nOn the way down, unclip the carabiner and clip it back in above you.'),
+    step('Deviation placed', [left, right, bolt, clip, side, ring, cord('side-sling', [on(side, 'eye'), on(ring, 'bottom')]), rope('main', [on(clip, 'bottom'), on(ring, 'top'), on(person, 'chest'), at(78, 540)], { start: 'eight-loop', color: BLUE }), person], 'A sling on the other wall pulls the rope aside. Below the carabiner it hangs free.\nOn the way down, unclip the carabiner and clip it back in above you.'),
   ])
 }
 

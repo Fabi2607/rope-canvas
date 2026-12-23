@@ -1,7 +1,7 @@
 import { lineOf } from './carabiners'
 import { gearType } from './catalog'
 import { dist, gearLocal, gearPoint, gearPorts } from './geometry'
-import { isHitch, onLine, withLoops, type Tied } from './knots'
+import { isHitch, onConnectors, withLoops, type BarIn, type Tied } from './knots'
 import { productOf } from './products'
 import type { Gear, Vec } from './types'
 
@@ -41,10 +41,29 @@ function barOf(h: Gear, gear: Gear[]): { on: Gear; line: Vec[] } | undefined {
   return best
 }
 
-/** A hitch as it lies on the connector it is on; undefined for all else. */
-export function hitchOn(g: Gear, gear: Gear[]): Tied | undefined {
-  const bar = isHitch(g.kind) ? barOf(g, gear) : undefined
-  return bar && onLine(g.kind, g.loops, bar.line)
+/** The bars that the loops of a knot are clipped to, by loop, in the knot's coordinates. */
+function barsIn(g: Gear, knot: Tied, gear: Gear[]): Record<string, { on: Gear; bar: BarIn }> {
+  return Object.fromEntries(knot.loops.filter((l) => l.threaded).flatMap((l) => {
+    const eye = gearPoint(g, l.at)
+    let best: { on: Gear; bar: BarIn; d: number } | undefined
+    for (const c of gear) {
+      if (gearType(c.kind)?.category !== 'Connectors' || !c.ghost !== !g.ghost || dist(c, eye) > 60 * c.scale) continue
+      gearPorts(c).filter((p) => p.bar).forEach((port, n) => {
+        const d = dist(port, eye), ring = d < ON && (!best || d < best.d) ? lines(c)[n] : undefined
+        // A port lies as far out as rope in an eye does, 2.5 beyond the bar.
+        if (ring) best = { on: c, d, bar: { ring: ring.map((p) => gearLocal(g, p)), half: ((port.r ?? 5.5) - 2.5 * c.scale) / g.scale } }
+      })
+    }
+    return best ? [[l.id, { on: best.on, bar: best.bar }]] : []
+  }))
+}
+
+/** A knot as it lies on the connectors it is on: a hitch round a bar, or loops clipped to them. Undefined for all else. */
+export function knotOn(g: Gear, gear: Gear[]): Tied | undefined {
+  const knot = gearType(g.kind)?.category === 'Knots' ? withLoops(g.kind, g.loops) : undefined
+  if (!knot) return undefined
+  const bar = isHitch(g.kind) ? barOf(g, gear) : undefined, clipped = Object.entries(barsIn(g, knot, gear))
+  return bar || clipped.length ? onConnectors(g.kind, g.loops, bar?.line, Object.fromEntries(clipped.map(([id, c]) => [id, c.bar]))) : undefined
 }
 
 /**
@@ -57,10 +76,9 @@ export function backOrder(gear: Gear[]): Gear[] {
     const knot = gearType(g.kind)?.category === 'Knots' ? withLoops(g.kind, g.loops) : undefined
     let at = out.length
     if (knot?.behind.length) {
-      const on = barOf(g, isHitch(g.kind) ? gear : [])?.on, eyes = knot.loops.filter((l) => l.threaded).map((l) => gearPoint(g, l.at))
-      out.forEach((c, i) => {
-        if (i < at && (c === on || (gearType(c.kind)?.category === 'Connectors' && gearPorts(c).some((p) => p.bar && eyes.some((e) => dist(e, p) < ON))))) at = i
-      })
+      const on = [...(isHitch(g.kind) ? [barOf(g, gear)?.on] : []), ...Object.values(barsIn(g, knot, gear)).map((c) => c.on)]
+      const first = out.findIndex((c) => on.includes(c))
+      if (first >= 0) at = first
     }
     out.splice(at, 0, g)
   }

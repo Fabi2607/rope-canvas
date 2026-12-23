@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { stepSvg } from '../export/render'
-import { gearType } from '../model/catalog'
-import { findPort, resolveNodes, ropeShape } from '../model/geometry'
+import { CATALOG, gearType } from '../model/catalog'
+import { findPort, gearPorts, resolveNodes, ropeShape } from '../model/geometry'
 import type { Gear, Rope } from '../model/types'
 import { OWN } from './own'
 
@@ -32,4 +32,28 @@ it('carries the 2:1 load on two strands of one rope', () => {
   expect(main.nodes.filter((n) => n.attach?.gear === 'travel')).toHaveLength(1)
   expect(main.nodes[0].attach?.gear).toBe('fixed-clip')
   expect(main.nodes[2].attach?.gear).toBe('capture')
+})
+it('hangs pear carabiners by their narrow end, with the brake strand of a munter hitch beside the spine', () => {
+  let seen = 0
+  for (const { design } of OWN) for (const s of design.steps) {
+    const gear = s.items.filter((i): i is Gear => i.type === 'gear'), pear = gear.find((g) => g.kind === 'carabiner-pear')
+    if (pear) expect([pear.rot, pear.flip]).toEqual([0, false])
+    for (const h of gear) {
+      const [load, brake] = { 'munter-hitch': ['line1', 'line2'], 'double-munter': ['line1', 'line2'], 'munter-tied-off': ['line', 'tail'], 'munter-mule-overhand': ['line', 'tail'] }[h.kind] ?? []
+      if (!load) continue
+      const x = (id: string) => gearPorts(h).find((p) => p.id === id)!.x
+      // The spine of a carabiner is on the left.
+      expect(x(brake), s.title).toBeLessThan(x(load))
+      seen++
+    }
+  }
+  expect(seen).toBe(6)
+})
+it('shows every knot in at least one example', () => {
+  const items = OWN.flatMap((e) => e.design.steps.flatMap((s) => s.items))
+  const shown = new Set(items.flatMap((i): string[] => (i.type === 'gear' ? [i.kind] : i.type === 'rope' ? [i.start, i.end] : [])))
+  // Friction hitches are filed with the rope grabs.
+  const knots = CATALOG.filter((c) => !c.old && (c.category === 'Knots' || (c.category === 'Rope grabs' && c.rope))).map((c) => c.kind)
+  expect(knots.length).toBeGreaterThan(20)
+  expect(knots.filter((k) => !shown.has(k))).toEqual([])
 })

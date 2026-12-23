@@ -229,10 +229,10 @@ export function Canvas() {
     drag.current = { kind: 'move', from: p, ids: getState().selected, moved: false }
   }
 
-  /** A loop goes to the bar of a connector when one is near; close to its usual place it clicks back. */
+  /** A loop goes to the bar of a connector when one is near, from twice as far as other things, as it is meant to go there; close to its usual place it clicks back. */
   const dragLoop = (g: Gear, index: number, p: Vec, free: boolean, base: Item[]): Gear => {
     const loop = loopsOf(g.kind)[index]
-    const bars = base.filter((i): i is Gear => i.type === 'gear' && i.id !== g.id).flatMap(gearPorts).filter((q) => q.bar && dist(q, p) < reach)
+    const bars = base.filter((i): i is Gear => i.type === 'gear' && i.id !== g.id).flatMap(gearPorts).filter((q) => q.bar && dist(q, p) < 2 * reach)
     const bar = bars.sort((a, b) => dist(a, p) - dist(b, p))[0]
     const usual = !free && !bar && dist(gearPoint(g, loop.at), p) < 6 / getState().view.z
     return setLoop(g, loop.id, usual ? undefined : loopAt(g.kind, loop.id, gearLocal(g, free ? p : (bar ?? toGrid(p, false)))))
