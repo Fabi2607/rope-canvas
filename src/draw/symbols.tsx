@@ -282,11 +282,27 @@ export const ART: Record<string, Art> = {
     front: <><Axle y={-14} r={3} /><Axle y={8} r={3} /><path d="M7 14L16 -1" {...line} strokeWidth={4} /><Hole y={26} /></>,
   },
   'figure-eight': {
-    back: <><Tube d="M0 -30a16 16 0 1 1 -0.1 0Z" w={5} color={ORANGE} /><Tube d="M0 8a10 10 0 1 1 -0.1 0Z" w={5} color={ORANGE} /></>,
+    back: (
+      <>
+        <path fillRule="evenodd" d="M4.5 9.5Q4 6 6.5 1.7A17.5 17.5 0 1 0 -6.5 1.7Q-4 6 -4.5 9.5A11 11 0 1 0 4.5 9.5ZM0 -26a11.3 11.3 0 1 1 -0.1 0ZM0 14.2a5.6 5.6 0 1 1 -0.1 0Z" fill={ORANGE} {...line} />
+        <path d="M-13.5 -20A15 15 0 0 1 -3 -29.2" fill="none" stroke="#fff" strokeWidth={1.6} strokeLinecap="round" opacity={0.6} />
+      </>
+    ),
   },
   'belay-plate': {
-    back: <Tube d="M-7 8Q-7 22 0 22T7 8" w={2.4} />,
-    front: <><path d="M-14 -12H14L11 11H-11Z" fill={STEEL_DARK} {...line} /><rect x={-8} y={-7} width={6} height={11} rx={2.5} fill="#fff" {...line} /><rect x={2} y={-7} width={6} height={11} rx={2.5} fill="#fff" {...line} /></>,
+    back: (
+      <>
+        <Tube d="M-10 6V14C-10 27 10 27 10 14V6" w={1.8} />
+        <path d="M-14 -11L-11.5 -15H11.5L14 -11L13.7 -9H-13.7Z" fill={INK} {...line} />
+      </>
+    ),
+    front: (
+      <>
+        <path d="M-14 -11H14L11.5 8Q11.2 11 8.5 11H-8.5Q-11.2 11 -11.5 8Z" fill={STEEL_DARK} {...line} />
+        <path d="M-9.5 -6.5L-8 6M9.5 -6.5L8 6" stroke={INK} strokeWidth={1.6} strokeLinecap="round" opacity={0.55} />
+        <path d="M-11 -8.3H11" stroke="#fff" strokeWidth={1.4} strokeLinecap="round" opacity={0.45} />
+      </>
+    ),
   },
 
   'hand-ascender': {

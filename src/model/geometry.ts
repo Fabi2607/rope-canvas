@@ -1,5 +1,6 @@
 import { LOOPS, knotLength, longerRange, loopEnd, withReach } from './knots'
-import { shapeOf } from './products'
+import { productOf, shapeOf } from './products'
+import { REEVES, leadThrough, type Layer, type Led } from './reeve'
 import type { Arrow, Attach, Gear, Item, Rope, Vec } from './types'
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -95,7 +96,55 @@ export function knotTail(rope: Rope, items: Item[], tip: 'start' | 'end'): World
 
 // ---------------------------------------------------------------- rope path
 
-export interface PathNode extends Vec { r: number; bend?: Vec; flip?: boolean; lead?: Vec }
+export interface PathNode extends Vec {
+  r: number; bend?: Vec; flip?: boolean; lead?: Vec
+  /** The way through a device, from where the rope comes in to where it goes on. */
+  way?: Led
+}
+/** Where the rope comes to a node, and where it goes on from there. */
+const into = (n: PathNode): Vec => n.way?.points[0] ?? n
+const outOf = (n: PathNode): Vec => n.way?.points.at(-1) ?? n
+/** Both ends of the section that starts at node i. */
+export const sectionEnds = (nodes: PathNode[], i: number): [Vec, Vec] => [outOf(nodes[i]), into(nodes[i + 1])]
+
+const devices = Object.fromEntries(Object.entries(REEVES).map(([k, r]) => [k, { led: leadThrough(r.way), edge: r.edge }]))
+/** More than this, a strand does not turn over an edge: it leaves straight away. */
+const MOST = 4
+/**
+ * The way of a rope through a device. Either strand can be the one to the anchor, and the brake strand can leave on
+ * either side: whatever turns the rope least. `flip` takes the other side.
+ */
+function wayThrough(g: Gear, port: string, from: Vec, to: Vec, flip: boolean): Led | undefined {
+  const device = productOf(g) ? undefined : devices[`${g.kind}/${port}`]
+  if (!device) return undefined
+  const [ex, ey, er] = device.edge, r = er * g.scale
+  const fits = [1, -1].flatMap((side) => [false, true].map((back) => {
+    const [anchor, brake] = back ? [to, from] : [from, to]
+    const points = device.led.points.map((p) => gearPoint(g, { x: p.x * side, y: p.y })), layers = [...device.led.layers]
+    const c = gearPoint(g, { x: ex * side, y: ey }), first = points.at(-1)!, turn = side * (g.flip ? -1 : 1)
+    // Round the edge until the strand points at where it goes.
+    const a = Math.atan2(first.y - c.y, first.x - c.x), d = sub(brake, c)
+    const round = len(d) > r ? (((Math.atan2(d.y, d.x) - turn * Math.acos(r / len(d)) - a) * turn) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) : 0
+    const sweep = round > MOST ? 0 : round, steps = Math.ceil(sweep / 0.15)
+    for (let k = 1; k <= steps; k++) { points.push(add(c, rotate(sub(first, c), (turn * sweep * k * 180) / steps / Math.PI))); layers.push('over') }
+    const bent = Math.acos(Math.max(-1, Math.min(1, dot(unit(sub(anchor, points[0])), unit(sub(points[0], points[1]))))))
+    // A layer belongs to the stretch after its point.
+    if (back) { points.reverse(); layers.reverse(); layers.push(layers.shift()!) }
+    return { side, way: { points, layers }, cost: bent * 2 + (round > MOST ? 2 * Math.PI : sweep) + (back ? 0.02 : 0) + (side < 0 ? 0.01 : 0) }
+  })).sort((a, b) => a.cost - b.cost)
+  return (flip ? fits.find((f) => f.side !== fits[0].side)! : fits[0]).way
+}
+const dot = (a: Vec, b: Vec): number => a.x * b.x + a.y * b.y
+/** The stretches of a way in one layer. */
+export function stretches(way: Led, layer: Layer): Vec[][] {
+  const out: Vec[][] = []
+  way.points.slice(0, -1).forEach((p, i) => {
+    if (way.layers[i] !== layer) return
+    if (i && way.layers[i - 1] === layer) out.at(-1)!.push(way.points[i + 1])
+    else out.push([p, way.points[i + 1]])
+  })
+  return out
+}
 
 /** Width of a strand as drawn, with its outline. */
 export const strandWidth = (r: Rope) => (r.weight === 'cord' ? 4.4 : 6)
@@ -124,11 +173,20 @@ const isSling = (r: Rope) => {
 /** Rope nodes with attachments looked up. Rope ends meet the port centre, except on a sling: that has no ends. */
 export function resolveNodes(rope: Rope, items: Item[]): PathNode[] {
   const sling = isSling(rope)
+  const found = rope.nodes.map((n) => (n.attach && findPort(items, n.attach)) ?? n)
   return rope.nodes.map((n, i) => {
     const port = n.attach && findPort(items, n.attach)
     const inner = sling || (i > 0 && i < rope.nodes.length - 1)
     const r = port?.bar && n.attach ? onBar(rope, items, n.attach, port) : (port?.r ?? 0)
-    return { x: port?.x ?? n.x, y: port?.y ?? n.y, r: inner ? r : 0, bend: n.bend, flip: n.flip, lead: inner ? undefined : port?.lead }
+    const x = port?.x ?? n.x, y = port?.y ?? n.y
+    if (port && inner && !sling) {
+      // A bent section comes from where its bend is.
+      const by = (a: Vec, b: Vec, bend?: Vec) => (bend && len(bend) > 0.5 ? add(mid(a, b), mul(bend, 2)) : undefined)
+      const g = items.find((o): o is Gear => o.type === 'gear' && o.id === port.gear)
+      const way = g && wayThrough(g, port.id, by(found[i - 1], port, rope.nodes[i - 1].bend) ?? found[i - 1], by(port, found[i + 1], n.bend) ?? found[i + 1], !!n.flip)
+      if (way) return { x, y, r: 0, bend: n.bend, flip: n.flip, way }
+    }
+    return { x, y, r: inner ? r : 0, bend: n.bend, flip: n.flip, lead: inner ? undefined : port?.lead }
   })
 }
 
@@ -184,15 +242,15 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
   const closed = segs > 1 && !room.start && !room.end && dist(nodes[0], nodes[segs]) < 0.01
   const ctrl = (i: number): Vec | null => {
     const bend = nodes[i].bend
-    return bend && len(bend) > 0.5 ? add(mid(nodes[i], nodes[i + 1]), mul(bend, 2)) : null
+    return bend && len(bend) > 0.5 ? add(mid(...sectionEnds(nodes, i)), mul(bend, 2)) : null
   }
   // Signed wheel radius per node. The natural side puts the wheel inside the turn.
   const signed = nodes.map((n, i) => {
     const end = i === 0 || i === segs
     if (!n.r || (end && !closed)) return 0
     const before = end ? segs - 1 : i - 1, after = end ? 0 : i
-    const inDir = sub(n, ctrl(before) ?? nodes[before])
-    const outDir = sub(ctrl(after) ?? nodes[after + 1], n)
+    const inDir = sub(n, ctrl(before) ?? outOf(nodes[before]))
+    const outDir = sub(ctrl(after) ?? into(nodes[after + 1]), n)
     const side = cross(inDir, outDir) < 0 ? 1 : -1
     return n.r * (n.flip ? -side : side)
   })
@@ -212,16 +270,22 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
   /** Ways into and out of a waypoint. Where they agree, the rope is smooth already. */
   const ways = (i: number): [Vec, Vec] => {
     const before = i ? i - 1 : segs - 1, after = i < segs ? i : 0
-    return [unit(sub(nodes[i], ctrl(before) ?? nodes[before])), unit(sub(ctrl(after) ?? nodes[after + 1], nodes[i]))]
+    return [unit(sub(nodes[i], ctrl(before) ?? outOf(nodes[before]))), unit(sub(ctrl(after) ?? into(nodes[after + 1]), nodes[i]))]
   }
   const rounded = (i: number) => {
-    if (signed[i] || !(closed || (i > 0 && i < segs))) return false
+    if (signed[i] || nodes[i].way || !(closed || (i > 0 && i < segs))) return false
     const [a, b] = ways(i)
     return a.x * b.x + a.y * b.y < 0.996
   }
 
   /** Leads the rope round node i, from the end of one segment to the start of the next. */
   const turnAt = (i: number, from: Vec, to: Vec, seg: number, wayIn: Vec, wayOut: Vec) => {
+    const way = nodes[i].way?.points
+    if (way) {
+      d += way.map((p) => `L${xy(p)}`).join('')
+      for (const p of way) push(p, seg - 0.5) // part of neither section
+      return
+    }
     let c: Vec = nodes[i]
     if (rounded(i)) {
       // Bent sections do not point at the waypoint: turn where their directions meet.
@@ -250,7 +314,7 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
   }
 
   for (let i = 0; i < segs; i++) {
-    const a = nodes[i], b = nodes[i + 1], c = ctrl(i)
+    const [a, b] = sectionEnds(nodes, i), c = ctrl(i), from = nodes[i], to = nodes[i + 1]
     const [p, q] = c
       ? [tangent(a, signed[i], c, 0)[0], tangent(c, 0, b, signed[i + 1])[1]]
       : tangent(a, signed[i], b, signed[i + 1])
@@ -261,8 +325,8 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
     const most = dist(p, q) * (segs === 1 && room.start && room.end ? 0.45 : 0.85)
     const corner = Math.min(CORNER, dist(p, q) * 0.35)
     const lead = Math.min(LEAD, dist(p, q) * 0.35)
-    const leadIn = i === 0 && !closed && !room.start ? a.lead : undefined
-    const leadOut = i === segs - 1 && !closed && !room.end ? b.lead : undefined
+    const leadIn = i === 0 && !closed && !room.start ? from.lead : from.way ? unit(sub(from.way.points.at(-1)!, from.way.points.at(-2)!)) : undefined
+    const leadOut = i === segs - 1 && !closed && !room.end ? to.lead : to.way ? unit(sub(to.way.points[0], to.way.points[1])) : undefined
     const cut0 = rounded(i) ? corner : leadIn ? lead : i === 0 ? Math.min(room.start, most) : 0
     const cut1 = rounded(i + 1) ? corner : leadOut ? lead : i === segs - 1 ? Math.min(room.end, most) : 0
     let t0 = 0, t1 = 1
@@ -278,7 +342,10 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
       for (const t of [0, 0.2, 0.4, 0.6, 0.8]) push(pts.reduce((s, v, k) => add(s, mul(v, [1, 3, 3, 1][k] * (1 - t) ** (3 - k) * t ** k)), { x: 0, y: 0 }), i)
       return `C${xy(pts[1])} ${xy(pts[2])} ${xy(pts[3])}`
     }
-    if (leadIn) d += `M${xy(sub(p, mul(leadIn, LAP)))}L${xy(p)}${cubic([p, add(p, mul(leadIn, lead * 0.4)), sub(from0, mul(along(t0), lead * 0.4)), from0])}`
+    if (leadIn && from.way) {
+      turnAt(i, last!, p, i, lastWay, leadIn)
+      d += cubic([p, add(p, mul(leadIn, lead * 0.4)), sub(from0, mul(along(t0), lead * 0.4)), from0])
+    } else if (leadIn) d += `M${xy(sub(p, mul(leadIn, LAP)))}L${xy(p)}${cubic([p, add(p, mul(leadIn, lead * 0.4)), sub(from0, mul(along(t0), lead * 0.4)), from0])}`
     else if (!last) { d += `M${xy(from0)}`; first = from0; firstWay = along(t0) }
     else turnAt(i, last, from0, i, lastWay, along(t0))
 
@@ -290,7 +357,7 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
     mids.push(at(0.5))
     if (i === 0) startDir = unit(sub(c ?? q, p))
     if (i === segs - 1) endDir = unit(sub(c ?? p, q))
-    if (leadOut) { d += cubic([to1, add(to1, mul(along(t1), lead * 0.4)), add(q, mul(leadOut, lead * 0.4)), q]); d += `L${xy(sub(q, mul(leadOut, LAP)))}`; push(q, i) }
+    if (leadOut) { d += cubic([to1, add(to1, mul(along(t1), lead * 0.4)), add(q, mul(leadOut, lead * 0.4)), q]); if (!to.way) d += `L${xy(sub(q, mul(leadOut, LAP)))}`; push(q, i) }
     last = to1
     lastWay = along(t1)
   }
