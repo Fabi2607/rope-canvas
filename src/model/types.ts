@@ -100,6 +100,8 @@ export interface Design {
   title: string
   author: string
   notes: string
+  /** What it is filed under in the lists. It is not printed. */
+  topic?: string
   updated: number
   layers: Record<LayerId, LayerState>
   sheet: SheetOptions

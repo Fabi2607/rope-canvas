@@ -1,22 +1,22 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
-import { Scene } from '../draw/Scene'
-import { stepBox, viewBox } from '../export/render'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DocExample } from '../cases/examples'
-import { copyOfBundle, newDoc, textIn, type Doc } from '../model/documents'
+import { copyOfBundle, newDoc, type Doc } from '../model/documents'
 import { importReport, planImport, resolveImport, type Choice, type ImportPlan } from '../model/exchange'
 import { FileError, knownIn, parseLibrary } from '../model/file-format'
-import { newDesign, newId } from '../model/ops'
+import { newDesign } from '../model/ops'
 import { closeDoc, getDocState } from '../document/store'
 import { PackError, isPackFile } from '../model/packs'
 import { importPack } from '../packs/content'
+import { find, wordsOf } from '../model/search'
 import { ContentList } from './ContentList'
+import { MyDesigns, findableDesign, when } from './MyDesigns'
+import { MyDocuments, findableDoc } from './MyDocuments'
+import { byHandbook, byName, docTitle, topicsOf } from './shelves'
 import type { Design } from '../model/types'
-import { deleteDesign, deleteDoc, importLibrary, listDesigns, listDocs, listVersions, loadDesign, loadKnown, loadLibrary, saveDesign, storeImport, type Version } from '../storage/db'
+import { importLibrary, listDesigns, listDocs, listVersions, loadDesign, loadKnown, loadLibrary, storeImport, type Version } from '../storage/db'
 import { getState, openDesign, say } from './store'
 
 const ExamplesList = lazy(() => import('./ExamplesList'))
-
-const when = (t: number) => new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 export interface DesignsProps {
   onClose: () => void
@@ -27,8 +27,7 @@ export interface DesignsProps {
   tab?: Tab
 }
 type Tab = 'mine' | 'docs' | 'examples' | 'content'
-
-const docTitle = (d: Doc) => textIn(d.title, d.languages[0], d.languages[0]) || (d.kind === 'handbook' ? 'Untitled handbook' : 'Untitled notice')
+const TABS: Record<Tab, string> = { mine: 'My designs', docs: 'Documents', examples: 'Examples', content: 'Content' }
 
 export function DesignsDialog({ onClose, onOpen, onOpenDoc, currentDoc, tab: first = 'mine' }: DesignsProps) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -37,7 +36,10 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, currentDoc, tab: fir
   const [versions, setVersions] = useState<Version[]>([])
   const [docs, setDocs] = useState<Doc[] | null>(null)
   const [tab, setTab] = useState<Tab>(first)
-  const [confirming, setConfirming] = useState<string | null>(null)
+  // One search for all lists: what is not in one may be in another.
+  const [query, setQuery] = useState('')
+  const words = useMemo(() => wordsOf(query), [query])
+  const [examples, setExamples] = useState<typeof import('../cases/examples') | null>(null)
   // An import with designs or documents changed both here and in the file: what to do with each.
   const [pending, setPending] = useState<ImportPlan | null>(null)
   const [choices, setChoices] = useState<Record<string, Choice>>({})
@@ -94,70 +96,52 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, currentDoc, tab: fir
       else { const d = await loadDesign(id); if (d) await open(d) }
     } catch { say('The file could not be imported.') }
   }
-  const remove = async (d: Design) => { await deleteDesign(d.id); setConfirming(null); await refresh() }
-  const removeDoc = async (d: Doc) => { await deleteDoc(d.id); setConfirming(null); await refresh() }
-  // A design some document shows is kept from deletion by a warning.
-  const usedBy = (id: string) => (docs ?? []).filter((x) => JSON.stringify(x.blocks).includes(`"${id}"`))
+  const searching = words.length > 0
+  useEffect(() => { void import('../cases/examples').then(setExamples) }, [])
+  // How many there are, or how many the search finds, in each list.
+  const numbers = useMemo(() => new Map((docs ? byHandbook(docs).handbooks : []).flatMap((h) => h.chapters.map((c) => [c.doc.id, c.number] as const))), [docs])
+  const topics = useMemo(() => topicsOf(designs ?? [], docs ?? []), [designs, docs])
+  const known = useMemo(() => byName([...new Set([...topics.values(), ...(examples?.groups() ?? [])])], (t) => t), [topics, examples])
+  const counts: Record<Tab, number | undefined> = {
+    mine: useMemo(() => designs?.filter((d) => find(words, findableDesign(d, topics.get(d.id)))).length, [designs, topics, words]),
+    docs: useMemo(() => docs?.filter((d) => find(words, findableDoc(d, numbers.get(d.id), topics.get(d.id)))).length, [docs, numbers, topics, words]),
+    examples: useMemo(() => examples ? examples.findExamples(query).length + examples.findDocExamples(query).length : undefined, [examples, query]),
+    content: undefined,
+  }
+  const elsewhere = (['mine', 'docs', 'examples'] as const).filter((t) => t !== tab && counts[t])
 
   return (
     <dialog ref={ref} className="designs" aria-label="Designs" onClose={onClose}>
       <div className="dialog-top">
         <h1>Designs</h1>
-        <div className="segments" role="group" aria-label="Show">
-          <button aria-pressed={tab === 'mine'} onClick={() => setTab('mine')}>My designs</button>
-          <button aria-pressed={tab === 'docs'} onClick={() => setTab('docs')}>Documents</button>
-          <button aria-pressed={tab === 'examples'} onClick={() => setTab('examples')}>Examples</button>
-          <button aria-pressed={tab === 'content'} onClick={() => setTab('content')}>Content</button>
+        <div className="segments tabs" role="group" aria-label="Show">
+          {(Object.keys(TABS) as Tab[]).map((t) => (
+            <button key={t} aria-pressed={tab === t} onClick={() => setTab(t)}>{TABS[t]}{counts[t] !== undefined && <span className="count" aria-hidden="true">{counts[t]}</span>}</button>
+          ))}
         </div>
-        {tab === 'docs'
-          ? <><button className="primary" onClick={() => openDoc(newDoc())}>New notice</button><button onClick={() => openDoc(newDoc('handbook'))}>New handbook</button></>
-          : <button className="primary" onClick={() => open(newDesign())}>New design</button>}
-        <button onClick={() => file.current!.click()}>Import project file</button>
+        <button className="close" onClick={() => ref.current!.close()}>Close</button>
+        <div className="buttons">
+          {tab === 'docs'
+            ? <><button className="primary" onClick={() => openDoc(newDoc())}>New notice</button><button onClick={() => openDoc(newDoc('handbook'))}>New handbook</button></>
+            : <button className="primary" onClick={() => open(newDesign())}>New design</button>}
+          <button onClick={() => file.current!.click()}>Import project file</button>
+        </div>
         <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Project file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f) }} />
-        <button onClick={() => ref.current!.close()}>Close</button>
       </div>
-      {pending && <Conflicts plan={pending} choices={choices} onChoose={(key, c) => setChoices((x) => ({ ...x, [key]: c }))} onImport={() => void finish(pending, choices)} onCancel={() => setPending(null)} />}
-      {!pending && tab === 'content' && <ContentList />}
-      {!pending && tab === 'examples' && <Suspense fallback={<p className="hint">Loading examples…</p>}><ExamplesList onOpen={open} onOpenDoc={openExample} /></Suspense>}
-      {!pending && tab === 'mine' && <ul className="design-list">
-        {designs?.map((d) => (
-          <li key={d.id}>
-            <button className="design" onClick={() => open(d)} aria-current={d.id === current || undefined}>
-              <svg viewBox={viewBox(stepBox(d, d.steps[0]))} aria-hidden="true"><Scene items={d.steps[0].items} layers={d.layers} /></svg>
-              <b>{d.title || 'Untitled method'}</b>
-              <span>{d.steps.length} {d.steps.length === 1 ? 'step' : 'steps'}, {when(d.updated)}</span>
-            </button>
-            <div className="buttons">
-              <button onClick={async () => { await saveDesign({ ...d, id: newId(), title: `${d.title} (copy)`, updated: Date.now() }); await refresh() }}>Duplicate</button>
-              {d.id !== current && (confirming === d.id
-                ? <button className="danger" onClick={() => remove(d)} title={usedBy(d.id).length ? `Used in ${usedBy(d.id).map(docTitle).join(', ')}` : undefined}>{usedBy(d.id).length ? 'Delete, though a document uses it' : 'Delete for good'}</button>
-                : <button onClick={() => setConfirming(d.id)}>Delete</button>)}
-            </div>
-          </li>
-        ))}
-      </ul>}
-      {!pending && tab === 'docs' && <ul className="design-list doc-list">
-        {docs?.length === 0 && <li className="hint">No documents yet. A notice puts figures from your designs together with text, warnings and an equipment list.</li>}
-        {docs?.map((d) => (
-          <li key={d.id}>
-            <button className="design" onClick={() => openDoc(d)} aria-current={d.id === currentDoc || undefined}>
-              <b>{docTitle(d)}</b>
-              <span>{d.kind === 'handbook' ? `Handbook, ${d.blocks.filter((b) => b.type === 'include').length} chapters` : `${d.blocks.length} ${d.blocks.length === 1 ? 'block' : 'blocks'}`}, {d.meta.status === 'approved' ? 'approved' : 'draft'}, {when(d.updated)}</span>
-            </button>
-            <div className="buttons">
-              {d.id !== currentDoc && (confirming === d.id
-                ? <button className="danger" onClick={() => removeDoc(d)}>Delete for good</button>
-                : <button onClick={() => setConfirming(d.id)}>Delete</button>)}
-            </div>
-          </li>
-        ))}
-      </ul>}
-      {!pending && tab === 'mine' && versions.length > 0 && (
-        <details className="versions">
-          <summary>Earlier versions of the open design ({versions.length})</summary>
-          <ul>{versions.map((v) => <li key={v.key}><span>{when(v.saved)}, {v.design.steps.length} {v.design.steps.length === 1 ? 'step' : 'steps'}</span><button onClick={() => open({ ...v.design, updated: Date.now() })}>Restore</button></li>)}</ul>
-        </details>
-      )}
+      {pending
+        ? <div className="dialog-body"><Conflicts plan={pending} choices={choices} onChoose={(key, c) => setChoices((x) => ({ ...x, [key]: c }))} onImport={() => void finish(pending, choices)} onCancel={() => setPending(null)} /></div>
+        : <>
+            {tab === 'content' && <div className="dialog-body"><ContentList /></div>}
+            {tab === 'examples' && <Suspense fallback={<p className="hint">Loading examples…</p>}><ExamplesList query={query} onQuery={setQuery} onOpen={open} onOpenDoc={openExample} /></Suspense>}
+            {tab === 'mine' && designs && <MyDesigns designs={designs} docs={docs ?? []} topics={topics} known={known} versions={versions} query={query} words={words} onQuery={setQuery} current={current} onOpen={open} onChanged={refresh} />}
+            {tab === 'docs' && docs && <MyDocuments docs={docs} topics={topics} known={known} query={query} words={words} onQuery={setQuery} current={currentDoc} onOpen={openDoc} onChanged={refresh} />}
+            {searching && tab !== 'content' && counts[tab] === 0 && (
+              <div className="nothing" role="status">
+                <p>Nothing here matches “{query.trim()}”.</p>
+                {elsewhere.length > 0 && <div className="buttons">{elsewhere.map((t) => <button key={t} onClick={() => setTab(t)}>{counts[t]} in {TABS[t]}</button>)}</div>}
+              </div>
+            )}
+          </>}
     </dialog>
   )
 }

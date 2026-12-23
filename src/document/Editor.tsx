@@ -1,12 +1,15 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyEvent, type ReactNode } from 'react'
-import { Scene } from '../draw/Scene'
+import { Found, Group, SearchBar, Thumb, useFolds } from '../editor/Browse'
 import { useCompact } from '../editor/device'
+import { findableDesign } from '../editor/MyDesigns'
+import { findableDoc } from '../editor/MyDocuments'
+import { byName, designTitle, docTitle, type Shelf } from '../editor/shelves'
+import { find, wordsOf } from '../model/search'
 import { Label, Menu } from '../editor/TopBar'
 import { download } from '../export/files'
 import { documentHtml } from '../export/html'
-import { stepBox, viewBox } from '../export/render'
 import { plainText, toggleEmphasis, type Emphasis } from '../model/markup'
-import { bundleOf, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
+import { bundleOf, designRefs, docRefs, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
 import { DEFAULT_NUMBERING, NAMES_IN, exampleNumbers, patternProblem, type Numbered } from '../model/numbering'
 import { toBundle } from '../model/file-format'
 import { markExported } from '../storage/db'
@@ -662,7 +665,7 @@ function FigureSlot({ block, at, s, onPick, onEditDrawing }: { block: string; at
   const step = d?.steps.find((x) => x.id === at.step) ?? d?.steps[0]
   return (
     <div className="figure-slot">
-      {d && step ? <Thumb d={d} step={step.id} /> : <p className="hint">No drawing yet.</p>}
+      {d && step ? <Thumb design={d} step={step} /> : <p className="hint">No drawing yet.</p>}
       <Pinned block={block} pin={at.pin} changed={changed} />
       <div className="buttons">
         <button onClick={onPick}>{d ? 'Choose another drawing' : 'Choose a drawing'}</button>
@@ -752,11 +755,6 @@ function Approval({ doc, s }: { doc: Doc; s: DocState }) {
   )
 }
 
-const Thumb = ({ d, step }: { d: Design; step: string }) => {
-  const s = d.steps.find((x) => x.id === step) ?? d.steps[0]
-  return <svg className="thumb" viewBox={viewBox(stepBox(d, s))} aria-hidden="true"><Scene items={s.items} layers={d.layers} /></svg>
-}
-
 function TableEditor({ b, doc, put }: { b: Extract<Block, { type: 'table' }>; doc: Doc; put: (fn: (x: Block) => Block, key?: string | null) => void }) {
   const lang = useDocStore()?.lang ?? doc.languages[0]
   const original = doc.languages[0]
@@ -789,6 +787,9 @@ function FigurePicker({ s }: { s: DocState }) {
   const doc = s.history.now
   const b = doc.blocks.find((x) => x.id === s.picking!.block)
   const [design, setDesign] = useState<Design | null>(null)
+  const [query, setQuery] = useState('')
+  const words = useMemo(() => wordsOf(query), [query])
+  const folds = useFolds('picker', !!words.length)
   useEffect(() => { if (!ref.current!.open) ref.current!.showModal() }, [])
   if (!b) return null
   const slot = s.picking!.slot
@@ -813,26 +814,41 @@ function FigurePicker({ s }: { s: DocState }) {
     ref.current?.close()
   }
   if (b.type === 'include') {
-    const notices = s.lib.docs.filter((x) => x.kind === 'notice' && x.id !== doc.id)
+    const inBook = new Set(docRefs(doc).map((x) => x.doc))
+    const notices = byName(s.lib.docs.filter((x) => x.kind === 'notice' && x.id !== doc.id && find(words, findableDoc(x))), docTitle)
+    const shelves: Shelf<Doc>[] = [
+      { key: 'new', title: 'Not in this handbook', items: notices.filter((x) => !inBook.has(x.id)) },
+      { key: 'in', title: 'Chapters of this handbook', items: notices.filter((x) => inBook.has(x.id)) },
+    ].filter((x) => x.items.length)
     const chosen = (id: string) => { editBlock(b.id, (x) => (x.type === 'include' ? { type: 'include', id: x.id, doc: id, ...(x.endsModule ? { endsModule: x.endsModule } : {}), ...(x.number ? { number: x.number } : {}) } : x)); ref.current?.close() }
     return (
       <dialog ref={ref} className="designs picker" aria-label="Choose a notice" onClose={() => setDocState({ picking: null })}>
         <div className="dialog-top"><h1>Choose a notice for the chapter</h1><button onClick={() => ref.current!.close()}>Cancel</button></div>
-        {notices.length === 0 && <p className="hint">There are no notices yet. Write one first, then add it here as a chapter.</p>}
-        <ul className="design-list doc-list">
-          {notices.map((x) => (
-            <li key={x.id}>
-              <button className="design" onClick={() => chosen(x.id)}>
-                <b>{textIn(x.title, s.lang, x.languages[0]) || 'Untitled notice'}</b>
-                <span>{x.blocks.length} {x.blocks.length === 1 ? 'block' : 'blocks'}, {x.meta.status === 'approved' ? 'approved' : 'draft'}</span>
-              </button>
-            </li>
+        <SearchBar label="Find a notice" query={query} onQuery={setQuery} focus />
+        <div className="dialog-body">
+          {notices.length === 0 && <p className="hint">{query ? `No notice matches “${query}”.` : 'There are no notices yet. Write one first, then add it here as a chapter.'}</p>}
+          {shelves.map((shelf) => (
+            <Group key={shelf.key} title={shelf.title} count={shelf.items.length} fold={{ key: shelf.key, folds }} searching={!!words.length}>
+              <ul className="doc-list">{shelf.items.map((x) => (
+                <li key={x.id}>
+                  <button className="design" onClick={() => chosen(x.id)}>
+                    <b><Found text={textIn(x.title, s.lang, x.languages[0]) || 'Untitled notice'} words={words} /></b>
+                    <span>{x.blocks.length} {x.blocks.length === 1 ? 'block' : 'blocks'}, {x.meta.status === 'approved' ? 'approved' : 'draft'}</span>
+                  </button>
+                </li>
+              ))}</ul>
+            </Group>
           ))}
-        </ul>
+        </div>
       </dialog>
     )
   }
   const whole = b.type === 'method'
+  const used = new Set(designRefs(doc).map((x) => x.design)), found = s.lib.designs.filter((d) => find(words, findableDesign(d)))
+  const drawings: Shelf<Design>[] = [
+    { key: 'used', title: 'In this document', items: found.filter((d) => used.has(d.id)) },
+    { key: 'other', title: 'Other designs', items: found.filter((d) => !used.has(d.id)) },
+  ].filter((x) => x.items.length)
   return (
     <dialog ref={ref} className="designs picker" aria-label="Choose a drawing" onClose={() => setDocState({ picking: null })}>
       <div className="dialog-top">
@@ -840,20 +856,27 @@ function FigurePicker({ s }: { s: DocState }) {
         {design && <button onClick={() => setDesign(null)}>All designs</button>}
         <button onClick={() => ref.current!.close()}>Cancel</button>
       </div>
-      {s.lib.designs.length === 0 && <p className="hint">There are no designs yet. Draw one first, then add it here.</p>}
-      <ul className="design-list">
+      {!(design && !whole) && <SearchBar label="Find a drawing" query={query} onQuery={setQuery} focus />}
+      <div className="dialog-body">
         {design && !whole
-          ? design.steps.map((st, i) => (
-            <li key={st.id}><button className="design" onClick={() => choose(design, st.id)}><Thumb d={design} step={st.id} /><b>{i + 1}. {st.title || `Step ${i + 1}`}</b></button></li>
-          ))
-          : s.lib.designs.map((d) => (
-            <li key={d.id}>
-              <button className="design" onClick={() => (whole || d.steps.length === 1 ? choose(d) : setDesign(d))}>
-                <Thumb d={d} step={d.steps[0].id} /><b>{d.title || 'Untitled method'}</b><span>{d.steps.length} {d.steps.length === 1 ? 'step' : 'steps'}</span>
-              </button>
-            </li>
-          ))}
-      </ul>
+          ? <ul className="design-list">{design.steps.map((st, i) => (
+              <li key={st.id}><button className="design" onClick={() => choose(design, st.id)}><Thumb design={design} step={st} /><b>{i + 1}. {st.title || `Step ${i + 1}`}</b></button></li>
+            ))}</ul>
+          : <>
+              {found.length === 0 && <p className="hint">{query ? `No drawing matches “${query}”.` : 'There are no designs yet. Draw one first, then add it here.'}</p>}
+              {drawings.map((shelf) => (
+                <Group key={shelf.key} title={shelf.title} count={shelf.items.length} fold={{ key: shelf.key, folds }} searching={!!words.length}>
+                  <ul className="design-list">{shelf.items.map((d) => (
+                    <li key={d.id}>
+                      <button className="design" title={designTitle(d)} onClick={() => (whole || d.steps.length === 1 ? choose(d) : setDesign(d))}>
+                        <Thumb design={d} step={d.steps[0]} /><b><Found text={designTitle(d)} words={words} /></b><span>{d.steps.length} {d.steps.length === 1 ? 'step' : 'steps'}</span>
+                      </button>
+                    </li>
+                  ))}</ul>
+                </Group>
+              ))}
+            </>}
+      </div>
     </dialog>
   )
 }

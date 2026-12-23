@@ -17,3 +17,6 @@ export const undo = <T>(h: History<T>): History<T> =>
 
 export const redo = <T>(h: History<T>): History<T> =>
   h.future.length ? { past: [...h.past, h.now], now: h.future[0], future: h.future.slice(1), key: null } : h
+
+/** Changes every state alike, for what is not part of the undo history. */
+export const amend = <T>(h: History<T>, fn: (x: T) => T): History<T> => ({ ...h, past: h.past.map(fn), now: fn(h.now), future: h.future.map(fn) })

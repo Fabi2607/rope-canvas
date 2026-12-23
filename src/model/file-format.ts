@@ -15,8 +15,9 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 10: handbooks may be divided into parts and modules.
  * 11: handbooks may say how their numbers are written, and chapters may have a number of their own.
  * 12: a contents block may say how deep it goes.
+ * 13: designs and documents may have a topic.
  */
-export const FILE_VERSION = 12
+export const FILE_VERSION = 13
 
 /**
  * Of each design and document, by `design:<id>` or `doc:<id>`: the fingerprints of the states it has been exchanged in,
@@ -192,6 +193,9 @@ function translations(v: unknown): Design['translations'] {
   return out
 }
 
+/** A topic as it is stored: one line, not too long; none when empty. */
+export const topicFrom = (v: unknown): { topic?: string } => { const t = str(v).replace(/\s+/g, ' ').trim().slice(0, 60); return t ? { topic: t } : {} }
+
 /** Reads one design as a project file holds it; content packs hold their examples the same way. */
 export function parseDesign(d: Obj): Design {
   if (!Array.isArray(d.steps) || !d.steps.length) throw new FileError('This project file contains no steps.')
@@ -202,7 +206,7 @@ export function parseDesign(d: Obj): Design {
   }
   const sheet = isObj(d.sheet) ? d.sheet : {}
   return {
-    id: str(d.id) || blank.id, title: str(d.title, blank.title), author: str(d.author), notes: str(d.notes), updated: num(d.updated, blank.updated),
+    id: str(d.id) || blank.id, title: str(d.title, blank.title), author: str(d.author), notes: str(d.notes), ...topicFrom(d.topic), updated: num(d.updated, blank.updated),
     layers: { terrain: layer('terrain'), rope: layer('rope'), gear: layer('gear'), notes: layer('notes') },
     sheet: { columns: oneOf(sheet.columns, [1, 2] as const, 2), equipment: sheet.equipment !== false, branding: sheet.branding !== false },
     steps: d.steps.map(parseStep),
@@ -282,6 +286,7 @@ function parseDoc(v: unknown): Doc {
       author: str(m.author), revision: str(m.revision), status: oneOf(m.status, ['draft', 'approved'] as const, 'draft'), approvedBy: str(m.approvedBy), validFrom: str(m.validFrom),
       organisation: str(m.organisation),
     },
+    ...topicFrom(v.topic),
     updated: num(v.updated, Date.now()),
     ...(typeof v.style === 'string' && v.style ? { style: v.style } : {}),
     ...(isObj(v.cover) ? { cover: { ...(str(v.cover.picture) ? { picture: str(v.cover.picture) } : {}), credit: str(v.cover.credit) } } : {}),
