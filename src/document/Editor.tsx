@@ -1,11 +1,12 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyEvent, type ReactNode } from 'react'
 import { Scene } from '../draw/Scene'
 import { useCompact } from '../editor/device'
 import { Label, Menu } from '../editor/TopBar'
 import { download } from '../export/files'
 import { documentHtml } from '../export/html'
 import { stepBox, viewBox } from '../export/render'
-import { REF, bundleOf, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
+import { plainText, toggleEmphasis, type Emphasis } from '../model/markup'
+import { bundleOf, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
 import { DEFAULT_NUMBERING, NAMES_IN, exampleNumbers, patternProblem, type Numbered } from '../model/numbering'
 import { toBundle } from '../model/file-format'
 import { markExported } from '../storage/db'
@@ -147,10 +148,10 @@ function DocBar({ s, onDesigns }: { s: DocState; onDesigns: () => void }) {
 
 /** A short line naming a block, for the outline. */
 function summary(b: Block, doc: Doc, s: DocState): string {
-  const t = (w: Words) => textIn(w, s.lang, doc.languages[0])
+  const t = (w: Words) => plainText(textIn(w, s.lang, doc.languages[0]), () => '↗')
   const design = (id: string, pin?: number) => { const d = designFor(s.lib, id, pin).design; return d && { ...d, title: designText(d, s.lang, 'title', d.title) } }
   switch (b.type) {
-    case 'heading': case 'paragraph': case 'callout': return t(b.text).replace(REF, '↗')
+    case 'heading': case 'paragraph': case 'callout': return t(b.text)
     case 'part': case 'module': return [b.number, t(b.text)].filter(Boolean).join(' ')
     case 'include': { const d = docFor(s.lib, b.doc, b.pin).doc; return d ? textIn(d.title, s.lang, d.languages[0]) : 'No notice yet' }
     case 'glossary': return b.entries.map((e) => t(e.term)).filter(Boolean).join(', ')
@@ -347,10 +348,31 @@ function WordsField({ label, value, doc, onChange, area, keyName, refs }: { labe
     change(`${v.slice(0, at)}${token}${v.slice(at)}`)
     requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(at + token.length, at + token.length) })
   }
+  const emphasize = (as: Emphasis) => {
+    const el = box.current
+    const next = toggleEmphasis(v, el?.selectionStart ?? v.length, el?.selectionEnd ?? v.length, as)
+    change(next.text)
+    requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(next.start, next.end) })
+  }
+  const keys = (e: KeyEvent) => {
+    const as = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && ({ b: 'strong', i: 'em' } as const)[e.key.toLowerCase()]
+    if (!as) return
+    e.preventDefault()
+    emphasize(as)
+  }
   const field = area
-    ? <textarea ref={box} rows={5} lang={lang} value={v} onChange={(e) => change(e.target.value)} data-key={keyName} />
-    : <input ref={box} lang={lang} value={v} onChange={(e) => change(e.target.value)} data-key={keyName} />
-  const more = refs && s && <RefPicker s={s} onInsert={insert} />
+    ? <textarea ref={box} rows={5} lang={lang} value={v} onChange={(e) => change(e.target.value)} data-key={keyName} onKeyDown={keys} />
+    : <input ref={box} lang={lang} value={v} onChange={(e) => change(e.target.value)} data-key={keyName} onKeyDown={keys} />
+  const more = refs && s && (
+    <>
+      <div className="buttons emphasis">
+        <button aria-label="Bold" title="Bold (Ctrl+B): **text**" onClick={() => emphasize('strong')}><strong>B</strong></button>
+        <button aria-label="Italic" title="Italic (Ctrl+I): *text*" onClick={() => emphasize('em')}><em>I</em></button>
+        <span className="hint">**bold**, *italic*</span>
+      </div>
+      <RefPicker s={s} onInsert={insert} />
+    </>
+  )
   if (lang === original) return <><Field label={label}>{field}</Field>{more}</>
   return (
     <>
@@ -370,7 +392,7 @@ function RefPicker({ s, onInsert }: { s: DocState; onInsert: (token: string) => 
   const lib = libraryNow(s)
   const order = readingOrder(lib, doc)
   const options = [...targetsOf(order)].map(([id, t]) => {
-    const text = (x: Words, d: Doc) => textIn(x, s.lang, d.languages[0]).replace(REF, '…')
+    const text = (x: Words, d: Doc) => plainText(textIn(x, s.lang, d.languages[0]), () => '…')
     if (t.kind === 'chapter') return { id, label: `${w.chapter} ${t.number}${t.doc ? `: ${text(t.doc.title, t.doc)}` : ''}` }
     if (t.kind === 'heading') return { id, label: `${w.quoteOpen}${text(t.text, t.doc)}${w.quoteClose}` }
     if (t.kind !== 'figure') return { id, label: `${w[t.kind]} ${t.number}: ${text(t.text, t.doc)}` }
@@ -728,7 +750,7 @@ function TableEditor({ b, doc, put }: { b: Extract<Block, { type: 'table' }>; do
           />
         )))}
       </div>
-      <p className="hint">The first row is the header.</p>
+      <p className="hint">The first row is the header. It shows again on each page the table runs over. Write **bold** and *italic*.</p>
       <div className="buttons">
         <button onClick={() => rows((r) => [...r, Array.from({ length: cols }, () => ({}))])}>Add row</button>
         <button onClick={() => rows((r) => r.map((row) => [...row, {}]))}>Add column</button>

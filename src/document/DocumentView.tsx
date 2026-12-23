@@ -1,13 +1,15 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Scene } from '../draw/Scene'
 import { stepBox, viewBox } from '../export/render'
-import { REF, designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, targetsOf, type Target, textIn, type Block, type DivisionType, type Doc, type FigureRef, type Library, type ListItem, type Placed, type Shown } from '../model/documents'
+import { parseInline, plainText, type Inline } from '../model/markup'
+import { designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, targetsOf, type Target, textIn, type Block, type DivisionType, type Doc, type FigureRef, type Library, type ListItem, type Placed, type Shown } from '../model/documents'
 import { union, type Box } from '../model/geometry'
 import { equipment, type PartRow } from '../model/ops'
 import type { Design, Lang, Step, Words } from '../model/types'
 import type { ChapterPage } from '../model/packs'
 import { gearIn } from './gear-words'
 import { GAP, PAGE, pagesOf, paginate, type Piece } from './pages'
+import { columnWidths } from './columns'
 import { styleOf, type PageKind } from './styles'
 import { dateIn, wordsIn, type Word } from './words'
 
@@ -63,26 +65,23 @@ function refLabel(c: Ctx, id: string): string | null {
     case 'chapter': case 'part': case 'module': return `${w[t.kind]} ${t.number}`
     case 'heading': {
       const page = c.pageOf?.get(t.key)
-      return `${w.quoteOpen}${say(c, t.text, t.doc).replace(REF, '')}${w.quoteClose}${page ? ` (${w.page} ${page})` : ''}`
+      return `${w.quoteOpen}${plainText(say(c, t.text, t.doc))}${w.quoteClose}${page ? ` (${w.page} ${page})` : ''}`
     }
   }
 }
-/** Text with its cross-references shown as what they point to. */
+/** Text with its emphasis, and its cross-references shown as what they point to. */
 function inline(c: Ctx, text: string): ReactNode {
-  if (!text.includes('[[ref:')) return text
-  const parts: ReactNode[] = []
-  let at = 0
-  for (const m of text.matchAll(REF)) {
-    parts.push(text.slice(at, m.index))
-    const label = refLabel(c, m[1])
-    parts.push(label ? <span key={m.index} className="xref">{label}</span> : <span key={m.index} className="xref broken">[{c.words.brokenRef}]</span>)
-    at = m.index! + m[0].length
-  }
-  parts.push(text.slice(at))
-  return parts
+  const show = (xs: Inline[]): ReactNode => xs.map((x, i) => {
+    if (x.kind === 'text') return x.text
+    if (x.kind !== 'ref') { const As = x.kind; return <As key={i}>{show(x.of)}</As> }
+    const label = refLabel(c, x.id)
+    return label ? <span key={i} className="xref">{label}</span> : <span key={i} className="xref broken">[{c.words.brokenRef}]</span>
+  })
+  const parts = parseInline(text)
+  return parts.length === 1 && parts[0].kind === 'text' ? parts[0].text : parts.length ? show(parts) : ''
 }
 /** Text with cross-references, as plain words. */
-const plain = (c: Ctx, text: string) => text.replace(REF, (_, id: string) => refLabel(c, id) ?? `[${c.words.brokenRef}]`)
+const plain = (c: Ctx, text: string) => plainText(text, (id) => refLabel(c, id) ?? `[${c.words.brokenRef}]`)
 const marked = (c: Ctx, w: Words, doc: Doc) => fallback(c, c.lang === doc.languages[0] || !!w[c.lang], say(c, w, doc))
 const designMarked = (c: Ctx, d: Design, key: string, original: string) =>
   fallback(c, c.lang === (d.language ?? 'en') || !!d.translations?.[c.lang]?.[key], designWord(c, d, key, original))
@@ -178,6 +177,7 @@ export const DocumentView = memo(function DocumentView({ doc, lib, lang, options
               <header className="doc-head"><h1>{title}</h1><p>{line}</p></header>
             </div>
           )}
+          {ps[0]?.repeat !== undefined && <RepeatedHead p={ps[0]} c={c} />}
           {ps.map((p) => <Piece key={p.key} p={p} c={c} order={order} refs={refs} />)}
           {i === 0 && options.pick && order.length === 0 && <p className="empty-doc">Add a block from the outline to start.</p>}
           {options.branding && i === pages.length - 1 && <footer>{c.words.drawnWith}</footer>}
@@ -188,13 +188,15 @@ export const DocumentView = memo(function DocumentView({ doc, lib, lang, options
 })
 
 /**
- * A part of the document that does not break across pages: a block, a chapter title, one row of a method, or one
+ * A part of the document that does not break across pages: a block, a chapter title, one row of a method or a table, or one
  * point of a list with the points under it (`points`: where they start and end in the list).
  */
 interface DocPiece extends Piece {
   placed: Placed; part?: { row: Step[]; first: number } | 'notes'; points?: [number, number]
   /** Of a contents block that runs over pages, the entries this part shows, and whether it is the first part. */
   contents?: { entries: Entry[]; first: boolean }
+  /** The header of a table that runs over pages (`from` 0), or one of its rows, with the share of the width each column takes. */
+  row?: { from: number; widths: number[] }
   /** A chapter's first paragraph: its lead, which a style may set apart. */
   lead?: boolean
 }
@@ -231,8 +233,8 @@ function chapterPages(order: Placed[], page: ChapterPage): Set<number> {
 }
 
 /**
- * The document as pieces. A method becomes its rows of steps and its notes, and a list its points, so that they can
- * run over pages.
+ * The document as pieces. A method becomes its rows of steps and its notes, a list its points and a table its rows, so
+ * that they can run over pages.
  */
 function piecesOf(order: Placed[], c: Ctx, chapterPage?: ChapterPage): DocPiece[] {
   const ends = chapterPage ? chapterPages(order, chapterPage) : new Set<number>()
@@ -266,6 +268,13 @@ function piecesOf(order: Placed[], c: Ctx, chapterPage?: ChapterPage): DocPiece[
       const starts = b.items.flatMap((it, i) => (i === 0 || it.level === 0 ? [i] : []))
       return starts.map((start, k): DocPiece => ({ key: `${p.key}#${start}`, placed: p, points: [start, starts[k + 1] ?? b.items.length], before: k ? -GAP + 0.6 : 0 }))
     }
+    // A table runs over pages row by row, under its header again on each. Two rows stay with the header and two together
+    // at the end, so one that short does not break.
+    if (b.type === 'table' && b.rows.length > 5) {
+      const widths = columnWidths(b.rows.map((r) => r.map((t) => plain(c, say(c, t, p.doc)))))
+      const head = `${p.key}#0`
+      return b.rows.map((_, k): DocPiece => ({ key: `${p.key}#${k}`, placed: p, row: { from: k, widths }, before: k ? -GAP : 0, keep: k < 2 || k === b.rows.length - 2, ...(k ? { repeat: head } : {}) }))
+    }
     // The first paragraph after a chapter's title, or after what stands with it on the chapter's first page.
     const lead = b.type === 'paragraph' && i > 0 && (opens(order[i - 1]) || ends.has(i - 1))
     return [{ key: p.key, placed: p, keep: b.type === 'heading', breakAfter: b.type === 'pageBreak', ...(lead ? { lead } : {}) }]
@@ -281,7 +290,7 @@ function samePiece(a: DocPiece, b: DocPiece): boolean {
   if (x.block !== y.block || x.doc !== y.doc || x.key !== y.key || a.lead !== b.lead || a.before !== b.before) return false
   if (x.kind === 'chapter' || y.kind === 'chapter') return x.kind === 'chapter' && y.kind === 'chapter' && x.number === y.number && x.changed === y.changed
   if (SUMMARIES.includes(x.block.type) || x.figures.join() !== y.figures.join() || x.chapter !== y.chapter || x.number !== y.number) return false
-  if (a.points?.join() !== b.points?.join()) return false
+  if (a.points?.join() !== b.points?.join() || a.row?.from !== b.row?.from || a.row?.widths.join() !== b.row?.widths.join()) return false
   const row = (p: DocPiece) => (p.part === undefined ? '' : p.part === 'notes' ? 'notes' : `${p.part.first}:${p.part.row.map((s) => s.id).join()}`)
   return row(a) === row(b)
 }
@@ -303,6 +312,8 @@ function PieceView({ p, c, order }: PieceProps) {
     ? <MethodPart design={b.design} pin={b.pin} part={p.part} c={c} />
     : b?.type === 'list' && p.points && placed.kind === 'block'
       ? <ListView items={b.items.slice(...p.points)} ordered={b.ordered} start={b.items.slice(0, p.points[0]).filter((it) => it.level === 0).length + 1} doc={placed.doc} c={c} />
+      : b?.type === 'table' && p.row && placed.kind === 'block'
+        ? <TableRow b={b} doc={placed.doc} row={p.row} c={c} />
       : p.contents
         ? <ContentsView entries={p.contents.entries} first={p.contents.first} c={c} />
         : <PlacedView p={placed} order={order} c={c} lead={p.lead} />
@@ -315,6 +326,24 @@ function PieceView({ p, c, order }: PieceProps) {
       className={`piece pickable${pick.selected === id ? ' picked' : ''}${placed.key.includes('/') ? ' inside' : ''}`}
       data-piece={p.key} data-block={id} style={style} onClick={() => pick.onPick(id)}
     >{view}</div>
+  )
+}
+
+/** The header of a table above the row its next page starts with. It is not measured: the first one is. */
+function RepeatedHead({ p, c }: { p: DocPiece; c: Ctx }) {
+  const at = p.placed
+  if (at.kind !== 'block' || at.block.type !== 'table' || !p.row) return null
+  return <div className="piece repeated"><TableRow b={at.block} doc={at.doc} row={{ ...p.row, from: 0 }} c={c} /></div>
+}
+
+/** One row of a table that runs over pages: a table of its own, whose columns line up with those of the others. */
+function TableRow({ b, doc, row: { from, widths }, c }: { b: Extract<Block, { type: 'table' }>; doc: Doc; row: NonNullable<DocPiece['row']>; c: Ctx }) {
+  const cells = widths.map((_, j) => marked(c, b.rows[from][j] ?? {}, doc))
+  return (
+    <table className="doc-table split">
+      <colgroup>{widths.map((w, j) => <col key={j} style={{ width: `${w}%` }} />)}</colgroup>
+      {from ? <tbody><tr>{cells.map((t, j) => <td key={j}>{t}</td>)}</tr></tbody> : <thead><tr>{cells.map((t, j) => <th key={j} scope="col">{t}</th>)}</tr></thead>}
+    </table>
   )
 }
 
@@ -375,7 +404,7 @@ function BlockView({ b, doc, figures, order, c, lead }: { b: Block; doc: Doc; fi
     case 'picture': {
       const caption = marked(c, b.caption, doc)
       const credit = b.credit && <span className="credit">({c.words.credit}: {b.credit})</span>
-      const alt = say(c, b.caption, doc) || `${c.words.figureLong} ${figures[0]}`
+      const alt = plain(c, say(c, b.caption, doc)) || `${c.words.figureLong} ${figures[0]}`
       return (
         <figure className={`block-picture ${b.width}`}>
           <div className="shots">
@@ -553,7 +582,7 @@ function ListView({ items, ordered, start = 1, doc, c }: { items: ListItem[]; or
 
 /** Terms and what they mean, in the reading language's alphabetical order. */
 function GlossaryView({ b, doc, c }: { b: Extract<Block, { type: 'glossary' }>; doc: Doc; c: Ctx }) {
-  const entries = b.entries.filter((e) => say(c, e.term, doc)).sort((x, y) => say(c, x.term, doc).localeCompare(say(c, y.term, doc), c.lang))
+  const entries = b.entries.filter((e) => say(c, e.term, doc)).sort((x, y) => plain(c, say(c, x.term, doc)).localeCompare(plain(c, say(c, y.term, doc)), c.lang))
   return (
     <section className="glossary">
       <h2>{c.words.glossary}</h2>

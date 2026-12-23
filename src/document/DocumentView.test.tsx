@@ -55,6 +55,30 @@ describe('document view', () => {
     expect(html(doc, later, 'en')).not.toContain('Changed since release')
     expect(html(doc, later, 'en')).toContain('Approved by Chief')
   })
+  it('shows bold and italic text, and plain words in the contents', () => {
+    const doc: Doc = { ...notice, blocks: [
+      { type: 'contents', id: 'toc' },
+      { type: 'heading', id: 'h', level: 1, text: { en: 'The *Munter* hitch' } },
+      { type: 'paragraph', id: 'p', text: { en: 'Do **not** let go, see **[[ref:h]]**.' } },
+    ] }
+    const out = html(doc, lib, 'en')
+    expect(out).toContain('The <em>Munter</em> hitch</h2>')
+    expect(out).toContain('<span>The Munter hitch</span>')
+    expect(out).toContain('Do <strong>not</strong> let go, see <strong><span class="xref">“The Munter hitch”')
+  })
+  it('lets a table of more than a few rows run over pages, under its header', () => {
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => [{ en: i ? `Row ${i}` : 'Part' }, { en: 'Note' }])
+    const doc = (n: number): Doc => ({ ...notice, blocks: [{ type: 'table', id: 't', rows: rows(n) }, { type: 'paragraph', id: 'p', text: { en: 'After' } }] })
+    expect(piecesFor(doc(5), lib, 'en').map((p) => p.key)).toEqual(['t', 'p'])
+    const pieces = piecesFor(doc(9), lib, 'en')
+    expect(pieces.map((p) => [p.key, !!p.keep, p.repeat])).toEqual([
+      ['t#0', true, undefined], ['t#1', true, 't#0'], ...[2, 3, 4, 5, 6].map((k) => [`t#${k}`, false, 't#0']), ['t#7', true, 't#0'], ['t#8', false, 't#0'], ['p', false, undefined],
+    ])
+    // Every row has the same columns.
+    const out = html(doc(9), lib, 'en')
+    expect(new Set([...out.matchAll(/<colgroup>.*?<\/colgroup>/g)].map((m) => m[0])).size).toBe(1)
+    expect(out.match(/<th scope="col">Part<\/th>/g)).toHaveLength(1)
+  })
   it('puts the title and the page number at the top of every page', () => {
     const out = html(notice, lib, 'en', false, true)
     expect(out).toContain('<div class="running" aria-hidden="true"><span>Hauling over an edge</span><span>1 / 1</span></div>')
