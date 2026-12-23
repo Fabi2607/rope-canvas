@@ -11,8 +11,9 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 7: documents may hold pictures, lists and facts; a bundle holds the pictures they show.
  * 8: documents may name their organisation, and a handbook may have a cover picture.
  * 9: files may say which states of their designs and documents have been exchanged before (`known`, see exchange.ts).
+ * 10: handbooks may be divided into parts and modules.
  */
-export const FILE_VERSION = 9
+export const FILE_VERSION = 10
 
 /**
  * Of each design and document, by `design:<id>` or `doc:<id>`: the fingerprints of the states it has been exchanged in,
@@ -238,7 +239,8 @@ function parseBlock(v: unknown): Block {
     case 'method': return { type: 'method', id, design: str(v.design), ...pin(v) }
     case 'callout': return { type: 'callout', id, tone: oneOf(v.tone, ['warning', 'note', 'tip'] as const, 'note'), text: words(v.text) }
     case 'table': return { type: 'table', id, rows: (Array.isArray(v.rows) ? v.rows : []).map((r: unknown) => (Array.isArray(r) ? r.map(words) : [])) }
-    case 'include': return { type: 'include', id, doc: str(v.doc), ...pin(v) }
+    case 'include': return { type: 'include', id, doc: str(v.doc), ...pin(v), ...(v.endsModule === true ? { endsModule: true as const } : {}) }
+    case 'part': case 'module': return { type: v.type, id, text: words(v.text), ...(str(v.number).trim() ? { number: str(v.number).trim().slice(0, 12) } : {}) }
     case 'picture': return {
       type: 'picture', id, caption: words(v.caption), credit: str(v.credit), width: oneOf(v.width, ['full', 'wide', 'half'] as const, 'full'),
       pictures: (Array.isArray(v.pictures) ? v.pictures : []).flatMap((s: unknown) => (isObj(s) && str(s.picture) ? [{ picture: str(s.picture), ...crop(s.crop) }] : [])),

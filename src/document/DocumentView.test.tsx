@@ -128,6 +128,24 @@ describe('document view', () => {
     installStyles([{ pack: 'test', style: { ...style, chapters: { ...style.chapters!, page: { blocks: ['picture'], count: 2 } } } }])
     expect(starts(book('test.team')).map(id)).toEqual(['b'])
   })
+  it('starts parts and modules on pages of their own, and lists them in the contents over their chapters', () => {
+    const chapter: Doc = { ...newDoc(), id: 'c', title: { de: 'Trage' }, languages: ['de'], blocks: [{ type: 'heading', id: 'h', level: 1, text: { de: 'Aufbau' } }] }
+    const book: Doc = {
+      ...newDoc('handbook', 'de'), id: 'book', blocks: [
+        { type: 'contents', id: 'toc' }, { type: 'part', id: 'p', number: 'III', text: { de: 'Fachausbildung' } }, { type: 'module', id: 'm', text: { de: 'Horizontal' } },
+        { type: 'paragraph', id: 'about', text: { de: 'Siehe [[ref:p]], [[ref:m]] und [[ref:i]].' } }, { type: 'include', id: 'i', doc: 'c' },
+      ],
+    }
+    const l: Library = { designs: [], docs: [chapter, book], releases: [], pictures: [] }
+    const ps = piecesFor(book, l, 'de')
+    // What introduces a module stands on its page; its first chapter starts the next.
+    expect(paginate(ps, Object.fromEntries(ps.map((p) => [p.key, 10])), 0)).toEqual(['p', 'm', 'i'])
+    const out = renderToStaticMarkup(<DocumentView doc={book} lib={l} lang="de" />)
+    expect(out).toContain('<h2 class="division part"><span class="division-no">Teil III</span>Fachausbildung</h2>')
+    expect(out).toContain('<h2 class="division module"><span class="division-no">Modul 1</span>Horizontal</h2>')
+    expect(out).toContain('Kapitel 1.1</span>.')
+    expect([...out.matchAll(/<li class="([^"]*)"/g)].map((x) => x[1])).toEqual(['part', 'module', 'level-1', 'level-2'])
+  })
   it('runs a long contents over pages, entry by entry, with a chapter kept with the entry after it', () => {
     const chapters = Array.from({ length: 30 }, (_, i): Doc => ({
       ...newDoc(), id: `c${i}`, title: { en: `Chapter ${i}` },

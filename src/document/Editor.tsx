@@ -29,13 +29,13 @@ import {
 
 const NAMES: Record<BlockType, string> = {
   heading: 'Heading', paragraph: 'Paragraph', figure: 'Figure', compare: 'Comparison', method: 'Method', callout: 'Callout',
-  table: 'Table', include: 'Chapter', equipment: 'Equipment list', contents: 'Contents', pageBreak: 'Page break',
+  table: 'Table', include: 'Chapter', part: 'Part', module: 'Module', equipment: 'Equipment list', contents: 'Contents', pageBreak: 'Page break',
   revisions: 'Revisions', glossary: 'Glossary', picture: 'Picture', list: 'List', facts: 'Facts',
 }
-/** What the add menu offers. A handbook is made of chapters: notices it includes. */
+/** What the add menu offers. A handbook is made of chapters: notices it includes, in parts or modules if it has them. */
 const ADDABLE: Record<Doc['kind'], BlockType[]> = {
   notice: ['heading', 'paragraph', 'list', 'figure', 'picture', 'compare', 'method', 'callout', 'table', 'facts', 'equipment', 'contents', 'glossary', 'revisions', 'pageBreak'],
-  handbook: ['include', 'heading', 'paragraph', 'list', 'callout', 'figure', 'picture', 'table', 'facts', 'contents', 'equipment', 'glossary', 'revisions', 'pageBreak'],
+  handbook: ['include', 'part', 'module', 'heading', 'paragraph', 'list', 'callout', 'figure', 'picture', 'table', 'facts', 'contents', 'equipment', 'glossary', 'revisions', 'pageBreak'],
 }
 
 export interface EditorProps {
@@ -150,6 +150,7 @@ function summary(b: Block, doc: Doc, s: DocState): string {
   const design = (id: string, pin?: number) => { const d = designFor(s.lib, id, pin).design; return d && { ...d, title: designText(d, s.lang, 'title', d.title) } }
   switch (b.type) {
     case 'heading': case 'paragraph': case 'callout': return t(b.text).replace(REF, '↗')
+    case 'part': case 'module': return [b.number, t(b.text)].filter(Boolean).join(' ')
     case 'include': { const d = docFor(s.lib, b.doc, b.pin).doc; return d ? textIn(d.title, s.lang, d.languages[0]) : 'No notice yet' }
     case 'glossary': return b.entries.map((e) => t(e.term)).filter(Boolean).join(', ')
     case 'figure': { const d = design(b.ref.design, b.ref.pin); return t(b.caption) || (d ? `${d.title}${stepTitle(d, b.ref)}` : 'No drawing yet') }
@@ -327,6 +328,7 @@ function RefPicker({ s, onInsert }: { s: DocState; onInsert: (token: string) => 
     const text = (x: Words, d: Doc) => textIn(x, s.lang, d.languages[0]).replace(REF, '…')
     if (t.kind === 'chapter') return { id, label: `${w.chapter} ${t.number}${t.doc ? `: ${text(t.doc.title, t.doc)}` : ''}` }
     if (t.kind === 'heading') return { id, label: `${w.quoteOpen}${text(t.text, t.doc)}${w.quoteClose}` }
+    if (t.kind !== 'figure') return { id, label: `${w[t.kind]} ${t.number}: ${text(t.text, t.doc)}` }
     const b = t.block
     const caption = b.type === 'figure' ? text(b.caption, t.doc) || stepName(lib, b.ref, s.lang) : b.type === 'compare' ? b.figures.map((f) => text(f.caption, t.doc)).filter(Boolean).join(' | ') : ''
     return { id, label: `${w.figure} ${t.numbers.join(', ')}${caption ? `: ${caption}` : ''}` }
@@ -515,7 +517,7 @@ function BlockPanel({ b, s, onEditDrawing, onOpenDoc }: { b: Block; s: DocState;
       }
       case 'table': return <TableEditor b={b} doc={doc} put={put} />
       case 'equipment': return <p className="hint">Lists the equipment of every drawing in the document.</p>
-      case 'contents': return <p className="hint">Lists the sections and subsections, in order.</p>
+      case 'contents': return <p className="hint">Lists the sections and subsections, in order; in a handbook its parts, modules, chapters and their sections.</p>
       case 'revisions': return <p className="hint">Lists the document's releases: number, date, who approved it and what changed. Approve the document to add one.</p>
       case 'pageBreak': return <p className="hint">The next block starts on a new page when printed.</p>
       case 'include': {
@@ -528,10 +530,35 @@ function BlockPanel({ b, s, onEditDrawing, onOpenDoc }: { b: Block; s: DocState;
               <button onClick={() => setDocState({ picking: { block: b.id, slot: 0 } })}>{d ? 'Choose another notice' : 'Choose a notice'}</button>
               {d && <button onClick={() => onOpenDoc(d.id)}>Open the notice</button>}
             </div>
+            {doc.blocks.some((x) => x.type === 'module') && (
+              <label className="check"><input type="checkbox" checked={!!b.endsModule} onChange={(e) => put((x) => {
+                const out = { ...x } as Extract<Block, { type: 'include' }>
+                if (e.target.checked) out.endsModule = true
+                else delete out.endsModule
+                return out
+              })} /> Stands after the module, not in it</label>
+            )}
             <p className="hint">The notice is the chapter: its figures are numbered by chapter, and changes to it show here. Approve a notice before the handbook, so the handbook holds its approved release.</p>
           </>
         )
       }
+      case 'part': case 'module': return (
+        <>
+          <WordsField label="Title" value={b.text} doc={doc} keyName="text" onChange={(text) => put((x) => ({ ...x, text }) as Block, typed('text'))} />
+          <Field label="Number">
+            <input value={b.number ?? ''} maxLength={12} placeholder="Automatic" onChange={(e) => put((x) => {
+              const out = { ...x } as Extract<Block, { type: 'part' | 'module' }>
+              if (e.target.value) out.number = e.target.value
+              else delete out.number
+              return out
+            }, typed('number'))} />
+          </Field>
+          <p className="hint">{b.type === 'part'
+            ? 'Holds the modules and chapters up to the next part, which are numbered anew in it. Parts and modules are optional: a handbook can have either without the other.'
+            : 'Holds the chapters up to the next module or part, and numbers them within it: 2.1, 2.2. Modules and parts are optional: a handbook can have either without the other.'}</p>
+          <p className="hint">Leave the number empty to count on from the one before, or give your own, such as {b.type === 'part' ? 'III' : '0'}: the next one counts on from it.</p>
+        </>
+      )
       case 'glossary': return <GlossaryEditor b={b} doc={doc} put={put} />
       case 'picture': return <PictureEditor b={b} s={s} put={put} />
       case 'list': return <ListEditor b={b} doc={doc} put={put} />
@@ -704,7 +731,7 @@ function FigurePicker({ s }: { s: DocState }) {
   }
   if (b.type === 'include') {
     const notices = s.lib.docs.filter((x) => x.kind === 'notice' && x.id !== doc.id)
-    const chosen = (id: string) => { editBlock(b.id, (x) => (x.type === 'include' ? { type: 'include', id: x.id, doc: id } : x)); ref.current?.close() }
+    const chosen = (id: string) => { editBlock(b.id, (x) => (x.type === 'include' ? { type: 'include', id: x.id, doc: id, ...(x.endsModule ? { endsModule: x.endsModule } : {}) } : x)); ref.current?.close() }
     return (
       <dialog ref={ref} className="designs picker" aria-label="Choose a notice" onClose={() => setDocState({ picking: null })}>
         <div className="dialog-top"><h1>Choose a notice for the chapter</h1><button onClick={() => ref.current!.close()}>Cancel</button></div>
