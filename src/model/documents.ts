@@ -1,3 +1,4 @@
+import { namesPart, numberOf, type Numbering } from './numbering'
 import type { Box } from './geometry'
 import { newId } from './ops'
 import { LANGS, type Design, type Item, type Lang, type Words } from './types'
@@ -49,8 +50,9 @@ export type Block =
   | { type: 'method'; id: string; design: string; pin?: number }
   | { type: 'callout'; id: string; tone: CalloutTone; text: Words }
   | { type: 'table'; id: string; rows: Words[][] }
-  /** A notice as a chapter of a handbook. With `endsModule` it stands after the module before it, not in it. */
-  | { type: 'include'; id: string; doc: string; pin?: number; endsModule?: true }
+  /** A notice as a chapter of a handbook. With `endsModule` it stands after the module before it, not in it.
+   * `number` is the author's own, as for parts and modules. */
+  | { type: 'include'; id: string; doc: string; pin?: number; endsModule?: true; number?: string }
   /**
    * Divisions of a handbook, over its chapters: a part ("Part III"), and a module, whose chapters are numbered within
    * it (2.1, 2.2). Both are optional, and either stands without the other. `number` is the author's own number, such
@@ -96,6 +98,8 @@ export interface Doc {
   style?: string
   /** A handbook's front cover. */
   cover?: Cover
+  /** How a handbook writes its numbers, where not as usual. */
+  numbering?: Numbering
 }
 
 /** A numbered snapshot of a design or a document, made on purpose. Numbers count up from 1 for each design or document. */
@@ -465,24 +469,11 @@ export type Placed =
   /**
    * `figures` holds the figure numbers of a figure (one) or a comparison (one per figure), such as "4", or "3.2" in
    * the third chapter. `chapter` is the number of the chapter it is in, with its part's where there are several.
-   * `number` is that of a part or module. `part` is the number of the part it is in, where the document has several.
+   * `number` is that of a part or module. `part` is the number of the part it is in, where the document has several
+   * and its number does not say so.
    */
   | { kind: 'block'; key: string; block: Block; doc: Doc; figures: string[]; chapter?: string; number?: string; part?: string }
   | { kind: 'chapter'; key: string; block: Extract<Block, { type: 'include' }>; doc?: Doc; changed: boolean; number: string; part?: string }
-
-const ROMAN: [number, string][] = [[100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]
-/** A number in Roman numerals, as parts are numbered. */
-export function roman(n: number): string {
-  let out = ''
-  for (const [v, s] of ROMAN) for (; n >= v; n -= v) out += s
-  return out
-}
-/** What an author's own number counts as, so that the next division counts on from it: "III" is 3. Null if it is none. */
-function counted(own: string): number | null {
-  if (/^\d{1,4}$/.test(own)) return Number(own)
-  for (let n = 1; n < 400; n++) if (roman(n) === own.toUpperCase()) return n
-  return null
-}
 
 /**
  * A document in reading order, with included documents opened in place. The documents it includes are its chapters,
@@ -492,27 +483,37 @@ function counted(own: string): number | null {
  * Parts are numbered I, II, III. Modules, and chapters outside them, share one count that starts anew in each part: a
  * chapter 2 may stand before a module 3. In a module, chapters are numbered within it (3.1, and figures 3.1.1), until
  * the next module or part, or a chapter that ends it. Where there are several parts, `part` tells their chapters
- * apart. Only the document's own divisions count, not those of one it includes.
+ * apart. Only the document's own divisions count, not those of one it includes. `Doc.numbering` says how the numbers
+ * are written.
  */
 export function readingOrder(lib: Library, root: Doc): Placed[] {
   const out: Placed[] = []
+  const style = root.numbering
   let count = 0, parts = 0, figure = 0, inChapter = 0
   const several = root.blocks.filter((b) => b.type === 'part').length > 1
-  let part: string | undefined
+  let part = ''
   let module: { number: string; chapters: number } | null = null
-  const divide = (b: Extract<Block, { type: DivisionType }>): string => {
-    const own = b.number?.trim()
+  // The part, where there are several and the number does not say it already.
+  const told = (named: boolean) => (several && part && !named ? { part } : {})
+  const divide = (b: Extract<Block, { type: DivisionType }>): { number: string; part?: string } => {
     if (b.type === 'part') {
-      parts = own ? counted(own) ?? parts : parts + 1
-      const number = own || roman(parts)
-      if (several) part = number
+      const next = numberOf(style, 'part', parts, b.number)
+      parts = next.count
+      part = next.number
       count = 0
       module = null
-      return number
+      return { number: part, ...told(false) }
     }
-    count = own ? counted(own) ?? count : count + 1
-    module = { number: own || String(count), chapters: 0 }
-    return module.number
+    const next = numberOf(style, 'module', count, b.number, { part })
+    count = next.count
+    module = { number: next.number, chapters: 0 }
+    return { number: next.number, ...told(namesPart(style, 'module', true)) }
+  }
+  const chapterNumber = (own?: string): string => {
+    const next = numberOf(style, 'chapter', module ? module.chapters : count, own, { part, module: module?.number })
+    if (module) module.chapters = next.count
+    else count = next.count
+    return next.number
   }
   const walk = (d: Doc, path: string, open: string[], chapter?: string) => {
     for (const b of d.blocks) {
@@ -520,15 +521,17 @@ export function readingOrder(lib: Library, root: Doc): Placed[] {
       if (b.type === 'include') {
         const { doc, changed } = docFor(lib, b.doc, b.pin)
         if (!chapter && b.endsModule) module = null
-        const number = chapter ?? (module ? `${module.number}.${++module.chapters}` : String(++count))
+        const number = chapter ?? chapterNumber(b.number)
         if (!chapter) inChapter = 0
-        out.push({ kind: 'chapter', key, block: b, doc, changed, number, ...(part ? { part } : {}) })
+        out.push({ kind: 'chapter', key, block: b, doc, changed, number, ...told(namesPart(style, 'chapter', !!module)) })
         if (doc && !open.includes(doc.id)) walk(doc, `${key}/`, [...open, doc.id], number)
         continue
       }
       const n = b.type === 'figure' || b.type === 'picture' ? 1 : b.type === 'compare' ? b.figures.length : 0
-      const next = () => (chapter ? `${chapter}.${++inChapter}` : String(++figure))
-      out.push({ kind: 'block', key, block: b, doc: d, figures: Array.from({ length: n }, next), ...(chapter ? { chapter: inPart(part, chapter) } : {}), ...(d === root && !path && (b.type === 'part' || b.type === 'module') ? { number: divide(b) } : {}), ...(part ? { part } : {}) })
+      const next = () => numberOf(style, 'figure', chapter ? inChapter++ : figure++, undefined, { chapter }).number
+      const divided = d === root && !path && (b.type === 'part' || b.type === 'module') ? divide(b) : undefined
+      const at = divided ?? (chapter ? told(namesPart(style, 'chapter', !!module)) : {})
+      out.push({ kind: 'block', key, block: b, doc: d, figures: Array.from({ length: n }, next), ...(chapter ? { chapter: inPart(at.part, chapter) } : {}), ...at })
     }
   }
   walk(root, '', [root.id])

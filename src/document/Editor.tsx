@@ -6,6 +6,7 @@ import { download } from '../export/files'
 import { documentHtml } from '../export/html'
 import { stepBox, viewBox } from '../export/render'
 import { REF, bundleOf, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
+import { DEFAULT_NUMBERING, NAMES_IN, exampleNumbers, patternProblem, type Numbered } from '../model/numbering'
 import { toBundle } from '../model/file-format'
 import { markExported } from '../storage/db'
 import { usePacks } from '../packs/content'
@@ -248,9 +249,53 @@ function DocPanel({ doc, s }: { doc: Doc; s: DocState }) {
       </Field>
       <p className="hint">{styleOf(doc.style).about}{doc.kind === 'handbook' ? ' Its chapters take the handbook’s style.' : ''}</p>
       {doc.kind === 'handbook' && <CoverFields doc={doc} s={s} />}
+      {doc.kind === 'handbook' && <NumberingFields doc={doc} s={s} />}
       <p className="hint">Pick a block on the page or in the outline to change it.</p>
       <Approval doc={doc} s={s} />
     </>
+  )
+}
+
+const NUMBERED: [Numbered, string][] = [['part', 'Part numbers'], ['module', 'Module numbers'], ['chapter', 'Chapter numbers'], ['figure', 'Figure numbers']]
+/** How a handbook writes the numbers of its parts, modules, chapters and figures. */
+function NumberingFields({ doc, s }: { doc: Doc; s: DocState }) {
+  const w = wordsIn(s.lang), like = exampleNumbers(doc.numbering)
+  const set = (of: Numbered, value: string) => editDoc((d) => {
+    const next = { ...d.numbering, [of]: value }, out = { ...d }
+    if (!value) delete next[of]
+    if (Object.keys(next).length) out.numbering = next
+    else delete out.numbering
+    return out
+  }, `numbering ${of}`)
+  return (
+    <fieldset className="slot">
+      <legend>Numbering</legend>
+      {NUMBERED.map(([of, label]) => {
+        const problem = patternProblem(of, doc.numbering?.[of] ?? '')
+        return (
+          <div key={of}>
+            <Field label={label}><input value={doc.numbering?.[of] ?? ''} maxLength={40} placeholder={DEFAULT_NUMBERING[of]} onChange={(e) => set(of, e.target.value)} /></Field>
+            {problem && <p className="error" role="alert">{problem === 'count' ? 'Without {n}, all of them read the same.' : `This can hold ${['{n}', ...NAMES_IN[of].map((x) => `{${x}}`)].join(', ')}.`}</p>}
+          </div>
+        )
+      })}
+      <p className="hint">The first ones read: {w.part} {like.part}, {w.module} {like.module}, {w.chapter} {like.chapter}, {w.figure} {like.figure}</p>
+      <p className="hint">{'{n}'} counts: {'{n:00}'} writes 01, {'{n:I}'} I, {'{n:A}'} A. {'{part}'}, {'{module}'} and {'{chapter}'} are the number of the one it is in. For H01-1, write modules as H{'{n:00}'} and chapters as {'{module}-{n}'}.</p>
+    </fieldset>
+  )
+}
+
+/** An author's own number of a part, module or chapter; the next one counts on from it. */
+function OwnNumber({ b, put }: { b: Extract<Block, { type: 'part' | 'module' | 'include' }>; put: Put }) {
+  return (
+    <Field label="Number">
+      <input value={b.number ?? ''} maxLength={12} placeholder="Automatic" onChange={(e) => put((x) => {
+        const out = { ...x } as typeof b
+        if (e.target.value) out.number = e.target.value
+        else delete out.number
+        return out
+      }, `${b.id} number`)} />
+    </Field>
   )
 }
 
@@ -538,6 +583,7 @@ function BlockPanel({ b, s, onEditDrawing, onOpenDoc }: { b: Block; s: DocState;
                 return out
               })} /> Stands after the module, not in it</label>
             )}
+            {doc.kind === 'handbook' && <OwnNumber b={b} put={put} />}
             <p className="hint">The notice is the chapter: its figures are numbered by chapter, and changes to it show here. Approve a notice before the handbook, so the handbook holds its approved release.</p>
           </>
         )
@@ -545,14 +591,7 @@ function BlockPanel({ b, s, onEditDrawing, onOpenDoc }: { b: Block; s: DocState;
       case 'part': case 'module': return (
         <>
           <WordsField label="Title" value={b.text} doc={doc} keyName="text" onChange={(text) => put((x) => ({ ...x, text }) as Block, typed('text'))} />
-          <Field label="Number">
-            <input value={b.number ?? ''} maxLength={12} placeholder="Automatic" onChange={(e) => put((x) => {
-              const out = { ...x } as Extract<Block, { type: 'part' | 'module' }>
-              if (e.target.value) out.number = e.target.value
-              else delete out.number
-              return out
-            }, typed('number'))} />
-          </Field>
+          <OwnNumber b={b} put={put} />
           <p className="hint">{b.type === 'part'
             ? 'Holds the modules and chapters up to the next part, which are numbered anew in it. Parts and modules are optional: a handbook can have either without the other.'
             : 'Holds the chapters up to the next module or part, and numbers them within it: 2.1, 2.2. Modules and parts are optional: a handbook can have either without the other.'}</p>
@@ -731,7 +770,7 @@ function FigurePicker({ s }: { s: DocState }) {
   }
   if (b.type === 'include') {
     const notices = s.lib.docs.filter((x) => x.kind === 'notice' && x.id !== doc.id)
-    const chosen = (id: string) => { editBlock(b.id, (x) => (x.type === 'include' ? { type: 'include', id: x.id, doc: id, ...(x.endsModule ? { endsModule: x.endsModule } : {}) } : x)); ref.current?.close() }
+    const chosen = (id: string) => { editBlock(b.id, (x) => (x.type === 'include' ? { type: 'include', id: x.id, doc: id, ...(x.endsModule ? { endsModule: x.endsModule } : {}), ...(x.number ? { number: x.number } : {}) } : x)); ref.current?.close() }
     return (
       <dialog ref={ref} className="designs picker" aria-label="Choose a notice" onClose={() => setDocState({ picking: null })}>
         <div className="dialog-top"><h1>Choose a notice for the chapter</h1><button onClick={() => ref.current!.close()}>Cancel</button></div>

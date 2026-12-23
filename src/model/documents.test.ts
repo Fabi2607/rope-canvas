@@ -238,6 +238,29 @@ describe('reading order', async () => {
       expect(read([div('part', 'A', 'III'), div('module', 'x', '0'), ch('1'), div('module', 'y'), ch('2'), div('part', 'B'), div('module', 'z', 'A'), ch('3'), div('module', 'w')]))
         .toEqual(['part III', 'module 0', '0.1', '0.1.1', 'module 1', '1.1', '1.1.1', 'part IV', 'module A', 'A.1', 'A.1.1', 'module 1'])
     })
+    it('writes numbers as the handbook says, and takes a chapter’s own number', async () => {
+      const { targetsOf } = await import('./documents')
+      const { parseLibrary, toBundle } = await import('./file-format')
+      const own = (id: string, number: string) => ({ ...ch(id), number }) as Block
+      const book: Doc = {
+        ...newDoc('handbook'), numbering: { module: 'H{n:00}', chapter: '{module}-{n}' },
+        blocks: [div('module', 'x', '0'), ch('1'), div('module', 'y'), own('2', '0'), ch('3'), own('4', '3b'), ch('5'), own('6', 'H07-1'), div('module', 'z', 'HT02'), ch('7'), { ...ch('8'), endsModule: true } as Block],
+      }
+      const lib: Library = { designs: [a], docs: [one, book], releases: [], pictures: [] }
+      const order = readingOrder(lib, book)
+      expect(order.flatMap((p) => (p.kind === 'chapter' || p.number !== undefined ? [p.number] : [])))
+        .toEqual(['H00', 'H00-1', 'H01', 'H01-0', 'H01-1', 'H01-3b', 'H01-4', 'H07-1', 'HT02', 'HT02-1', '2'])
+      expect(targetsOf(order).get('3')).toMatchObject({ number: 'H01-1' })
+      expect(order.find((p) => p.kind === 'block' && p.figures.length)).toMatchObject({ figures: ['H00-1.1'], chapter: 'H00-1' })
+      const back = parseLibrary(toBundle(lib)).docs[1]
+      expect([back.numbering, back.blocks]).toEqual([book.numbering, book.blocks])
+    })
+    it('does not name the part twice where the number says it', async () => {
+      const { targetsOf } = await import('./documents')
+      const book: Doc = { ...newDoc('handbook'), numbering: { module: '{part}.{n}' }, blocks: [div('part', 'A'), div('module', 'x'), ch('1'), div('part', 'B'), div('module', 'y'), ch('2'), { ...ch('3'), endsModule: true } as Block] }
+      const at = targetsOf(readingOrder({ designs: [a], docs: [one], releases: [], pictures: [] }, book))
+      expect(['x', '1', '2', '3'].map((id) => (at.get(id) as { number: string }).number)).toEqual(['I.1', 'I.1.1', 'II.1.1', 'II 2'])
+    })
     it('names the part in references where there are several', async () => {
       const { targetsOf } = await import('./documents')
       const two: Doc = { ...newDoc(), id: 'two', blocks: [figure(a)] }
