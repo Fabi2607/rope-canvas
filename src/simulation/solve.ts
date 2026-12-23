@@ -1,3 +1,4 @@
+import { pullAt } from '../model/stretch'
 import type { Vec } from '../model/types'
 import type { Network, Place } from './network'
 
@@ -114,8 +115,8 @@ function relax(net: Network, falling: Set<number>, limit: number, ask: Ask, from
     let l = 0
     for (let k = 1; k < pts.length; k++) l += (r.shares?.[k - 1] ?? 1) * Math.hypot(pts[k].x - pts[k - 1].x, pts[k].y - pts[k - 1].y, TIP)
     if (r.pull !== undefined) return { e: r.pull * l, t: r.pull }
-    const more = Math.max(0, l - r.length), t = (r.stiff * more) / r.length
-    return { e: (t * more) / 2, t }
+    const { force: t, work } = pullAt(r.give, (100 * (l - r.length)) / r.length)
+    return { e: (work * r.length) / 100, t }
   }
   const along = (path: Way[], v: Float64Array) => path.reduce((g, p) => { const at = where(weights[p.body], v); return g + p.way.x * (at.x - p.at.x) + p.way.y * (at.y - p.at.y) }, 0)
   const energy = (v: Float64Array, slope?: Float64Array): number => {

@@ -7,8 +7,10 @@ import { zRigExample } from '../examples/z-rig'
 import { resolveNodes, wheelSide } from '../model/geometry'
 import { parseFile, toFile } from '../model/file-format'
 import { newDesign, newGear } from '../model/ops'
+import { stretchAt } from '../model/stretch'
 import type { Gear, Item, Rope } from '../model/types'
 import { loadsOf } from './loads'
+import { STRETCH } from './network'
 
 const kN = (kg: number) => (kg * 9.81) / 1000
 /** Without friction, to compare with plain sums. */
@@ -25,10 +27,11 @@ describe('forces, against cases worked out by hand', () => {
     expect(l.reactions).toHaveLength(1)
     expect(l.reactions[0].force.x).toBeCloseTo(0, 5)
     expect(l.reactions[0].force.y).toBeCloseTo(kN(100), 5)
-    // 3.5 % at 1 kN, along 200.
-    expect(l.runs[0].stretch).toBeCloseTo(3.5 * kN(100), 4)
+    // Along 200, by the usual rope's stretch.
+    const longer = stretchAt(STRETCH.rope, kN(100))
+    expect(l.runs[0].stretch).toBeCloseTo(longer, 4)
     const low = l.items.find((i): i is Gear => i.id === 'mass')!
-    expect(low.y - mass.y).toBeCloseTo(200 * 0.035 * kN(100), 3)
+    expect(low.y - mass.y).toBeCloseTo(2 * longer, 3)
   })
 
   it('takes the mass entered, or the one written on the load', () => {
@@ -87,7 +90,11 @@ describe('forces, against cases worked out by hand', () => {
   it('gives the stiffer of two ropes more of the load', () => {
     const a = load('a', 'hanger', 'eye', -2, 0), b = load('b', 'hanger', 'eye', 2, 0), m = load('m', 'load', 'eye', 0, 300)
     const items = [a, b, m, rope('soft', [on(a, 'eye'), on(m, 'eye')], { load: { stretch: 9 } }), rope('firm', [on(b, 'eye'), on(m, 'eye')], { load: { stretch: 3 } })]
-    expect(tensions(items, 'firm')[0] / tensions(items, 'soft')[0]).toBeCloseTo(3, 1)
+    // Both get longer by the same: on the curve, that takes just over three times the force in the firm one.
+    const firm = tensions(items, 'firm')[0], soft = tensions(items, 'soft')[0]
+    expect(stretchAt(3, firm)).toBeCloseTo(stretchAt(9, soft), 2)
+    expect(firm / soft).toBeGreaterThan(3)
+    expect(firm + soft).toBeCloseTo(kN(100), 3)
   })
 
   it('holds a load on a device, and lets it run when told so', () => {
@@ -99,7 +106,7 @@ describe('forces, against cases worked out by hand', () => {
 })
 
 it('keeps what was entered in a project file, within its limits', () => {
-  const m = load('m', 'load', 'eye', 0, 0, { load: { mass: 85, fixed: false, grip: true } }), r = rope('r', [at(0, 0), at(0, 9)], { load: { stretch: 9, tension: 2, length: 40, start: 0, end: 0.5 } })
+  const m = load('m', 'load', 'eye', 0, 0, { load: { mass: 85, fixed: false, grip: true } }), r = rope('r', [at(0, 0), at(0, 9)], { model: 'some-rope', load: { stretch: 9, tension: 2, length: 40, start: 0, end: 0.5, dynamic: true } })
   const back = (items: Item[]) => parseFile(toFile({ ...newDesign(), steps: [{ id: 's', title: '', text: '', items }] })).steps[0].items
   expect(back([m, r])).toEqual([m, r])
   expect(back([{ ...m, load: { mass: 1e9 } }, { ...r, load: { stretch: -1, tension: NaN } }]).map((i) => 'load' in i && i.load)).toEqual([{ mass: 5000 }, { stretch: 0.01 }])

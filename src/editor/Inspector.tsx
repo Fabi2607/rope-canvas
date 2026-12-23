@@ -6,6 +6,7 @@ import { SLOTS } from '../model/reeve'
 import { gearName, productOf, productsFor } from '../model/products'
 import { ROPE_COLORS, applyToLaterSteps, sectionLayer, setSectionLayer, updateStep, type SectionLayer } from '../model/ops'
 import type { Arrow, Gear, Inset, Item, LayerId, Rope, RopeEnd, Terrain, Text } from '../model/types'
+import { RopeKind } from './RopeKind'
 import { groupSelected, selectConnected, sendTo, ungroupSelected } from './shortcuts'
 import { deleteSelected, designOf, duplicateSelected, edit, editItem, editItems, say, set, stepOf, useStore } from './store'
 
@@ -144,6 +145,7 @@ function RopePanel({ r }: { r: Rope }) {
   return (
     <>
       <h2>Rope</h2>
+      <RopeKind r={r} />
       <Field label="Label"><input value={r.label} placeholder="e.g. Main line, 11 mm" onChange={(e) => editItem<Rope>(r.id, { label: e.target.value }, `label ${r.id}`)} /></Field>
       <Colour value={r.color} onChange={(color, typing) => editItem<Rope>(r.id, { color }, typing ? `color ${r.id}` : undefined)} />
       <Choice label="Thickness" value={r.weight} options={[['rope', 'Rope'], ['cord', 'Cord or sling']]} onChange={(weight) => editItem<Rope>(r.id, { weight })} />

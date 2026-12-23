@@ -16,9 +16,9 @@ describe('forces in documents', () => {
   const figure = { ...newBlock('figure', { design: design.id, step: haul.id }), loads: 'drawn' } as Block
   it('shows them where asked, in the language of the document', () => {
     expect(html({ ...figure, loads: undefined } as Block)).not.toContain('class="forces"')
-    expect(html(figure)).toContain('0.56 kN')
+    expect(html(figure)).toContain('0.55 kN')
     expect(html(figure)).toContain('190 kg')
-    expect(html(figure, 'de')).toContain('0,56 kN')
+    expect(html(figure, 'de')).toContain('0,55 kN')
     expect(html(figure, 'de')).toContain('Kräfte geschätzt')
     expect(html({ type: 'method', id: 'm', design: design.id, loads: 'rest' }).match(/class="forces"/g)).toHaveLength(design.steps.length)
     expect(html({ type: 'compare', id: 'c', figures: [{ ref: { design: design.id, step: haul.id }, caption: {}, loads: 'rest' }, { ref: { design: design.id, step: haul.id }, caption: {} }] }).match(/class="forces"/g)).toHaveLength(1)

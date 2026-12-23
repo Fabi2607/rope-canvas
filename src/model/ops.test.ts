@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { commit, redo, startHistory, undo } from './history'
 import { gearPorts, resolveNodes } from './geometry'
 import { addStepAfter, applyToLaterSteps, cloneItems, connectedGear, equipment, moveItems, moveStep, newDesign, newGear, newRope, removeItems, removeStep, snapMove, withGroups } from './ops'
+import { asRope, installRopes } from './products'
+import { fromLabel } from './stretch'
 import type { Design, Gear, Rope } from './types'
 
 const hanger = newGear('hanger', { x: 0, y: 0 }, { id: 'hanger' })
@@ -63,6 +65,16 @@ describe('steps', () => {
   it('reorders within bounds and never removes the last step', () => {
     expect(moveStep(d, 'a', -1)).toBe(d)
     expect(removeStep(d, 'a')).toBe(d)
+  })
+  it('lists a real rope by name, and keeps its stretch without its pack', () => {
+    installRopes([{ id: 'acme-line', brand: 'Acme', name: 'Line 11 mm', elongation: 3, spec: 'EN 1891 type A' }])
+    const plain = newRope([{ x: 0, y: 0 }, { x: 0, y: 9 }], { load: { tension: 2, dynamic: true, stretch: 9 } }), r = { ...plain, ...asRope(plain, 'acme-line') }
+    const list = () => equipment({ ...newDesign(), steps: [{ id: 's', title: '', text: '', items: [r] }] }).gear
+    expect(r.load).toEqual({ tension: 2, stretch: fromLabel(3) })
+    expect(list()).toEqual([{ name: 'Acme Line 11 mm', detail: 'EN 1891 type A', count: 1 }])
+    installRopes([])
+    expect(list()).toEqual([{ name: 'Rope', detail: '', count: 1 }])
+    expect(asRope(r)).toEqual({ model: undefined, load: { tension: 2 } })
   })
   it('counts an item used in several steps once, and skips faded ones', () => {
     const { design, stepId } = addStepAfter(d, 'a')

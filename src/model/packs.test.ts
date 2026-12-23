@@ -39,6 +39,12 @@ describe('reading a pack', () => {
     expect(p.styles[0]).toEqual(style)
     expect(p.devices[0]).toMatchObject({ id: 'acme-roll', kind: 'pulley' })
   })
+  it('reads ropes with what their labels say, and may hold nothing else', () => {
+    const ropes = [{ id: 'acme-line', brand: 'Acme', name: 'Line 11 mm', elongation: 3, spec: 'EN 1891 type A' }, { id: 'acme-lead', brand: 'Acme', name: 'Lead 10 mm', elongation: 8, dynamic: true, spec: '' }]
+    expect(parsePack(pack({ styles: [], ropes })).ropes).toEqual(ropes)
+    expect(() => parsePack(pack({ ropes: [{ ...ropes[0], elongation: 90 }] }))).toThrow(/static elongation/)
+    expect(() => parsePack(pack({ ropes: [ropes[0], ropes[0]] }))).toThrow(/two parts/)
+  })
   it('refuses a device whose ports are not those of its symbol, so switching would drop a rope', () => {
     expect(() => parsePack(pack({ devices: [{ ...device, ports: [{ id: 'eye', x: 0, y: 0 }] } as Pack['devices'][number]] }))).toThrow(/other ports/)
     expect(() => parsePack(pack({ devices: [{ ...device, kind: 'warp-drive' } as Pack['devices'][number]] }))).toThrow(/does not have/)

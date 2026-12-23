@@ -1,4 +1,5 @@
 import { add, dist, itemsBox, mid, mul, resolveNodes, sub, wheelSide } from '../model/geometry'
+import { stretchAt } from '../model/stretch'
 import type { Item, Rope, Vec } from '../model/types'
 import { pullOn, type Balance, type Haul, type Pulled } from './haul'
 import { massOf, type Place } from './network'
@@ -56,7 +57,7 @@ export function loadsOf(items: Item[]): Loads {
       if (!own || Math.abs(own.first - tension) > 0.03 * Math.max(own.first, tension)) parts.push({ tension, at, drawn, length: ls[i], first: tension })
       else if (ls[i] > own.length) Object.assign(own, { tension, at, drawn, length: ls[i] })
     })
-    return { rope: r.rope.id, tension: Math.max(...ts), parts: parts.map(({ tension, at, drawn, length }) => ({ tension, at, drawn, length })), stretch: whole ? ts.reduce((a, t, i) => a + t * ls[i], 0) / whole * (100 / r.stiff) : 0, length: r.length, line }
+    return { rope: r.rope.id, tension: Math.max(...ts), parts: parts.map(({ tension, at, drawn, length }) => ({ tension, at, drawn, length })), stretch: whole ? ts.reduce((a, t, i) => a + stretchAt(r.give, t) * ls[i], 0) / whole : 0, length: r.length, line }
   })
 
   const reactions: Reaction[] = [

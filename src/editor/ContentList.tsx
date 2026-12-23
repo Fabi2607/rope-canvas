@@ -60,7 +60,7 @@ export function ContentList() {
   return (
     <div className="content-packs">
       <p className="hint">
-        Content packs add vendors’ devices to the symbol library, styles for notices and handbooks, and examples. They hold data only: drawings, colours, fonts, logos and example designs, checked when they are imported, and they stay on this device.
+        Content packs add vendors’ devices to the symbol library, their ropes with the stretch on their labels, styles for notices and handbooks, and examples. They hold data only: drawings, colours, fonts, logos and example designs, checked when they are imported, and they stay on this device.
         Designs and documents keep working without a pack: its devices show as generic symbols and its styles as the default.
       </p>
       <div className="buttons">
@@ -94,4 +94,4 @@ export function ContentList() {
 }
 
 const some = (n: number, one: string) => n > 0 && `${n} ${one}${n === 1 ? '' : 's'}`
-const count = (p: Pack) => [some(p.devices.length, 'device'), some(p.styles.length, 'style'), some(p.examples.length, 'example')].filter(Boolean).join(', ')
+const count = (p: Pack) => [some(p.devices.length, 'device'), some(p.ropes?.length ?? 0, 'rope'), some(p.styles.length, 'style'), some(p.examples.length, 'example')].filter(Boolean).join(', ')

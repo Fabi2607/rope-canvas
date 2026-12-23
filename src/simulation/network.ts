@@ -2,6 +2,7 @@ import { gearType } from '../model/catalog'
 import { spineOf, locksOf } from '../model/bars'
 import { add, dist, findPort, gearPorts, mid, mul, sub, type WorldPort } from '../model/geometry'
 import { joinReach } from '../model/ops'
+import { fromLabel, stretchAt } from '../model/stretch'
 import type { Gear, Item, Rope, Terrain, Vec } from '../model/types'
 
 /** A drawing as a system of bodies and ropes. Lengths are those of the drawing, forces are in kN. */
@@ -26,8 +27,8 @@ export interface Run {
   length: number
   /** How much of it lies between each two places as drawn. */
   parts: number[]
-  /** The force that would double its length. */
-  stiff: number
+  /** Its stretch at 1 kN, in per cent (see `model/stretch.ts`). */
+  give: number
   /** What rope passes between its ends: how much of its tension is left after it has turned back there, and whether it stops rope from running back. */
   passes: Pass[]
 }
@@ -42,8 +43,9 @@ export const GRAVITY = 9.81
 /** Usual values, all to be changed by the author. */
 export const PERSON = 90
 const MASS: Record<string, number> = { 'rescuer-hanging': PERSON, stretcher: 100, 'stretcher-plain': 100, 'stretcher-vertical': 100, 'stretcher-inclined': 100, load: 100, bag: 10 }
-/** Per cent at 1 kN. */
-export const STRETCH = { rope: 3.5, cord: 5 }
+/** Usual stretch in per cent at 1 kN. For ropes it follows from what their labels say: 3.5 % for semi-static nylon. */
+export const STRETCH = { rope: fromLabel(3.5), low: fromLabel(2.5), dynamic: fromLabel(8, true), cord: 5 }
+export const usualStretch = (r: Rope): number => STRETCH[r.load?.dynamic ? 'dynamic' : r.weight]
 
 /** What is fixed unless the author says otherwise: anchors, whoever stands on the ground, and an edge roller. */
 const PLATES = new Set(['rigging-plate', 'rigging-plate-8', 'rigging-plate-12'])
@@ -185,18 +187,18 @@ export function networkOf(items: Item[]): Network {
       const { t } = nearSegment(port, stops[k - 1].at, stops[k].at), at = add(stops[k - 1].at, mul(sub(stops[k].at, stops[k - 1].at), t))
       stops = [...stops.slice(0, k), { at, place: placeOn(i, at, 'rope'), stop: grips(g), pass: passOf(g), way: stops[k].way * t }, { ...stops[k], way: stops[k].way * (1 - t) }, ...stops.slice(k + 1)]
     }
-    const stiff = 100 / (load.stretch ?? STRETCH[rope.weight])
+    const give = load.stretch ?? usualStretch(rope)
     for (let a = 0; a < stops.length - 1;) {
       let b = a + 1
       while (b < stops.length - 1 && !stops[b].stop) b++
       const part = stops.slice(a, b + 1)
       // The tension of a line is that before a load hangs on it, so without what runs on it.
       const bare = part.filter((s, k) => k === 0 || k === part.length - 1 || !s.moves)
-      const length = load.tension ? bare.slice(1).reduce((l, s, k) => l + dist(bare[k].at, s.at), 0) / (1 + load.tension / stiff) : part.slice(1).reduce((l, s) => l + s.way, 0)
+      const length = load.tension ? bare.slice(1).reduce((l, s, k) => l + dist(bare[k].at, s.at), 0) / (1 + stretchAt(give, load.tension) / 100) : part.slice(1).reduce((l, s) => l + s.way, 0)
       if (length > 0.5) {
         const drawnLong = part.slice(1).reduce((l, s) => l + s.way, 0) || 1
         for (const [s, last] of [[part[0], false], [part.at(-1)!, true]] as const) if (s.hand) hands.push({ ...s.hand, run: runs.length, last })
-        runs.push({ rope, places: part.map((s) => s.place), length, parts: part.slice(1).map((s) => (length * s.way) / drawnLong), stiff, passes: part.slice(1, -1).map((s) => s.pass ?? { keeps: 1 }) })
+        runs.push({ rope, places: part.map((s) => s.place), length, parts: part.slice(1).map((s) => (length * s.way) / drawnLong), give, passes: part.slice(1, -1).map((s) => s.pass ?? { keeps: 1 }) })
       }
       a = b
     }

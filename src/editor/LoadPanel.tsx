@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { LOAD_LIMITS } from '../model/file-format'
-import { gearName } from '../model/products'
+import { gearName, ropeProductOf } from '../model/products'
+import { fromLabel, toLabel } from '../model/stretch'
 import type { Gear, GearLoad, Item, Rope, RopeLoad } from '../model/types'
 import { gearType } from '../model/catalog'
 import { loadsIn, type Loads } from '../simulation/loads'
 import type { Hand } from '../simulation/network'
-import { STRETCH, canGrip, canPull, captures, efficiencyOf, grips, isFixed, massOf } from '../simulation/network'
+import { usualStretch, canGrip, canPull, captures, efficiencyOf, grips, isFixed, massOf } from '../simulation/network'
 import { kN } from '../draw/Forces'
+import { RopeKind } from './RopeKind'
 import { editItem, set, stepOf, useStore } from './store'
 
 /** A number that may be left empty, for the usual value. */
@@ -30,7 +32,7 @@ function change(item: Gear | Rope, patch: GearLoad & RopeLoad, key: string): voi
   else editItem<Rope>(item.id, { load }, undo)
 }
 
-const nameOf = (i: Item | undefined): string => (i?.type === 'gear' ? i.label || gearName(i) : i?.type === 'rope' ? i.label || (i.weight === 'cord' ? 'Cord' : 'Rope') : '')
+const nameOf = (i: Item | undefined): string => (i?.type === 'gear' ? i.label || gearName(i) : i?.type === 'rope' ? i.label || ropeProductOf(i)?.name || (i.weight === 'cord' ? 'Cord' : 'Rope') : '')
 /** Names, with a number where several are the same. */
 function names(items: Item[]): (id: string) => string {
   const all = items.filter((i) => (i.type === 'gear' || i.type === 'rope') && !i.ghost), count = new Map<string, number>()
@@ -133,7 +135,8 @@ function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => 
           <li>The weight of ropes and hardware.</li>
           <li>The loss of strength in knots, and the strength of any part.</li>
           <li>Depth: everything hangs in the plane of the drawing, in its proportions.</li>
-          <li>Rope stretches evenly with the force. Real rope gets stiffer.</li>
+          <li>A rope’s own curve: its stretch follows from its label, and flattens with the force as in typical ropes. Measured ropes were up to about a quarter off.</li>
+          <li>Knots that tighten, and the longer stretch of rope that is new or wet.</li>
         </ul>
       </details>
     </>
@@ -160,9 +163,10 @@ function GearLoads({ g, loads, name }: { g: Gear; loads: Loads; name: string }) 
   )
 }
 
-const KINDS: [string, number][] = [['Semi-static rope', 3.5], ['Dynamic rope', 9], ['Accessory cord', 5], ['Very low stretch (Dyneema)', 0.3]]
+/** As a label would say it, without the noise of reckoning. */
+const labelled = (one: number, dynamic?: boolean) => Math.round(toLabel(one, dynamic) * 1000) / 1000
 function RopeLoads({ r, loads, name }: { r: Rope; loads: Loads; name: string }) {
-  const load = r.load ?? {}, stretch = load.stretch ?? STRETCH[r.weight], runs = loads.runs.filter((x) => x.rope === r.id), most = runs.reduce((a, b) => Math.max(a, b.tension), 0)
+  const load = r.load ?? {}, stretch = load.stretch ?? usualStretch(r), product = ropeProductOf(r), runs = loads.runs.filter((x) => x.rope === r.id), most = runs.reduce((a, b) => Math.max(a, b.tension), 0)
   // Over the whole rope, of which each stretch has its own tension.
   const whole = runs.reduce((l, x) => l + x.length, 0), longer = whole ? runs.reduce((l, x) => l + x.stretch * x.length, 0) / whole : 0
   const tip = (which: 'start' | 'end') => {
@@ -184,14 +188,10 @@ function RopeLoads({ r, loads, name }: { r: Rope; loads: Loads; name: string }) 
     <>
       <h2>{name}</h2>
       {loads.settled && <><p>Highest tension</p><p className="big">{kN(most)}</p><p>{longer.toFixed(1)} % longer in all{load.length ? `: about ${Math.round(longer * load.length)} cm on its ${load.length} m` : ''}</p></>}
-      <label className="field"><span>Kind of rope</span>
-        <select value={KINDS.some(([, k]) => k === stretch) ? stretch : ''} onChange={(e) => e.target.value && change(r, { stretch: Number(e.target.value) }, 'stretch')}>
-          {!KINDS.some(([, k]) => k === stretch) && <option value="">Own value</option>}
-          {KINDS.map(([n, k]) => <option key={n} value={k}>{n}</option>)}
-        </select>
-      </label>
-      <Amount label="Stretch at 1 kN" unit="%" value={load.stretch} usual={String(STRETCH[r.weight])} limits={LOAD_LIMITS.stretch} onChange={(v) => change(r, { stretch: v }, 'stretch')} />
-      <p>The values are typical ones. Use those of your rope where you know them.</p>
+      <RopeKind r={r} />
+      <Amount label="Static elongation" unit="%" value={load.stretch === undefined ? undefined : labelled(load.stretch, load.dynamic)} usual={String(labelled(usualStretch(r), load.dynamic))} limits={[0.05, 30]} onChange={(v) => change(r, { stretch: v === undefined ? undefined : fromLabel(v, load.dynamic) }, 'stretch')} />
+      <label className="check"><input type="checkbox" checked={!!load.dynamic} onChange={(e) => change(r, { dynamic: e.target.checked || undefined, stretch: load.stretch === undefined ? undefined : fromLabel(labelled(load.stretch, load.dynamic), e.target.checked) }, 'dynamic')} />Dynamic rope</label>
+      <p>{load.dynamic ? 'As on the label of a dynamic rope: from 5 to 80 kg.' : 'As on the label of a semi-static rope: from 50 to 150 kg.'} That makes {stretch.toFixed(1)} % at 1 kN.{product ? '' : ' The kinds have typical values: use that of your rope where you know it.'}</p>
       <Amount label="Line tension before loading" unit="kN" value={load.tension} usual="0" limits={LOAD_LIMITS.tension} onChange={(v) => change(r, { tension: v || undefined }, 'tension')} />
       <Amount label="Real length" unit="m" value={load.length} usual="not set" limits={LOAD_LIMITS.length} onChange={(v) => change(r, { length: v }, 'length')} />
       {tip('start')}{tip('end')}
