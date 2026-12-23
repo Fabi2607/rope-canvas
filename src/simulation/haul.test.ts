@@ -113,6 +113,65 @@ describe('pulling, against cases worked out by hand', () => {
   })
 })
 
+describe('a rope below a load that hangs from an anchor', () => {
+  const deviation = OWN.find((e) => e.id === 'deviation')!.design.steps[1].items
+  const tail = (end?: number) => deviation.map((i): Item => (i.id === 'main' ? ({ ...i, load: { end } } as Rope) : i))
+  it('claims nothing when its tail is let go, and changes no force', () => {
+    const l = loadsOf(tail(0))
+    expect(l.settled).toBe(true)
+    expect(l.pulled).toBeUndefined()
+    expect(l.hauls).toEqual([])
+    expect(force(tail(0), 'bolt')).toBeCloseTo(force(tail(), 'bolt'), 1)
+  })
+  it('hands a pull on its tail on to the anchors', () => {
+    for (const pull of [0.3, 2]) {
+      const l = loadsOf(tail(pull)), up = l.reactions.filter((r) => r.kind === 'gear').reduce((s, r) => s + r.force.y, 0), down = l.reactions.find((r) => r.kind === 'end')!
+      expect(l.pulled).toBeUndefined()
+      expect(up).toBeCloseTo(90 * 0.00981 - down.force.y, 3)
+      expect(up).toBeGreaterThan(90 * 0.00981 + 0.9 * pull)
+    }
+  })
+  it('still says that a load sinks when what holds it lets go', () => {
+    expect(loadsOf(single({ end: 0 })).pulled).toMatchObject({ does: 'sinks' })
+  })
+})
+
+describe('what would set loads moving, against cases worked out by hand', () => {
+  const a = (l: ReturnType<typeof loadsOf>, id: string) => l.moving.find((m) => m.id === id)!
+  const pair = (left: number, right: number) => {
+    const top = seat('top', 'pulley', 'eye', v(0, 0), { load: { fixed: true, ...none } }), hub = portOf(top, 'wheel')
+    return [top, seat('m', 'load', 'eye', v(hub.x - 11, 400), { load: { mass: left } }), seat('c', 'load', 'eye', v(hub.x + 11, 250), { load: { mass: right } })]
+  }
+  it('is nothing while the system is at rest', () => {
+    expect(loadsOf(single({}, none)).moving).toEqual([])
+    expect(loadsOf(single({ end: W }, none)).moving).toEqual([])
+  })
+  it('is weight and pull on a plain haul', () => {
+    const up = a(loadsOf(single({ end: 1.2 }, none)), 'm'), down = a(loadsOf(single({ end: 0.5 }, none)), 'm'), free = a(loadsOf(single({ end: 0 }, none)), 'm')
+    expect(up.force.y).toBeCloseTo(W - 1.2, 3)
+    expect(up.acceleration).toBeCloseTo((1.2 - W) * 10, 2)
+    expect(down.force.y).toBeCloseTo(W - 0.5, 3)
+    expect(free.acceleration).toBeCloseTo(9.81, 2)
+  })
+  it('is shared by weight between two loads on one rope', () => {
+    const [top, m, c] = pair(100, 60), l = loadsOf([top, m, c, rope('r', [on(m, 'eye'), on(top, 'wheel'), on(c, 'eye')], { load: { stretch: 0.5 } })]), g = (9.81 * 40) / 160
+    for (const id of ['m', 'c']) expect(a(l, id).acceleration).toBeCloseTo(g, 1)
+    expect(a(l, 'm').force.y).toBeCloseTo((100 * g) / 1000, 2)
+    expect(a(l, 'c').force.y).toBeCloseTo((-60 * g) / 1000, 2)
+  })
+  it('leaves out a load that is stuck, and lets what nothing holds fall', () => {
+    const stuck = single({ end: 1.2 }, none).map((i): Item => (i.id === 'm' ? ({ ...i, load: { jammed: true } } as Gear) : i))
+    expect(loadsOf(stuck).moving).toEqual([])
+    const bolt = seat('b', 'hanger', 'eye', v(300, 0)), hung = seat('h', 'load', 'eye', v(300, 200)), [, m, c] = pair(100, 60)
+    const l = loadsOf([bolt, hung, rope('s', [on(bolt, 'eye'), on(hung, 'eye')]), m, c, rope('r', [on(m, 'eye'), on(c, 'eye')])])
+    expect(l.moving.map((x) => [x.id, x.acceleration])).toEqual([['m', expect.closeTo(9.81, 5)], ['c', expect.closeTo(9.81, 5)]])
+  })
+  it('adds up on every load: pulls, weight and what is left over', () => {
+    const l = loadsOf(three({ end: 0.6 }, none))
+    expect(a(l, 'm').force.y).toBeCloseTo(W - 1.8, 2)
+  })
+})
+
 it('stays in balance with every pull, in our examples', () => {
   for (const { design } of [...OWN, { design: zRigExample() }]) for (const s of design.steps) for (const { hand, raises } of loadsOf(s.items).hauls) for (const k of [0, 0.5, 1.5]) {
     const pull = raises * k, items = s.items.map((i): Item => (i.id === hand.gear ? ({ ...i, load: { pull } } as Gear) : !hand.gear && i.id === hand.rope ? ({ ...i, load: { [hand.id.endsWith('start') ? 'start' : 'end']: pull } } as Rope) : i)), l = loadsOf(items)

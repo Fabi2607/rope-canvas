@@ -67,7 +67,7 @@ export function placeAt(net: Network, rest: Pick<Rest, 'moves'>, p: Place): Vec 
 }
 
 /** Bodies without a way to anything firm. */
-function unsupported({ bodies, joints, runs }: Network): Set<number> {
+export function unsupported({ bodies, joints, runs }: Network): Set<number> {
   const root = bodies.map((_, i) => i), loose = new Set<number>()
   const find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])))
   const FIRM = root.push(root.length) - 1

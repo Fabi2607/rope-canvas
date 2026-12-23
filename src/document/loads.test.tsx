@@ -26,6 +26,8 @@ describe('forces in documents', () => {
   it('says when the system is only shown held back', () => {
     expect(loadsNote(haul, 'en')).not.toContain('Pull:')
     expect(loadsNote(pulls(1.5), 'en')).toMatch(/Pull: 1\.5 kN\. The load would go on, with .* left over\. It is shown held back/)
+    expect(loadsNote(pulls(1.5), 'de')).toContain('Breite Pfeile')
+    expect(loadsNote(haul, 'de')).not.toContain('Breite Pfeile')
     expect(loadsNote(pulls(0), 'de')).toContain('Die Last bleibt stehen.')
     expect(loadsNote({ ...haul, items: [] }, 'en')).toBeNull()
   })

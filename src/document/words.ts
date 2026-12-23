@@ -11,7 +11,7 @@ const WORDS = {
     revisions: 'Revisions', release: 'Release', date: 'Date', change: 'Change', notReleased: 'Not released yet.',
     forces: 'Forces are estimated for a system at rest, with {mass} kg in it. They do not say whether it is safe.', noBalance: 'No forces shown: no balance was found for this drawing.',
     pull: 'Pull: {force}.', pullRaises: 'The load would go on, with {force} left over. It is shown held back.', pullSinks: 'The load would sink, as {force} are missing. It is shown held.', pullStays: 'The load stays.',
-    counterweightRuns: 'The counterweight does not balance: it would run, with {force} left over. It is shown held back.', pullsHeld: 'Other pulls are taken as held.', notHeld: 'Loads that nothing holds are not counted.',
+    counterweightRuns: 'The counterweight does not balance: it would run, with {force} left over. It is shown held back.', pullsHeld: 'Other pulls are taken as held.', notHeld: 'Loads that nothing holds are not counted.', moving: 'Wide arrows: the force that would set a load moving, and its acceleration.',
   },
   de: {
     figure: 'Abb.', figureLong: 'Abbildung', credit: 'Bild', missingPicture: 'Bild fehlt', step: 'Schritt', notes: 'Hinweise', equipment: 'Ausrüstung', people: 'Personen und Lasten', contents: 'Inhalt',
@@ -22,7 +22,7 @@ const WORDS = {
     revisions: 'Änderungsverlauf', release: 'Freigabe', date: 'Datum', change: 'Änderung', notReleased: 'Noch nicht freigegeben.',
     forces: 'Kräfte geschätzt für ein ruhendes System mit {mass} kg. Sie sagen nicht, ob es sicher ist.', noBalance: 'Keine Kräfte gezeigt: Für diese Zeichnung wurde kein Gleichgewicht gefunden.',
     pull: 'Zug: {force}.', pullRaises: 'Die Last würde sich weiterbewegen, {force} bleiben übrig. Sie ist festgehalten gezeigt.', pullSinks: 'Die Last würde sinken, {force} fehlen. Sie ist festgehalten gezeigt.', pullStays: 'Die Last bleibt stehen.',
-    counterweightRuns: 'Das Gegengewicht gleicht nicht aus: Das Seil würde laufen, {force} bleiben übrig. Es ist festgehalten gezeigt.', pullsHeld: 'Weitere Züge gelten als gehalten.', notHeld: 'Lasten, die nichts hält, sind nicht mitgerechnet.',
+    counterweightRuns: 'Das Gegengewicht gleicht nicht aus: Das Seil würde laufen, {force} bleiben übrig. Es ist festgehalten gezeigt.', pullsHeld: 'Weitere Züge gelten als gehalten.', notHeld: 'Lasten, die nichts hält, sind nicht mitgerechnet.', moving: 'Breite Pfeile: die Kraft, die eine Last in Bewegung setzen würde, und ihre Beschleunigung.',
   },
 } satisfies Record<Lang, Record<string, string>>
 
