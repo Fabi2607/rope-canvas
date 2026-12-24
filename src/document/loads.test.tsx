@@ -16,19 +16,19 @@ describe('forces in documents', () => {
   const figure = { ...newBlock('figure', { design: design.id, step: haul.id }), loads: 'drawn' } as Block
   it('shows them where asked, in the language of the document', () => {
     expect(html({ ...figure, loads: undefined } as Block)).not.toContain('class="forces"')
-    expect(html(figure)).toContain('0.55 kN')
+    expect(html(figure)).toContain('0.56 kN')
     expect(html(figure)).toContain('190 kg')
-    expect(html(figure, 'de')).toContain('0,55 kN')
+    expect(html(figure, 'de')).toContain('0,56 kN')
     expect(html(figure, 'de')).toContain('Kräfte geschätzt')
     expect(html({ type: 'method', id: 'm', design: design.id, loads: 'rest' }).match(/class="forces"/g)).toHaveLength(design.steps.length)
     expect(html({ type: 'compare', id: 'c', figures: [{ ref: { design: design.id, step: haul.id }, caption: {}, loads: 'rest' }, { ref: { design: design.id, step: haul.id }, caption: {} }] }).match(/class="forces"/g)).toHaveLength(1)
   })
   it('says when the system is only shown held back', () => {
     expect(loadsNote(haul, 'en')).not.toContain('Pull:')
-    expect(loadsNote(pulls(1.5), 'en')).toMatch(/Pull: 1\.5 kN\. The load would go on, with .* left over\. It is shown held back/)
+    expect(loadsNote(pulls(1.5), 'en')).toMatch(/Pull: 1\.5 kN\. Loads set off/)
     expect(loadsNote(pulls(1.5), 'de')).toContain('Breite Pfeile')
     expect(loadsNote(haul, 'de')).not.toContain('Breite Pfeile')
-    expect(loadsNote(pulls(0), 'de')).toContain('Die Last bleibt stehen.')
+    expect(loadsNote(pulls(0), 'de')).toContain('Lasten bewegen sich ein kurzes Stück und kommen wieder zur Ruhe')
     expect(loadsNote({ ...haul, items: [] }, 'en')).toBeNull()
   })
   it('draws them larger where the figure is smaller on paper, and keeps a crop', () => {

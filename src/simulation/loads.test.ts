@@ -101,7 +101,7 @@ describe('forces, against cases worked out by hand', () => {
     const bolt = load('bolt', 'hanger', 'eye', 0, 0), dev = load('dev', 'descender', 'cam', 0, 200), clip = seat('clip', 'carabiner-lock', 'top', portOf(dev, 'eye')), m = seat('m', 'load', 'eye', portOf(clip, 'bottom'))
     const items = (d: Gear) => [bolt, d, clip, m, rope('r', [on(bolt, 'eye'), on(d, 'cam'), at(0, 400)], { load: { end: 0 } })]
     expect(pull(items(dev), 'bolt')).toBeCloseTo(kN(100), 4)
-    expect(loadsOf(items({ ...dev, load: { grip: false } })).pulled).toMatchObject({ does: 'sinks', force: 0 })
+    expect(loadsOf(items({ ...dev, load: { grip: false } })).moving[0].force.y).toBeCloseTo(kN(100), 2)
   })
 })
 

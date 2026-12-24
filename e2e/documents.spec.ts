@@ -392,7 +392,7 @@ test('opens the example handbook as a copy of its own, in either language', asyn
   await expect(paper(page).locator('h2.chapter').first()).toHaveText('13:1-Flaschenzug über eine Kante')
   await expect(paper(page).locator('.paragraph .xref').first()).toHaveText('Kapitel 1')
   await expect(paper(page).locator('.glossary dt').first()).toHaveText('Abseilgerät')
-  await expect(paper(page).locator('.forces')).toContainText('0,55 kN')
+  await expect(paper(page).locator('.forces')).toContainText('0,56 kN')
   await expect(paper(page).locator('.untranslated')).toHaveCount(0)
   await expect(paper(page).locator('.parts.index').getByRole('table', { name: 'Ausrüstung' })).toContainText('Seilrolle mit Rücklaufsperre')
   await saved(page)

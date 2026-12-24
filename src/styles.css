@@ -104,6 +104,7 @@ h2:first-child { margin-top: 0; }
 .load-panel td { padding: 3px 0; border-top: 1px solid var(--line); }
 .load-panel td button { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
 .load-panel .big { margin: 0 0 12px; color: var(--ink); font-size: 22px; font-variant-numeric: tabular-nums; }
+.load-panel .link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .load-panel details { margin-top: 8px; font-size: 13px; }
 .load-panel details ul { margin: 6px 0 0; padding-left: 18px; color: var(--soft); }
 .forces text { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -434,6 +435,18 @@ h2:first-child { margin-top: 0; }
 .translate-row.to-translate input, .translate-row.to-translate textarea { border-color: #e0b84a; background: #fffbea; }
 .document .untranslated { background: #fff1c2; box-shadow: 0 0 0 0.6mm #fff1c2; border-radius: 0.5mm; }
 .segments.lang button { padding-left: 9px; padding-right: 9px; }
+.load-help { width: min(640px, 94vw); }
+.load-help .dialog-top h1 { flex: 1; }
+.load-help .dialog-body { line-height: 1.5; }
+.load-help .dialog-body > *, .load-help .dialog-body li { max-width: 66ch; }
+.load-help .dialog-body p, .load-help .dialog-body table { margin: 0 0 10px; color: inherit; font-size: 15px; }
+.load-help .dialog-body ul, .load-help .dialog-body ol { margin: 0 0 12px; padding-left: 22px; font-size: 15px; }
+.load-help .dialog-body li { margin: 0 0 4px; }
+.load-help .dialog-body h2 { margin: 22px 0 6px; font-size: 17px; }
+.load-help .dialog-body table { width: auto; }
+.load-help .dialog-body .formula { padding-left: 22px; font-size: 16px; }
+.load-help .formula span { display: inline-block; margin-left: 28px; }
+.load-help sub, .load-help sup { font-size: 0.72em; line-height: 0; }
 .release-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
 .release-list li { display: flex; gap: 8px; }
 .release-list b { flex: none; display: grid; place-items: center; min-width: 22px; height: 20px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 11px; }

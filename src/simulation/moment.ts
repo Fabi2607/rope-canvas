@@ -1,22 +1,25 @@
 import { dist, itemsBox } from '../model/geometry'
 import { pullAt } from '../model/stretch'
 import type { Item, Vec } from '../model/types'
-import { GRAVITY, networkOf, type Hand, type Network, type Run } from './network'
+import { networkOf, type Hand, type Network, type Run } from './network'
 import { placeAt, settle, unsupported, type Rest } from './solve'
 
 /**
- * A second way to reckon what pulls do, to check `haul.ts` against; the app does not use it. It takes one small step in
- * time from rest, for all bodies and ropes at once: ropes only pull, rope slips past something once friction can take no
- * more, and a capture stops it one way. What gets under way shows by how far it goes in that step. Nothing here knows of
- * paths, or of which hand moves what. It shares with the app how a drawing is read and where it hangs with all hands holding.
+ * What happens at the moment when hands pull or let go. It takes small steps in time, each from rest, for all bodies and
+ * ropes at once: ropes only pull, rope slips past something once friction can take no more, and a capture stops it one
+ * way. What gets under way shows by how far it goes in that step.
  *
  * The step is that of implicit time-stepping: it ends where the energy, with what it takes to set masses moving, is least.
  */
 
 /** How far a body falls freely in the step, in the lengths of the drawing. Loads hardly leave their place in it. */
 const FALL = 2
-/** Ropes are this much stiffer in the step than they are, so that what they stretch does not pass for motion. What share each takes stays the same. */
-const STIFF = 3000
+/** How far loads go in each further step. */
+const GO = 6
+/** The longest of those steps, as a free fall. */
+const MOST = 300
+/** The part of the weight under which a system hangs before it is loaded. */
+const SLIGHT = 0.05
 const JOINT = 2e4
 /** So much slip, in lengths of rope, brings up all of the friction. */
 const SLIP = 1e-3
@@ -26,48 +29,83 @@ const RADIUS = 20
 const TIP = 0.2
 /** Beyond this, rope that runs through something without a hand on it does not come to rest nearby. */
 const NEAR = 60
+/** Motion is even when the force that drives each load changes by no more than this share of its weight from step to step. */
+const EVEN = 0.01
+/** And when it stays so for this far. A load that falls until its rope is tight speeds up evenly too, but not for long. */
+const LASTS = 30
+/** A load that goes less far than this stays where it is, as far as one can see. */
+const SHORT = 5
 
-export interface Motion { id: string; /** Mass times acceleration, in kN. */ force: Vec; /** In m/s². */ acceleration: number }
 export interface Moment {
-  settled: boolean
-  moving: Motion[]
-  /** For each run of the network, the tension of its stretches. */
-  tension: number[][]
-  /** The pull on what stands firm: gear, and ends and edges by their rope. */
-  reactions: Map<string, Vec>
-  /** How much rope each hand that pulls takes in, as a share of what a body falls freely. */
-  taken: Map<string, number>
   net: Network
-  /** Where everything is at the end of the step. */
-  pose: Pick<Rest, 'moves'>
+  rest: Rest
+  /** The force that sets each body moving, in kN: its mass times its acceleration. Null for what stays. */
+  drive: (Vec | null)[]
+  /** Loads went a short way before they came to rest there. */
+  shifted: boolean
+  /** The hands that pull, and how hard in kN. */
+  pulls: Map<Hand, number>
+  /** Progress captures that hold more than friction would. */
+  holding: string[]
 }
 
-type Step = Moment & { state: State; pose: Rest }
 interface State { tension: number[][]; friction: number[][] }
+interface Step { rest: Rest; drive: (Vec | null)[]; state: State; holding: string[] }
 
 export function momentOf(items: Item[]): Moment {
-  const net = networkOf(items), pose = poseOf(net, items)
-  if (!pose) return { settled: false, moving: [], tension: [], reactions: new Map(), taken: new Map(), net, pose: { moves: [] } }
-  const hanging = step(net, pose, new Map())
-  const pulls = pullsOf(net, hanging.state)
-  if (!hanging.settled || (!pulls.size && !hanging.moving.length)) return hanging
-  return follow(net, pulls, pulls.size ? step(net, pose, pulls, hanging.state) : hanging)
+  const read = networkOf(items), net = { ...read, runs: rigged(read, items) }, pose = poseOf(net, items), none = net.bodies.map(() => null)
+  if (!pose) return { net, rest: { moves: net.bodies.map(() => ({ x: 0, y: 0, turn: 0 })), tension: net.runs.map((r) => r.parts.map(() => 0)), joint: net.joints.map(() => ({ x: 0, y: 0 })), settled: false, falling: unsupported(net) }, drive: none, shifted: false, pulls: new Map(), holding: [] }
+  const laden = step(net, pose, new Map()), hanging = follow(net, laden), pulls = pullsOf(net, hanging.state)
+  // Of what does not rest without the pulls, they take hold where it is drawn.
+  const from = hanging.drive.some(Boolean) ? laden : hanging, end = pulls.size && from.rest.settled ? follow(net, step(net, from.rest, pulls, from.state), pulls) : hanging
+  const start = (pulls.size ? from.rest : pose).moves, shifted = !end.drive.some(Boolean) && net.bodies.some((b, i) => b.weight > 0 && !b.fixed && Math.hypot(end.rest.moves[i].x - start[i].x, end.rest.moves[i].y - start[i].y) > SHORT)
+  return { net, rest: end.rest, drive: end.drive, shifted, pulls, holding: end.holding }
 }
 
 /**
  * Light gear and slack rope find a new place first, which lets loads go a little way too. So the step is repeated, from
- * rest each time, until nothing moves any more, or a load has gone too far to call that settling. Then it is told how it
- * sets off.
+ * rest each time, until nothing moves any more, or a load has gone too far to call that settling.
+ *
+ * In the first moment of setting off, light gear runs ahead of what hangs from it, and that pulls ropes tight or lets
+ * them go slack for just that moment. As speed is dropped after each step, this dies out, and what is left is the motion
+ * in which everything speeds up together. That one is told, from the first step after which it stays the same for a while.
  */
-function follow(net: Network, pulls: Map<Hand, number>, first: Step): Step {
-  let now = first, gone = 0
-  for (let k = 0; k < 40 && gone < NEAR; k++) {
-    if (!now.settled || !now.moving.length) return now
-    now = step(net, now.pose, pulls, now.state, 3 * FALL)
-    gone += Math.max(0, ...now.moving.map((m) => (m.acceleration / GRAVITY) * 3 * FALL))
+function follow(net: Network, first: Step, pulls = new Map<Hand, number>()): Step {
+  // Without pulls the system takes up its load in one go: friction comes from how far rope has run since it was drawn.
+  const loaded = pulls.size > 0
+  /** The most that a load speeds up, as a share of free fall. */
+  const pace = (s: Step) => Math.max(0, ...s.drive.map((f, i) => (f ? Math.hypot(f.x, f.y) / net.bodies[i].weight : 0)))
+  /** How much the drive of a load differs, at most, as a share of its weight. */
+  const differs = (a: Step, b: Step) => Math.max(0, ...net.bodies.map((o, i) => (o.weight ? Math.hypot((a.drive[i]?.x ?? 0) - (b.drive[i]?.x ?? 0), (a.drive[i]?.y ?? 0) - (b.drive[i]?.y ?? 0)) / o.weight : 0)))
+  /** The first step of the motion that is even so far, how far loads had gone by then, and whether it has lasted. */
+  let now = first, even = first, since = 0, lasts = false, gone = 0, fall = FALL
+  for (let k = 0; k < 40 && gone < (lasts ? NEAR : 2 * NEAR); k++) {
+    // About as far each time, however slowly it goes.
+    const was = fall
+    fall = Math.min(MOST, GO / pace(now))
+    // What is left over in the end is small, but it counts once more, in a step long enough to use it up.
+    if (!now.rest.settled || (!pace(now) && was === MOST)) return now
+    const next = step(net, now.rest, pulls, loaded ? now.state : undefined, fall)
+    gone += pace(next) * fall
+    if (!lasts && differs(now, next) > EVEN) { even = next; since = gone }
+    if (gone - since > LASTS) lasts = true
+    now = next
   }
-  // What only creeps, such as a load that still swings into line, is told as it is by now.
-  return gone < NEAR ? now : first
+  return gone < NEAR ? now : even
+}
+
+/**
+ * How the rope of each run lies on its stretches before it takes its load: as tight all along, while the system hangs
+ * under a small part of its weight. As drawn, gear may lie at an angle at which it never hangs, and what it moves until
+ * it hangs straight must not count as rope that has run.
+ */
+function rigged(net: Network, items: Item[]): Run[] {
+  const light = poseOf({ ...net, bodies: net.bodies.map((b) => ({ ...b, weight: b.weight * SLIGHT })) }, items)
+  if (!light) return net.runs
+  return net.runs.map((r) => {
+    const line = r.places.map((p) => placeAt(net, light, p)), ways = line.slice(1).map((p, k) => Math.max(dist(line[k], p), 1e-3)), all = ways.reduce((a, b) => a + b, 0)
+    return { ...r, parts: ways.map((w) => (w * r.length) / all) }
+  })
 }
 
 /** Of a person in the middle of a rope, the pull goes to the side that carries more, or else to where something hangs. */
@@ -135,7 +173,7 @@ function step(net: Network, pose: Rest, pulls: Map<Hand, number>, from?: State, 
     })
     return { r, long, own, over, keeps, most: r.passes.map(() => [0, 0]), was: from?.friction[i] ?? r.passes.map(() => 0), pull: r.parts.map((_, k) => pulled.get(`${i}/${k}`)) }
   })
-  const stretchOf = (i: number, k: number, long: number, v: Float64Array) => { const o = ropes[i], s = slips[i]; return o.over[k] + STIFF * (long - o.long[k]) + (k < o.r.passes.length ? v[s + k] : 0) - (k ? v[s + k - 1] : 0) }
+  const stretchOf = (i: number, k: number, long: number, v: Float64Array) => { const o = ropes[i], s = slips[i]; return o.over[k] + long - o.long[k] + (k < o.r.passes.length ? v[s + k] : 0) - (k ? v[s + k - 1] : 0) }
   const tensionOf = (i: number, k: number, over: number) => {
     const o = ropes[i], fixed = o.pull[k]
     if (fixed !== undefined) return { t: fixed, e: fixed * over, k: 0 }
@@ -188,30 +226,28 @@ function step(net: Network, pose: Rest, pulls: Map<Hand, number>, from?: State, 
       const spots = r.places.map((p) => spot(p, v)), at = slips[i]
       r.parts.forEach((_, k) => {
         const [a, b] = [spots[k], spots[k + 1]], dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy, TIP), ux = dx / l, uy = dy / l, { t, e: own, k: stiff } = tensionOf(i, k, stretchOf(i, k, l, v))
-        // The work in the lengths of the drawing.
-        e += own / STIFF
+        e += own
         if (!g || !h) return
-        const c = stiff * STIFF, q = t / l
+        const c = stiff, q = t / l
         pair(a, b, t * ux, t * uy, c * ux * ux + q * (1 - ux * ux), (c - q) * ux * uy, c * uy * uy + q * (1 - uy * uy))
         const slip = [[k < r.passes.length ? at + k : -1, 1], [k ? at + k - 1 : -1, -1]] as const
         for (const [s, sign] of slip) {
           if (s < 0) continue
-          g[s] += (sign * t) / STIFF
-          for (const [z, other] of slip) if (z >= 0) h[s * n + z] += (sign * other * stiff) / STIFF
+          g[s] += sign * t
+          for (const [z, other] of slip) if (z >= 0) h[s * n + z] += sign * other * stiff
           for (const [p, sp] of [[a, -1], [b, 1]] as const) if (p.s >= 0) [ux, uy, ux * p.tx + uy * p.ty].forEach((c, j) => { const y = sign * sp * stiff * c; h[s * n + p.s + j] += y; h[(p.s + j) * n + s] += y })
         }
       })
-      r.passes.forEach((_, k) => { const s = at + k, d = drag(i, k, v[s]); e += d.e / STIFF; if (g && h) { g[s] += d.f / STIFF; h[s * n + s] += d.k / STIFF } })
+      r.passes.forEach((_, k) => { const s = at + k, d = drag(i, k, v[s]); e += d.e; if (g && h) { g[s] += d.f; h[s * n + s] += d.k } })
     })
     return e
   }
   const tensions = (v: Float64Array) => ropes.map(({ r }, i) => { const s = r.places.map((p) => spot(p, v)); return r.parts.map((_, k) => tensionOf(i, k, stretchOf(i, k, Math.hypot(s[k + 1].x - s[k].x, s[k + 1].y - s[k].y, TIP), v)).t) })
 
-  // Slip is reckoned in other lengths than motion.
-  const unit = Float64Array.from({ length: n }, (_, i) => (i >= (slips[0] ?? n) ? Math.sqrt(STIFF) : 1)), spare = new Float64Array(n), room = new Float64Array(n * n)
+  const spare = new Float64Array(n), room = new Float64Array(n * n)
+  /** The largest force that is out of balance. */
+  const missing = (g: Float64Array) => g.reduce((m, f) => Math.max(m, Math.abs(f)), 0)
   const forces = (v: Float64Array) => { spare.fill(0); energy(v, spare, room); return missing(spare) }
-  /** The largest force that is out of balance, of friction to a tenth as fine. */
-  const missing = (g: Float64Array) => g.reduce((m, f, i) => Math.max(m, Math.abs(f) * (unit[i] > 1 ? STIFF / 10 : 1)), 0)
   // Each rope starts with the same tension all along.
   if (!from) ropes.forEach((o, i) => {
     const all = o.over.reduce((a, b) => a + b, 0) / o.own.reduce((a, b) => a + b, 0)
@@ -219,14 +255,13 @@ function step(net: Network, pose: Rest, pulls: Map<Hand, number>, from?: State, 
     o.r.passes.forEach((_, k) => { s += all * o.own[k] - o.over[k]; x[slips[i] + k] = s })
   })
   /** The least energy, with the most that friction can take as it is known so far. */
-  const least = (): boolean => {
+  const least = (turns = 300): boolean => {
     const g = new Float64Array(n), h = new Float64Array(n * n)
     let damp = 1e-9, best = Infinity, idle = 0
-    for (let turn = 0; turn < 300; turn++) {
+    for (let turn = 0; turn < turns; turn++) {
       g.fill(0); h.fill(0)
       const e = energy(x, g, h)
       const worst = missing(g)
-      for (let i = 0; i < n; i++) { g[i] *= unit[i]; for (let j = 0; j < n; j++) h[i * n + j] *= unit[i] * unit[j] }
       idle = worst < best / 2 ? 0 : idle + 1
       best = Math.min(best, worst)
       // As near as the numbers allow.
@@ -234,8 +269,8 @@ function step(net: Network, pose: Rest, pulls: Map<Hand, number>, from?: State, 
       let moved = false
       for (let tries = 0; tries < 30 && !moved; tries++) {
         const d = solve(h, g, n, damp)
-        if (d) for (let k = 1; k > 1e-4 && !moved; k /= 2) {
-          const next = x.map((s, i) => s - k * d[i] * unit[i])
+        if (d) for (let k = 1; k > 1e-12 && !moved; k /= 4) {
+          const next = x.map((s, i) => s - k * d[i])
           let gain = 0
           for (let i = 0; i < n; i++) gain += d[i] * g[i]
           const after = energy(next)
@@ -253,6 +288,8 @@ function step(net: Network, pose: Rest, pulls: Map<Hand, number>, from?: State, 
   }
   // How much friction takes depends on the tension, and that on the friction.
   let settled = n === 0, fine = true, t = tensions(x)
+  // A first guess: the tension of a rope goes the way of the pull on it.
+  for (const [h, pull] of pulls) { const was = from?.tension[h.run].at(h.last ? -1 : 0) ?? 0; if (was > pull) t[h.run] = t[h.run].map((f) => (f * pull) / was) }
   for (let round = 0; round < 80 && !settled; round++) {
     let off = 0
     ropes.forEach((o, i) => o.r.passes.forEach((_, k) => {
@@ -261,32 +298,26 @@ function step(net: Network, pose: Rest, pulls: Map<Hand, number>, from?: State, 
     }))
     if (round && fine && off < 1e-4) { settled = true; break }
     // The edges of friction are sharp, so it starts out softer, and does so again where that does not get there.
-    const soften = (by: number) => { for (slip = 1000 * SLIP; slip > 1.5 * SLIP; slip /= by) least(); slip = SLIP; return least() }
+    const soften = (by: number) => { for (slip = 1000 * SLIP; slip > 1.5 * SLIP; slip /= by) least(40); slip = SLIP; return least() }
     // Not every round has to get there, as the next one knows friction better.
     fine = (round ? least() : soften(10)) || soften(3)
     t = tensions(x)
   }
 
-  const reactions = new Map<string, Vec>(), add = (p: { body?: number; at: Vec }, fx: number, fy: number) => {
-    const id = p.body === undefined ? net.holds.find((h) => h.at === p.at)?.rope : bodies[p.body].fixed ? bodies[p.body].gear.id : undefined
-    if (id !== undefined) { const f = reactions.get(id) ?? { x: 0, y: 0 }; reactions.set(id, { x: f.x + fx, y: f.y + fy }) }
-  }
-  net.joints.forEach((j, k) => { const a = spot(j.a, x), b = spot(j.b, x), fx = JOINT * (b.x - a.x + gaps[k].x), fy = JOINT * (b.y - a.y + gaps[k].y); add(j.a, fx, fy); add(j.b, -fx, -fy) })
-  net.runs.forEach((r, i) => { const s = r.places.map((p) => spot(p, x)); t[i].forEach((f, k) => { const dx = s[k + 1].x - s[k].x, dy = s[k + 1].y - s[k].y, l = Math.hypot(dx, dy, TIP); add(r.places[k], (f * dx) / l, (f * dy) / l); add(r.places[k + 1], (-f * dx) / l, (-f * dy) / l) }) })
-  const taken = new Map([...pulls].map(([h]): [string, number] => {
-    const k = h.last ? net.runs[h.run].parts.length - 1 : 0, s = [k, k + 1].map((z) => spot(net.runs[h.run].places[z], x))
-    return [h.id, (ropes[h.run].over[k] - stretchOf(h.run, k, Math.hypot(s[1].x - s[0].x, s[1].y - s[0].y, TIP), x)) / STIFF / fall]
-  }))
   // What is tied to nothing is only drawn there.
   const tied = new Set([...net.joints.flatMap((j) => [j.a, j.b]), ...net.runs.flatMap((r) => r.places)].map((p) => p.body))
   return {
-    net, settled, tension: t, reactions, taken,
-    moving: bodies.flatMap((b, i): Motion[] => {
-      if (!b.weight || slot[i] < 0 || !tied.has(i)) return []
-      const c = spot(centres[i], x), force = { x: ((c.x - start[i].x) / fall) * b.weight, y: ((c.y - start[i].y) / fall) * b.weight }, f = Math.hypot(force.x, force.y)
-      return f > 0.01 * b.weight ? [{ id: b.gear.id, force, acceleration: (f / b.weight) * GRAVITY }] : []
+    rest: {
+      settled, tension: t, falling: pose.falling,
+      moves: pose.moves.map((m, i) => (slot[i] < 0 ? m : { x: m.x + x[slot[i]], y: m.y + x[slot[i] + 1], turn: m.turn + x[slot[i] + 2] / RADIUS })),
+      joint: net.joints.map((j, k) => { const a = spot(j.a, x), b = spot(j.b, x); return { x: JOINT * (b.x - a.x + gaps[k].x), y: JOINT * (b.y - a.y + gaps[k].y) } }),
+    },
+    drive: bodies.map((b, i) => {
+      if (!b.weight || slot[i] < 0 || !tied.has(i)) return null
+      const c = spot(centres[i], x), f = { x: ((c.x - start[i].x) / fall) * b.weight, y: ((c.y - start[i].y) / fall) * b.weight }
+      return Math.hypot(f.x, f.y) > 0.01 * b.weight ? f : null
     }),
-    pose: { ...pose, moves: pose.moves.map((m, i) => (slot[i] < 0 ? m : { x: m.x + x[slot[i]], y: m.y + x[slot[i] + 1], turn: m.turn + x[slot[i] + 2] / RADIUS })) },
+    holding: ropes.flatMap((o, i) => o.r.passes.flatMap((p, k) => { const [a, b] = [t[i][k], t[i][k + 1]], more = (x: number, y: number) => x * o.keeps[k] > y * 1.02 + 0.005; return p.stops && ((p.lets !== -1 && more(a, b)) || (p.lets !== 1 && more(b, a))) ? [p.stops] : [] })),
     state: { tension: t, friction: t.map((r) => r.slice(1).map((f, k) => f - r[k])) },
   }
 }
