@@ -109,6 +109,7 @@ export const CATALOG: GearType[] = [
   { kind: 'carabiner-open', name: 'Carabiner, gate open', category: 'Connectors', ...body('carabiner-open') },
   { kind: 'carabiner-lock', name: 'Locking carabiner', category: 'Connectors', ...body('carabiner-lock'), also: 'screwgate oval' },
   { kind: 'maillon', name: 'Maillon', category: 'Connectors', box: [-13, -23, 13, 23], ports: [bar('top', -20, 5.5), bar('bottom', 20, 5.5)], also: 'quick link' },
+  { kind: 'maillon-half', name: 'Semicircular maillon', category: 'Connectors', box: [-22, -17, 22, 18], ports: [bar('top', -13, 5.5), bar('bottom', 13, 5.5)], also: 'quick link half round d harness central' },
   { kind: 'swivel', name: 'Swivel', category: 'Connectors', box: [-11, -25, 11, 25], ports: [eye('top', 0, -16, 5), eye('bottom', 0, 16, 5)] },
   { kind: 'carabiner-pear', name: 'Pear-shaped locking carabiner', category: 'Connectors', ...body('carabiner-pear'), also: 'screwgate hms' },
   { kind: 'carabiner-d', name: 'D-shaped locking carabiner', category: 'Connectors', ...body('carabiner-d'), also: 'screwgate asymmetric' },
@@ -152,6 +153,8 @@ export const CATALOG: GearType[] = [
   { kind: 'hand-ascender', name: 'Hand ascender', category: 'Rope grabs', box: [-16, -32, 18, 34], ports: [p('rope', -6, -18), eye('eye', 2, 27, 3.4)], also: 'jammer' },
   { kind: 'chest-ascender', name: 'Chest ascender', category: 'Rope grabs', only: 'cave', box: [-15, -23, 15, 23], ports: [p('rope', -5, 0), eye('eye', 3, 17, 3.6)] },
   { kind: 'rope-clamp', name: 'Rope clamp', category: 'Rope grabs', box: [-9, -26, 24, 20], ports: [p('rope', 0, -5), eye('eye', 15, 10)], also: 'rope grab cam' },
+  { kind: 'lever-grab', name: 'Rope grab with lever', category: 'Rope grabs', box: [-11, -31, 25, 27], ports: [p('rope', 0, -4), eye('eye', 17, 3)], also: 'cam self-belay backup second rope sliding abseil' },
+  { kind: 'foot-ascender', name: 'Foot ascender', category: 'Rope grabs', only: 'cave', box: [-10, -18, 42, 29], ports: [p('rope', 0, -1)], also: 'jammer boot' },
   { kind: 'friction-hitch', name: 'Friction hitch', category: 'Rope grabs', rope: true, box: around(prusik), ports: [p('rope', 0, 0), legsOf(prusik)], also: 'prusik knot cord' },
   { kind: 'autoblock', name: 'Autoblock', category: 'Rope grabs', rope: true, box: around(autoblock), ports: [p('rope', 0, 0), legsOf(autoblock)], also: 'friction hitch machard french prusik cord' },
 

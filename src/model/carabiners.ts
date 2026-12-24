@@ -135,5 +135,9 @@ export const CARABINERS: Record<CarabinerKind, Carabiner> = {
 
 /** A maillon is a long ring: two half circles of 8 round (0, -12) and (0, 12). */
 const MAILLON: Point[] = [[-12, -1], [12, 1]].flatMap(([y, s]) => Array.from({ length: 17 }, (_, i): Point => { const a = (Math.PI * i) / 16; return [-s * -8 * Math.cos(a), y + s * 8 * Math.sin(a)] }))
+/** A semicircular maillon, 86 by 65 mm: flat below, where its nut is, with round corners up into a wide arch. */
+export const HALF_ROUND = 'M-10 13H10C15.5 13 18 9.5 18 4.5C18 -6 10.5 -13 0 -13C-10.5 -13 -18 -6 -18 4.5C-18 9.5 -15.5 13 -10 13Z'
+const bow = (a: Point, b: Point, c: Point, d: Point): Point[] => Array.from({ length: 10 }, (_, i): Point => { const t = i / 10, u = 1 - t; return [0, 1].map((k) => u ** 3 * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t ** 3 * d[k]) as Point })
+const ARCH: Point[] = [...bow([10, 13], [15.5, 13], [18, 9.5], [18, 4.5]), ...bow([18, 4.5], [18, -6], [10.5, -13], [0, -13]), ...bow([0, -13], [-10.5, -13], [-18, -6], [-18, 4.5]), ...bow([-18, 4.5], [-18, 9.5], [-15.5, 13], [-10, 13]), [-10, 13], [-6, 13], [-2, 13], [2, 13], [6, 13]]
 /** The centre line of the bar of a generic connector, closed. */
-export const lineOf = (kind: string): Point[] | undefined => (kind === 'maillon' ? MAILLON : Object.hasOwn(CARABINERS, kind) ? CARABINERS[kind as CarabinerKind].line : undefined)
+export const lineOf = (kind: string): Point[] | undefined => (kind === 'maillon' ? MAILLON : kind === 'maillon-half' ? ARCH : Object.hasOwn(CARABINERS, kind) ? CARABINERS[kind as CarabinerKind].line : undefined)

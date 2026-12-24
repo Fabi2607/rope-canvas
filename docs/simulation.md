@@ -68,7 +68,7 @@ A **progress capture** that lets rope run towards the last end has no lower limi
 
 $$\min_{q}\; \sum_{\text{runs}} \frac{L_r}{100}\, w_r\!\left(100\,\frac{\ell_r(q) - L_r}{L_r}\right) \;-\; \sum_{\text{bodies}} W_i\, y_i(q) \qquad\text{so that the two sides of each joint meet}$$
 
-$q$ holds the shifts and turns, $\ell_r$ is the length of the run's way and $L_r$ its unstretched length. Joints are kept by an augmented Lagrangian: a soft spring, plus a force that is corrected each round until the gap is below 0.002 units. The minimum is found with Newton's method, damped and with limited step length, since the drawing may be far from balance.
+$q$ holds the shifts and turns, $\ell_r$ is the length of the run's way and $L_r$ its unstretched length. Joints are kept by an augmented Lagrangian: a soft spring, plus a force that is corrected each round until the gap is below 0.002 units. The minimum is found with Newton's method, damped and with limited step length, since the drawing may be far from balance. It ends when no force is out of balance by more than $10^{-7}$ kN, or by less than $10^{-5}$ kN and no longer improving: gear without weight on slack ropes has no definite place, and can keep moving with next to no force on it.
 
 Without friction some systems have no resting place nearby, such as an uneven counterweight or a trolley on a slope. Where more than about 60 units of rope would run past something, the rope is held there in this part only (`poseOf`). The pose is just the starting point: the next part sets that rope free again.
 

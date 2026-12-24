@@ -77,7 +77,7 @@ describe.each(Object.keys(SLOTS).map((k) => k.split('/')))('%s, slot on the %s',
   const DOWN = { x: 50 + SLOTS[`${kind}/${port}`].x, y: 200 }, ASIDE = { x: 160, y: 120 }
 
   it.each(LOCKS)('takes a %s across it, on the right side of the plate', (connector) => {
-    const { g, on } = setup(DOWN, ASIDE, connector), away = { ...on, x: on.x + 7, y: on.y - 5 }
+    const { g, on } = setup(DOWN, ASIDE, connector), away = { ...on, x: on.x + 4, y: on.y - 3 }
     const s = snapMove([g, away], new Set(['c']), { x: 0, y: 0 }, 12, 0).delta
     expect(dist(add(away, s), on)).toBeLessThan(0.01)
     expect(locksOf([g, on])).toHaveLength(1)

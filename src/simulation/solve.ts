@@ -14,6 +14,8 @@ import type { Network, Place } from './network'
 const JOINT = 1.5
 const GAP = 0.002
 const EASE = 1e-7
+/** Forces this small, in kN, do not matter once they get no smaller. */
+const NIL = 1e-5
 /** Keeps the pull of a rope smooth where a pulley runs right up to what the rope comes from. */
 const TIP = 0.2
 /** How long a stretch counts, and so which way and how hard its rope pulls at its ends for each kN of tension. */
@@ -128,13 +130,17 @@ function relax(net: Network, falling: Set<number>, limit: number): Omit<Rest, 'f
   }
 
   let damp = 1e-3, settled = n === 0, rounds = 0
-  let e = energy(x), ease = EASE
+  let e = energy(x), ease = EASE, best = Infinity, idle = 0
   const g = new Float64Array(n), h = new Float64Array(n * n)
   for (let turn = 0; turn < 400 && !settled; turn++) {
     g.fill(0); energy(x, g)
     let worst = 0
     for (const s of g) worst = Math.max(worst, Math.abs(s))
-    if (worst < ease) {
+    idle = worst < best / 2 ? 0 : idle + 1
+    best = Math.min(best, worst)
+    // Gear on slack ropes has no place of its own, and may go round and round with next to no force on it.
+    if (worst < ease || (worst < NIL && idle > 30)) {
+      best = Infinity; idle = 0
       let gap = 0
       joints.forEach((j, k) => {
         if (!j) return
