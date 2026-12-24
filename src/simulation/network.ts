@@ -42,14 +42,14 @@ export interface Network { bodies: Body[]; joints: Joint[]; runs: Run[]; holds: 
 export const GRAVITY = 9.81
 /** Usual values, all to be changed by the author. */
 export const PERSON = 90
-const MASS: Record<string, number> = { 'rescuer-hanging': PERSON, stretcher: 100, 'stretcher-plain': 100, 'stretcher-vertical': 100, 'stretcher-inclined': 100, load: 100, bag: 10 }
+const MASS: Record<string, number> = { 'rescuer-hanging': PERSON, stretcher: 100, 'stretcher-plain': 100, 'stretcher-vertical': 100, 'stretcher-inclined': 100, 'stretcher-tyrolean': 100, 'stretcher-top': 100, sled: 100, 'rescue-bag': 100, 'patient-triangle': PERSON, 'patient-sling': PERSON, load: 100, bag: 10 }
 /** Usual stretch in per cent at 1 kN. For ropes it follows from what their labels say: 3.5 % for semi-static nylon. */
 export const STRETCH = { rope: fromLabel(3.5), low: fromLabel(2.5), dynamic: fromLabel(8, true), cord: 5, tape: 2 }
 export const usualStretch = (r: Rope): number => STRETCH[r.load?.dynamic ? 'dynamic' : r.weight]
 
 /** What is fixed unless the author says otherwise: anchors, whoever stands on the ground, and an edge roller. */
 const PLATES = new Set(['rigging-plate', 'rigging-plate-8', 'rigging-plate-12'])
-const FIRM = new Set(['rescuer-standing', 'rescuer-hauling', 'edge-roller', 'hand'])
+const FIRM = new Set(['rescuer-standing', 'rescuer-hauling', 'edge-roller', 'hand', 'person-sitting', 'person-lying', 'person-crawling', 'sled', 'stretcher-top'])
 export const isFixed = (g: Gear): boolean => g.load?.fixed ?? (FIRM.has(g.kind) || (gearType(g.kind)?.category === 'Anchors' && !PLATES.has(g.kind)))
 /** Its mass in kilograms: as entered, as written on it, or the usual one. */
 export function massOf(g: Gear): number {
