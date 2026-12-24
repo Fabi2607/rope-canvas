@@ -11,6 +11,8 @@ import type { Gear, Rope, Step } from '../model/types'
 import { PX_PER_M, type Case } from './kit'
 
 const ropes = (s: Step) => s.items.filter((i): i is Rope => i.type === 'rope')
+/** The line of a tyrolean; a drawing with several kinds of rope numbers them. */
+const isLine = (r: Rope) => /^line(-\d+)?$/.test(r.id)
 const gearIn = (s: Step) => s.items.filter((i): i is Gear => i.type === 'gear')
 
 /** Strands pulling on a set of gear: two per sheave, one per tied end, one where a clamp grips. */
@@ -57,7 +59,7 @@ export function checkCases(cases: Case[]): void {
     it('explains every step and runs the line under a carriage', () => {
       for (const s of c.design.steps) {
         if (c.id !== 'legend') expect(s.text, s.title).not.toBe('')
-        const line = ropes(s).find((r) => r.id === 'line')
+        const line = ropes(s).find((r) => isLine(r))
         const at = line?.nodes.findIndex((n) => n.attach?.gear === 'carriage') ?? -1
         if (!line || at < 0) continue
         const nodes = resolveNodes(line, s.items)
@@ -79,15 +81,15 @@ export function checkCases(cases: Case[]): void {
       expect(equipment(again)).toEqual(equipment(c.design))
     })
 
-    if (c.strands) it(`has ${c.strands.count} strands on the moving gear`, () => {
-      expect(strandsOn(c.design.steps[0], c.strands!.moving)).toBe(c.strands!.count)
-    })
+    ;[c.strands ?? []].flat().forEach((strands, i) => strands && it(`has ${strands.count} strands on the moving gear in step ${i + 1}`, () => {
+      expect(strandsOn(c.design.steps[i], strands.moving)).toBe(strands.count)
+    }))
 
     if (c.sag) it('draws the sag to scale', () => {
       c.sag!.forEach((sag, i) => {
         if (sag === null) return
         const s = c.design.steps[i]
-        const line = ropes(s).find((r) => r.id === 'line')!
+        const line = ropes(s).find((r) => isLine(r))!
         const nodes = resolveNodes(line, s.items)
         const shape = ropeShape(nodes)
         const loadedPart = shape.samples.filter((_, k) => shape.segmentOf[k] < nodes.length - 2)
