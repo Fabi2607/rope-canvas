@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { at, on, portOf, rope, seat, v } from '../cases/kit'
+import { at, gear, on, portOf, rope, seat, v } from '../cases/kit'
 import { GEAR_EXAMPLES } from '../examples/gear'
 import { KNOT_EXAMPLES } from '../examples/knots'
 import { OWN } from '../examples/own'
@@ -143,4 +143,12 @@ it('tells every kind of rope by its stretch', () => {
   const one = (name: string) => ROPE_KINDS.find((k) => k.name === name)!.stretch
   expect(stretchAt(one('Dyneema cord, 5 mm'), 0.3 * 11)).toBeCloseTo(1, 0)
   expect(stretchAt(one('Aramid cord, 5.5 mm'), 0.3 * 17)).toBeCloseTo(1.2, 1)
+})
+
+it.each(['rope', 'locked'])('hangs a Radeberger Haken straight, also with turns round its arm: %s', (port) => {
+  const b = gear('b', 'hanger', 0, 0), c = seat('c', 'carabiner-lock', 'top', portOf(b, 'eye')), g = gear('g', 'radeberger-haken', 0, 200), k = seat('k', 'carabiner-lock', 'top', portOf(g, 'eye')), l = seat('l', 'load', 'eye', portOf(k, 'bottom'))
+  const got = loadsOf([b, c, g, k, l, gear('h', 'hand', 70, 380), rope('r', [on(c, 'bottom'), on(g, port), at(70, 380)], { start: 'eight-loop' })])
+  expect(got.settled).toBe(true)
+  expect(got.runs[0].tension).toBeCloseTo(0.98, 2)
+  expect(got.items.find((i): i is Gear => i.id === 'g')!.rot).toBeCloseTo(0, 1)
 })

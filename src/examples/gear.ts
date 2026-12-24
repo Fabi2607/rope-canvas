@@ -116,6 +116,13 @@ function devices(): Design {
       const top = seat(`clip${id}`, 'carabiner-lock', 'top', v(x, 0)), g = gear(`gear${id}`, 'assisted-braking', x, 172)
       return [bolt(x, id), top, g, holds(g, id, 'eye', 'carabiner-pear'), rope(`rope${id}`, [on(top, 'bottom'), on(g, 'cam'), at(x - 40, 240), at(x - 42, 290)], { start: 'eight-loop', color: BLUE })]
     }]]), 'The horns keep the rope from sliding up over the large ring, and hold it when the device is tied off. In the assisted-braking device a cam pinches the rope when it is pulled fast.'),
+    step('Radeberger Haken', row(170, 366, [['Rope runs', (x, id) => {
+      const top = seat(`clip${id}`, 'carabiner-lock', 'top', v(x, 0)), g = gear(`gear${id}`, 'radeberger-haken', x + 13, 190)
+      return [bolt(x, id), top, g, seat(`left${id}`, 'carabiner-d', 'top', portOf(g, 'left'), { rot: 10, flip: true }), seat(`right${id}`, 'carabiner-d', 'top', portOf(g, 'right'), { rot: -10 }), rope(`rope${id}`, [on(top, 'bottom'), on(g, 'rope'), at(x + 68, 340)], { start: 'eight-loop', color: BLUE })]
+    }], ['Rope tied off', (x, id) => {
+      const top = seat(`clip${id}`, 'carabiner-lock', 'top', v(x, 0)), g = gear(`gear${id}`, 'radeberger-haken', x + 13, 190)
+      return [bolt(x, id), top, g, holds(g, id, 'eye', 'carabiner-d'), rope(`rope${id}`, [on(top, 'bottom'), on(g, 'locked'), at(x + 68, 340)], { start: 'eight-loop', color: BLUE })]
+    }]]), 'The rope comes through the window from behind, goes round the neck and through the window again, and then round the arm with the brake horns. More turns round the arm brake more, until they hold the rope. The horns are on the right, and the uppermost eye stays free.'),
     step('Rope in the device', row(130, 314, [['Figure-eight', threaded('figure-eight', 'ring', 'carabiner-pear')], ['Belay plate', threaded('belay-plate', 'slot', 'carabiner-pear')]]), 'Figure-eight: a loop of rope goes through the large ring and over the small one, so that it lies round the neck.\nBelay plate: a loop of rope goes through the slot, and the carabiner goes through the loop and the wire of the plate.\nThe brake strand leaves over the edge of the device.'),
     step('Going down a rope', row(150, 384, [['Figure-eight', abseiling('figure-eight', 'ring')], ['Belay plate', abseiling('belay-plate', 'slot')]]), 'The carabiner connects the device to the harness. The hand on the brake strand below the device controls the speed.'),
   ])

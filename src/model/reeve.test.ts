@@ -21,9 +21,9 @@ const UP = { x: 50, y: -60 }, RIGHT = { x: 90, y: 160 }, LEFT = { x: 10, y: 160 
 
 describe.each(Object.keys(REEVES).map((k) => k.split('/')))('%s', (kind, port) => {
   it('has the port, and an eye', () => {
-    expect(gearType(kind)!.ports.map((p) => p.id)).toEqual([port, 'eye'])
+    expect(gearType(kind)!.ports.map((p) => p.id)).toEqual(expect.arrayContaining([port, 'eye']))
   })
-  it('lets the brake strand leave on the side where it goes, or on the other', () => {
+  it.runIf(REEVES[`${kind}/${port}`].edge)('lets the brake strand leave on the side where it goes, or on the other', () => {
     const end = (to: Vec, flip = false) => rig(kind, port, UP, to, {}, flip).local.at(-1)!.x
     expect(end(RIGHT)).toBeGreaterThan(5)
     expect(end(LEFT)).toBeLessThan(-5)
@@ -54,6 +54,17 @@ it('goes round the neck of a figure-eight: in front of the neck, and behind the 
   expect(hidden.map((h) => Math.sign(h.at[0].x))).toEqual([-1, 1])
   // Beside the neck, the lower edge of the large ring lies between -7.5 and 0.6.
   for (const h of hidden) { const ys = h.at.map((p) => p.y); expect(Math.min(...ys)).toBeLessThan(-7.5); expect(Math.max(...ys)).toBeGreaterThan(0.6) }
+})
+it('goes through a Radeberger Haken on one side only, and the turns round its arm lie in front of those behind it', () => {
+  const at = (port: string, to: Vec, flip = false, over: Partial<Gear> = {}) => rig('radeberger-haken', port, UP, to, over, flip)
+  for (const port of ['rope', 'locked']) {
+    for (const to of [RIGHT, LEFT]) expect(at(port, to).local.at(-1)!.x).toBeGreaterThan(40)
+    // The other strand is the one to the anchor.
+    expect(at(port, RIGHT, true).local[0].x).toBeGreaterThan(40)
+    expect(at(port, RIGHT, false, { flip: true }).way.points.at(-1)!.x).toBeLessThan(50)
+  }
+  const turns = (port: string) => { const { items, rope, g } = at(port, RIGHT); return passesOf(rope, items).filter((p) => p.front && p.front.points.map((q) => gearLocal(g, q)).some((q) => q.x > 25 && q.y > -10)).length }
+  expect([turns('rope'), turns('locked')]).toEqual([0, 3])
 })
 it.each(CONNECTORS)('goes round a %s below a belay plate: one strand over the bar, and one behind it', (connector) => {
   const { items, rope, g, local } = rig('belay-plate', 'slot', UP, RIGHT, {}, false, connector)
