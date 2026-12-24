@@ -7,10 +7,9 @@ test('shows the forces in a haul, and follows what is entered', async ({ page })
   const panel = page.getByRole('complementary', { name: 'Simulation' })
   await expect(panel).toContainText('190 kg hang in the system')
   const row = (name: string) => panel.getByRole('row').filter({ hasText: name })
-  // 190 kg are 1.86 kN. The team holds less than a third of it, as friction helps, and needs more to raise it.
+  // 190 kg are 1.86 kN. The team holds less than a third of it, as friction helps.
   await expect(row('Rope').last()).toContainText('1.9 kN')
-  await expect(row('Rescuer, hauling').first()).toContainText('0.74 kN')
-  await expect(row('Rescuer, hauling').last()).toContainText('0.55 kN')
+  await expect(row('Rescuer, hauling')).toContainText('0.56 kN')
   await expect(page.locator('.forces .pull')).toHaveCount(3)
 
   await page.locator('#figure [data-item="stretcher"]').click({ position: { x: 6, y: 60 } })
@@ -30,7 +29,7 @@ test('shows the forces in a haul, and follows what is entered', async ({ page })
   await expect(page.locator('.forces')).toHaveCount(0)
 })
 
-test('pulls on a haul without moving it', async ({ page }) => {
+test('pulls on a haul and shows it near where it starts', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: /Haul$/ }).last().click()
   await page.getByRole('button', { name: 'Simulation', exact: true }).click()
@@ -39,7 +38,7 @@ test('pulls on a haul without moving it', async ({ page }) => {
   await panel.getByRole('button', { name: 'Rescuer, hauling 1' }).first().click()
   await panel.getByLabel('Pulls with (kN)').fill('1.5')
   await panel.getByRole('button', { name: 'Overview' }).click()
-  await expect(panel.getByRole('status')).toContainText('pulls the load on along its path')
+  await expect(panel.getByRole('status')).toContainText('Loads set off')
   // What is left over would set the stretcher and its attendant moving.
   await expect(panel.getByRole('row').filter({ hasText: 'Stretcher with bridle' })).toContainText('m/s²')
   await expect(page.locator('.forces .moves')).toHaveCount(2)
@@ -50,18 +49,39 @@ test('pulls on a haul without moving it', async ({ page }) => {
   expect(await written()).not.toBe(hanging)
   await panel.getByLabel('Show the system under load').check()
   expect(await written()).toBe(hanging)
-  expect(Math.abs((await stretcher.boundingBox())!.y - before.y)).toBeLessThan(15)
+  expect(Math.abs((await stretcher.boundingBox())!.y - before.y)).toBeLessThan(40)
   // Letting go leaves it to the progress capture.
-  await panel.getByRole('button', { name: 'capture' }).click()
-  await expect(panel.getByRole('status')).toContainText('the progress capture holds it')
+  await panel.getByRole('button', { name: 'Rescuer, hauling 1' }).first().click()
+  await panel.getByLabel('Pulls with (kN)').fill('0')
+  await panel.getByRole('button', { name: 'Overview' }).click()
+  await expect(panel.getByRole('status')).toContainText('Held by a progress capture')
   await expect(page.locator('.forces .moves')).toHaveCount(0)
   await panel.getByRole('button', { name: 'Hold instead' }).click()
   await expect(panel.getByRole('status')).toHaveCount(0)
-  // Put in the other way round, the capture stops the team and not the load.
+  // Put in the other way round, the capture does not hold the load when the team lets go.
   await page.locator('#figure [data-item="capture"]').click()
   await panel.getByLabel('Lets the rope run').selectOption('start')
   await panel.getByRole('button', { name: 'Overview' }).click()
-  await expect(panel).toContainText('capture stops it')
+  await panel.getByRole('button', { name: 'Rescuer, hauling 1' }).first().click()
+  await panel.getByLabel('Pulls with (kN)').fill('0')
+  await panel.getByRole('button', { name: 'Overview' }).click()
+  await expect(panel.getByRole('status')).toContainText('Loads set off')
+})
+
+test('explains the method', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Simulation', exact: true }).click()
+  await page.getByRole('button', { name: 'How it works' }).click()
+  const help = page.getByRole('dialog', { name: 'How the simulation works' })
+  await expect(help.getByRole('row', { name: 'Pulley 90 %' })).toBeVisible()
+  await expect(help.getByRole('heading', { name: 'The mathematics in short' })).toBeAttached()
+  await help.getByRole('heading', { name: 'What is left out' }).scrollIntoViewIfNeeded()
+  await expect(help).toContainText('Falls, jerks and swinging')
+  await page.keyboard.press('Escape')
+  await expect(help).toHaveCount(0)
+  await page.getByRole('button', { name: 'How it works' }).click()
+  await help.getByRole('button', { name: 'Close' }).click()
+  await expect(help).toHaveCount(0)
 })
 
 test('shows the forces in a notice', async ({ page }) => {

@@ -10,8 +10,8 @@ const WORDS = {
     part: 'Part', module: 'Module', chapter: 'Chapter', chapters: 'Chapters', page: 'p.', glossary: 'Glossary', brokenRef: 'missing reference', quoteOpen: '“', quoteClose: '”',
     revisions: 'Revisions', release: 'Release', date: 'Date', change: 'Change', notReleased: 'Not released yet.',
     forces: 'Forces are estimated for a system at rest, with {mass} kg in it. They do not say whether it is safe.', noBalance: 'No forces shown: no balance was found for this drawing.',
-    pull: 'Pull: {force}.', pullRaises: 'The load would go on, with {force} left over. It is shown held back.', pullSinks: 'The load would sink, with {force} left over. It is shown held.', pullStays: 'The load stays.',
-    counterweightRuns: 'The counterweight does not balance: it would run, with {force} left over. It is shown held back.', pullsHeld: 'Other pulls are taken as held.', notHeld: 'Loads that nothing holds are not counted.', ranOff: 'A load runs along its rope: the forces are those where it comes to rest.', moving: 'Wide arrows: the force that would set a load moving, and its acceleration.',
+    pull: 'Pull: {force}.', pullStays: 'The loads stay where they are.', shifted: 'Loads go a short way and rest again: they are shown there.', notHeld: 'Loads that nothing holds are not counted.',
+    moving: 'Loads set off, and are shown once they speed up evenly. Wide arrows: the force that sets a load moving, and its acceleration.',
   },
   de: {
     figure: 'Abb.', figureLong: 'Abbildung', credit: 'Bild', missingPicture: 'Bild fehlt', step: 'Schritt', notes: 'Hinweise', equipment: 'Ausrüstung', people: 'Personen und Lasten', contents: 'Inhalt',
@@ -21,8 +21,8 @@ const WORDS = {
     part: 'Teil', module: 'Modul', chapter: 'Kapitel', chapters: 'Kapitel', page: 'S.', glossary: 'Glossar', brokenRef: 'fehlender Verweis', quoteOpen: '„', quoteClose: '“',
     revisions: 'Änderungsverlauf', release: 'Freigabe', date: 'Datum', change: 'Änderung', notReleased: 'Noch nicht freigegeben.',
     forces: 'Kräfte geschätzt für ein ruhendes System mit {mass} kg. Sie sagen nicht, ob es sicher ist.', noBalance: 'Keine Kräfte gezeigt: Für diese Zeichnung wurde kein Gleichgewicht gefunden.',
-    pull: 'Zug: {force}.', pullRaises: 'Die Last würde sich weiterbewegen, {force} bleiben übrig. Sie ist festgehalten gezeigt.', pullSinks: 'Die Last würde sinken, {force} bleiben übrig. Sie ist festgehalten gezeigt.', pullStays: 'Die Last bleibt stehen.',
-    counterweightRuns: 'Das Gegengewicht gleicht nicht aus: Das Seil würde laufen, {force} bleiben übrig. Es ist festgehalten gezeigt.', pullsHeld: 'Weitere Züge gelten als gehalten.', notHeld: 'Lasten, die nichts hält, sind nicht mitgerechnet.', ranOff: 'Eine Last läuft am Seil entlang: Die Kräfte gelten dort, wo sie zur Ruhe kommt.', moving: 'Breite Pfeile: die Kraft, die eine Last in Bewegung setzen würde, und ihre Beschleunigung.',
+    pull: 'Zug: {force}.', pullStays: 'Die Lasten bleiben, wo sie sind.', shifted: 'Lasten bewegen sich ein kurzes Stück und kommen wieder zur Ruhe: Sie sind dort gezeigt.', notHeld: 'Lasten, die nichts hält, sind nicht mitgerechnet.',
+    moving: 'Lasten setzen sich in Bewegung und sind gezeigt, sobald sie gleichmäßig schneller werden. Breite Pfeile: die Kraft, die eine Last in Bewegung setzt, und ihre Beschleunigung.',
   },
 } satisfies Record<Lang, Record<string, string>>
 
