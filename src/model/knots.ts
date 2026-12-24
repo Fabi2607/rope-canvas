@@ -30,6 +30,8 @@ export interface Knot {
   outline: string
   /** From the tail to the standing part. */
   path: P3[]
+  /** Of an eye that is sewn, not tied: where its seams lie along the rope. It has no tail to tie on to. */
+  stitches?: number[]
 }
 
 const dist = (a: P3, b: P3) => Math.hypot(a[0] - b[0], a[1] - b[1])
@@ -114,6 +116,18 @@ function build(name: string, id: string): Knot {
   return { name, path, outline: toPath(path), length, runs: layered([path]) }
 }
 
+/** An eye sewn into the end: the end lies flat on the rope and is held by seams across it. */
+const sewn = (name: string): Knot => {
+  const seam = 14, length = 34, r = 5.6
+  const leg = (side: 1 | -1, n: number): P3 => { const t = n / 8, x = seam * t; return [x, side * r * (1 - t * t * (3 - 2 * t)) + (side > 0 ? 0.05 : 0), side < 0 ? 0 : -0.5] }
+  const path: P3[] = [
+    [length - 2, 0.05, -0.5], [(seam + length) / 2, 0.05, -0.5], ...Array.from({ length: 9 }, (_, i) => leg(1, 8 - i)),
+    ...Array.from({ length: 11 }, (_, i): P3 => { const a = (Math.PI * (i + 1)) / 12; return [-r * Math.sin(a), r * Math.cos(a), 0] }),
+    ...Array.from({ length: 9 }, (_, i) => leg(-1, i)), [seam + 4, 0, 0], [length, 0, 0], [length + 1.5, 0, 0],
+  ]
+  return { name, path, outline: toPath(path), length, runs: layered([path]), stitches: [seam + 7, seam + 11, seam + 15] }
+}
+
 export const KNOTS: Partial<Record<RopeEnd, Knot>> = {
   'eight-loop': build('Figure-eight on a bight', 'eight-loop'),
   'eight-loop-marked': build('Figure-eight, 1 stopper (traction)', 'eight-loop-marked'),
@@ -121,12 +135,13 @@ export const KNOTS: Partial<Record<RopeEnd, Knot>> = {
   bowline: build('Bowline', 'bowline'),
   'overhand-loop': build('Overhand on a bight', 'overhand-loop'),
   'slip-loop': build('Slip knot', 'slip-loop'),
+  'sewn-loop': sewn('Sewn eye'),
   'eight-stopper': build('Figure-eight stopper', 'eight-stopper'),
   'barrel-stopper': build('Double overhand stopper', 'barrel-stopper'),
 }
 
 /** Rope ends tied with an eye, which goes round what they are tied to. The others are stoppers. */
-export const LOOPS: ReadonlySet<RopeEnd> = new Set<RopeEnd>(['eight-loop', 'eight-loop-marked', 'eight-loop-marked-twice', 'bowline', 'overhand-loop', 'slip-loop'])
+export const LOOPS: ReadonlySet<RopeEnd> = new Set<RopeEnd>(['eight-loop', 'eight-loop-marked', 'eight-loop-marked-twice', 'bowline', 'overhand-loop', 'slip-loop', 'sewn-loop'])
 
 const stretched = new Map<string, Knot>()
 /**
@@ -143,14 +158,14 @@ export function withReach(end: RopeEnd, reach: number | null, longer = 0): Knot 
     const body = bodyOf(knot)
     const path = knot.path.map(([x, y, z]): P3 => [x - more * Math.min(1, Math.max(0, (body - x) / body)) + by * Math.min(1, Math.max(0, x / body)), y, z])
     if (stretched.size > 200) stretched.clear()
-    stretched.set(key, { ...knot, path, length: knot.length + by, outline: toPath(path), runs: layered([path]) })
+    stretched.set(key, { ...knot, path, length: knot.length + by, ...(knot.stitches && { stitches: knot.stitches.map((x) => x + by) }), outline: toPath(path), runs: layered([path]) })
   }
   return stretched.get(key)
 }
 const bodies = new Map<Knot, number>()
 /** How far from the point a loop is tied at its knot begins. */
 const bodyOf = (knot: Knot): number => {
-  if (!bodies.has(knot)) bodies.set(knot, Math.min(...crossings(knot.path).map((c) => knot.path[Math.floor(c.i)][0])) - 1)
+  if (!bodies.has(knot)) bodies.set(knot, knot.stitches ? knot.stitches[0] - 7 : Math.min(...crossings(knot.path).map((c) => knot.path[Math.floor(c.i)][0])) - 1)
   return bodies.get(knot)!
 }
 /** Where the loop of a knot at a rope's end meets the knot. */
@@ -287,7 +302,7 @@ export const TIED = {
  * The knots for rope ends as symbols, to place on their own: upright, with the eye (or the knot) at the top round the
  * origin and the rope leaving downwards. The tail is the first end of the strand, the rope the last.
  */
-export const END_TIED = Object.fromEntries(Object.entries(KNOTS).map(([end, k]) => {
+export const END_TIED = Object.fromEntries(Object.entries(KNOTS).filter(([, k]) => !k.stitches).map(([end, k]) => {
   const strands = [k.path.map(([x, y, z]): P3 => [-y, x, z])]
   return [end, dressed(strands, LOOPS.has(end as RopeEnd) ? eyeAtTop({ x: 0, y: 0 })(strands) : [])]
 })) as Record<string, Tied>

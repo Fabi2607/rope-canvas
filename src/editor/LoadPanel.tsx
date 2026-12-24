@@ -33,7 +33,7 @@ function change(item: Gear | Rope, patch: GearLoad & RopeLoad, key: string): voi
   else editItem<Rope>(item.id, { load }, undo)
 }
 
-const nameOf = (i: Item | undefined): string => (i?.type === 'gear' ? i.label || gearName(i) : i?.type === 'rope' ? i.label || ropeProductOf(i)?.name || (i.weight === 'cord' ? 'Cord' : 'Rope') : '')
+const nameOf = (i: Item | undefined): string => (i?.type === 'gear' ? i.label || gearName(i) : i?.type === 'rope' ? i.label || ropeProductOf(i)?.name || (i.weight === 'tape' ? 'Webbing' : i.weight === 'cord' ? 'Cord' : 'Rope') : '')
 /** Names, with a number where several are the same. */
 function names(items: Item[]): (id: string) => string {
   const all = items.filter((i) => (i.type === 'gear' || i.type === 'rope') && !i.ghost), count = new Map<string, number>()

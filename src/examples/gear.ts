@@ -39,12 +39,13 @@ function connectors(): Design {
   }
   return design('Types of connectors', [
     step('Carabiners', row(76, 172, [['Snap gate', one('carabiner')], ['Oval', one('carabiner-lock')], ['D-shaped', one('carabiner-d')], ['Pear-shaped', one('carabiner-pear')], ['Braking', one('carabiner-braking')]]), 'Each carabiner goes through the eye of a bolt hanger, and a rope is tied to its other end.\nAn oval centres the load, a D-shape brings it close to the spine, and a pear gives room for a hitch. The braking carabiner has a second opening for the braking strand.'),
-    step('Maillon, swivel and chain', row(92, 190, [
+    step('Maillons, swivel and chain', row(92, 190, [
       ['Maillon', one('maillon')],
+      ['Semicircular\nmaillon', one('maillon-half')],
       ['Swivel', (x, id) => { const [b, c, s] = hangs(x, id, 'swivel', 'carabiner-lock', 'top'); return [b, c, s, holds(s, id, 'bottom')] }],
       ['Carabiner\nin carabiner', (x, id) => { const clip = seat(`clip${id}`, 'carabiner-lock', 'top', v(x, 0)); return [bolt(x, id), clip, linked(`next${id}`, 'carabiner-d', clip)] }],
       ['Gate open', (x, id) => [bolt(x, id), seat(`clip${id}`, 'carabiner-open', 'top', v(x, 0))]],
-    ]), 'A maillon is closed with a nut. A swivel between two carabiners lets the load turn without twisting the rope. Carabiners go through each other like the links of a chain.'),
+    ]), 'A maillon is closed with a nut. The semicircular one takes pulls from three sides, as in the middle of a harness. A swivel between two carabiners lets the load turn without twisting the rope. Carabiners go through each other like the links of a chain.'),
   ])
 }
 
@@ -128,19 +129,32 @@ function grabs(): Design {
   const climbing = (): Item[] => {
     const top = seat('top', 'carabiner-lock', 'top', v(0, 0)), person = gear('person', 'rescuer-hanging', -14, 306)
     // Smaller than elsewhere, so that the devices fit the person.
-    const link = seat('link', 'maillon', 'bottom', portOf(person, 'harness'), { scale: 0.5 }), chest = seat('chest', 'chest-ascender', 'eye', portOf(link, 'top'), { scale: 0.6 })
-    const line = portOf(chest, 'rope').x, hand = seat('hand', 'hand-ascender', 'rope', v(line, 158), { scale: 0.8 }), clip = seat('hold', 'carabiner', 'top', portOf(hand, 'eye'), { scale: 0.6 })
+    const link = seat('link', 'maillon-half', 'bottom', portOf(person, 'harness'), { scale: 0.5 }), chest = seat('chest', 'chest-ascender', 'eye', portOf(link, 'top'), { scale: 0.6 })
+    const line = portOf(chest, 'rope').x, hand = seat('hand', 'hand-ascender', 'rope', v(line, 158), { scale: 0.8 }), clip = seat('hold', 'carabiner', 'top', portOf(hand, 'eye'), { scale: 0.6 }), foot = seat('foot', 'foot-ascender', 'rope', v(line, 349), { scale: 0.6 })
     return [
-      terrain('roof', 'rock', [[-110, -62], [110, -62], [106, -14], [44, -7], [-36, -11], [-106, -15]]), bolt(0, ''), top, person, link, chest, hand, clip,
-      rope('main', [on(top, 'bottom'), under(on(hand, 'rope')), under(on(chest, 'rope')), at(line, 400)], { start: 'eight-loop', color: BLUE }),
+      terrain('roof', 'rock', [[-110, -62], [110, -62], [106, -14], [44, -7], [-36, -11], [-106, -15]]), bolt(0, ''), top, person, link, chest, hand, clip, foot,
+      rope('main', [on(top, 'bottom'), under(on(hand, 'rope')), under(on(chest, 'rope')), under(on(foot, 'rope')), at(line, 410)], { start: 'eight-loop', color: BLUE }),
       cord('lanyard', [on(clip, 'bottom'), at(40, 268, v(0, 26)), on(person, 'harness')], { color: ORANGE }),
-      text('hand-name', 34, 170, 'Hand ascender', { size: 11, bold: true }), text('chest-name', 54, 290, 'Chest ascender', { size: 11, bold: true }),
+      text('hand-name', 34, 170, 'Hand ascender', { size: 11, bold: true }), text('chest-name', 54, 290, 'Chest ascender', { size: 11, bold: true }), text('foot-name', 40, 366, 'Foot ascender', { size: 11, bold: true }),
+    ]
+  }
+  const backedUp = (): Item[] => {
+    const clips = [-24, 62].map((x, n) => seat(`top${n}`, 'carabiner-lock', 'top', v(x, 0))), person = gear('person', 'rescuer-hanging', -34, 306)
+    const link = seat('link', 'maillon-half', 'bottom', portOf(person, 'harness'), { scale: 0.5 }), device = seat('device', 'descender', 'eye', portOf(link, 'top'), { rot: 180, scale: 0.7 })
+    const grab = seat('grab', 'lever-grab', 'rope', v(62, 214), { flip: true, scale: 0.9 }), clip = seat('hold', 'carabiner-lock', 'top', portOf(grab, 'eye'), { scale: 0.6 })
+    return [
+      terrain('roof', 'rock', [[-110, -62], [130, -62], [126, -14], [54, -7], [-36, -11], [-106, -15]]), bolt(-24, '0'), bolt(62, '1'), ...clips, person, link, device, grab, clip,
+      rope('main', [on(clips[0], 'bottom'), on(device, 'cam'), at(-70, 330), at(-72, 410)], { start: 'eight-loop', color: BLUE }),
+      rope('second', [on(clips[1], 'bottom'), under(on(grab, 'rope')), at(62, 410)], { start: 'eight-loop', color: '#d4252a', load: { end: 0 } }),
+      cord('lanyard', [on(clip, 'bottom'), at(24, 296), on(person, 'chest')], { color: ORANGE }),
+      text('main-name', -100, 120, 'Main rope', { size: 11, bold: true }), text('second-name', 74, 120, 'Second rope', { size: 11, bold: true }), text('grab-name', 78, 218, 'Rope grab', { size: 11, bold: true }),
     ]
   }
   return design('Rope grabs', [
-    step('Devices', row(96, 286, [['Hand ascender', onRope('hand-ascender', 'carabiner', -6)], ['Chest ascender', onRope('chest-ascender', 'maillon', -5)], ['Rope clamp', onRope('rope-clamp', 'carabiner-lock', 0)]]), 'Each device sits on the rope, and a connector in its eye takes the load.'),
+    step('Devices', row(96, 286, [['Hand ascender', onRope('hand-ascender', 'carabiner', -6)], ['Chest ascender', onRope('chest-ascender', 'maillon', -5)], ['Rope clamp', onRope('rope-clamp', 'carabiner-lock', 0)], ['With a lever', onRope('lever-grab', 'carabiner-lock', 0)]]), 'Each device sits on the rope, and a connector in its eye takes the load.'),
     step('Friction hitches', row(110, 286, [['Prusik', onRope('friction-hitch', 'carabiner-lock', 0, { color: ORANGE })], ['Autoblock', onRope('autoblock', 'carabiner-lock', 0, { color: ORANGE })]]), 'A loop of thinner cord wound round the rope does the work of a device. The carabiner goes through the ends of the loop.'),
-    step('Going up a rope', climbing(), 'The chest ascender is linked to the harness with a maillon. The hand ascender is pushed up the rope above it, and a lanyard connects the carabiner in its eye to the harness.'),
+    step('Going up a rope', climbing(), 'The chest ascender is linked to the harness with a semicircular maillon. The foot ascender sits on one boot, so that the leg pushes along the rope. The hand ascender is pushed up the rope above it, and a lanyard connects the carabiner in its eye to the harness.'),
+    step('Backed up on a second rope', backedUp(), 'The person goes down on the main rope. The rope grab with a lever runs along on the second rope. A pull on its ring clamps the rope, so it takes the load if the main rope is lost.'),
   ])
 }
 
@@ -158,6 +172,61 @@ function loads(): Design {
   ])
 }
 
+function slings(): Design {
+  const tape = (id: string, nodes: Parameters<typeof rope>[1], over: Parameters<typeof rope>[2] = {}) => rope(id, nodes, { weight: 'tape', color: ORANGE, ...over })
+  const sewn = { start: 'sewn-loop', end: 'sewn-loop' } as const
+  const name = (id: string, x: number, y: number, t: string) => text(id, x, y, t, { size: 11, bold: true })
+  const single = (x: number, id: string): Item[] => {
+    const top = seat(`clip${id}`, 'carabiner-lock', 'top', v(x, 0)), low = gear(`low${id}`, 'carabiner-lock', x, 172)
+    return [bolt(x, id), top, low, tape(`sling${id}`, [on(top, 'bottom'), on(low, 'top'), on(top, 'bottom')])]
+  }
+  const quickdraw = (x: number, id: string): Item[] => {
+    const top = seat(`clip${id}`, 'carabiner', 'top', v(x, 0)), g = seat(`gear${id}`, 'quickdraw-sling', 'top', portOf(top, 'bottom')), low = holds(g, id, 'bottom', 'carabiner')
+    return [bolt(x, id), top, g, low, rope(`rope${id}`, [at(x - 14, 196), on(low, 'bottom'), at(x + 14, 196)], { color: BLUE })]
+  }
+  const eyes = (x: number, id: string): Item[] => {
+    const top = seat(`clip${id}`, 'carabiner-lock', 'top', v(x, 0)), low = gear(`low${id}`, 'carabiner-lock', x, 172)
+    return [bolt(x, id), top, low, tape(`sling${id}`, [on(top, 'bottom'), on(low, 'top')], sewn)]
+  }
+  /** A person between two bolts, with room for lanyards from the harness. */
+  const wall = (person: Gear): Item[] => [terrain('roof', 'rock', [[-140, -62], [140, -62], [136, -14], [54, -7], [-46, -11], [-136, -15]]), person]
+  const twoLengths = (): Item[] => {
+    const person = gear('person', 'rescuer-hanging', -10, 196), short = seat('short-clip', 'carabiner-lock', 'top', v(40, 0)), long = gear('long-clip', 'carabiner', 92, 92, { rot: 24 })
+    return [...wall(person), bolt(40, '0'), short, long,
+      tape('short', [on(short, 'bottom'), on(person, 'harness')], { ...sewn, color: '#d4252a' }), tape('long', [on(long, 'bottom'), at(66, 226), on(person, 'harness')], sewn),
+      name('short-name', -36, 104, 'Short'), name('long-name', 84, 176, 'Long')]
+  }
+  const adjustable = (): Item[] => {
+    const person = gear('person', 'rescuer-hanging', -10, 236), clip = seat('clip', 'carabiner-lock', 'top', v(40, 0)), device = seat('device', 'lanyard-adjuster', 'eye', portOf(clip, 'bottom'), { rot: 270 })
+    return [...wall(person), bolt(40, '0'), clip, device,
+      rope('lanyard', [on(person, 'harness'), under(on(device, 'rope')), at(66, 130), at(70, 200)], { start: 'sewn-loop', end: 'barrel-stopper', color: BLUE }),
+      name('device-name', 72, 86, 'Lanyard adjuster')]
+  }
+  const forked = (): Item[] => {
+    const person = gear('person', 'rescuer-hanging', 0, 236), left = seat('left', 'carabiner-lock', 'top', v(-64, 0)), right = seat('right', 'carabiner-lock', 'top', v(64, 0))
+    return [...wall(person), bolt(-64, '0'), bolt(64, '1'), left, right,
+      tape('one', [on(left, 'bottom'), on(person, 'harness')], sewn), tape('two', [on(right, 'bottom'), on(person, 'harness')], sewn)]
+  }
+  const step2 = (): Item[] => {
+    const top = seat('top', 'carabiner-lock', 'top', v(0, 0)), hand = seat('hand', 'hand-ascender', 'rope', v(0, 120)), clip = seat('hold', 'carabiner-lock', 'top', portOf(hand, 'eye'), { scale: 0.8 }), foot = gear('foot', 'foot-loop', portOf(clip, 'bottom').x, 364), link = seat('link', 'maillon', 'bottom', portOf(foot, 'eye'), { scale: 0.6 })
+    return [...wall(foot), bolt(0, ''), top, hand, clip, link, cord('cord', [on(clip, 'bottom'), on(link, 'top')], { start: 'eight-loop', end: 'eight-loop', color: ORANGE }),
+      rope('main', [on(top, 'bottom'), under(on(hand, 'rope')), at(0, 420)], { start: 'eight-loop', color: BLUE }), name('foot-name', 40, 372, 'Foot loop'), name('hand-name', 34, 140, 'Hand ascender')]
+  }
+  const edge = (): Item[] => [
+    terrain('ground', 'rock', [[-150, 0], [-50, 0], [6, 58], [2, 150], [10, 230], [-150, 230]]),
+    rope('main', [at(-140, -8), at(-46, -8), at(15, 56), at(17, 226)], { color: BLUE }), gear('cover', 'rope-protector', -15.5, 24, { rot: -43.6 }),
+    name('cover-name', 24, 20, 'Rope protector'),
+  ]
+  return design('Slings, lanyards and rope protection', [
+    step('Slings', row(90, 226, [['Sewn sling', single], ['Quickdraw', quickdraw], ['With sewn eyes', eyes]]), 'Webbing is flat and closed with a seam. A quickdraw is a short sling between two carabiners, here with the rope running through the lower one.'),
+    step('Two lengths', twoLengths(), 'Both lanyards are linked to the harness. The person hangs from the short one, and the long one is free to clip the next anchor.'),
+    step('Adjustable', adjustable(), 'The rope of the lanyard runs through the adjuster, which holds it under load. A stopper knot at the end keeps the rope from running out.'),
+    step('To two anchors', forked(), 'One lanyard goes to each anchor, so the person stays connected while one of them is moved.'),
+    step('Foot loop', step2(), 'The foot loop hangs from the hand ascender. Its length decides how far each step goes.'),
+    step('Rope protector', edge(), 'The protector is closed round the rope where it would rub on rock.'),
+  ])
+}
+
 export const GEAR_EXAMPLES: { id: string; design: Design }[] = [
   { id: 'connectors', design: connectors() },
   { id: 'anchors', design: anchors() },
@@ -165,5 +234,6 @@ export const GEAR_EXAMPLES: { id: string; design: Design }[] = [
   { id: 'devices', design: devices() },
   { id: 'plates', design: plates() },
   { id: 'rope-grabs', design: grabs() },
+  { id: 'slings', design: slings() },
   { id: 'loads', design: loads() },
 ]

@@ -148,7 +148,7 @@ function RopePanel({ r }: { r: Rope }) {
       <RopeKind r={r} />
       <Field label="Label"><input value={r.label} placeholder="e.g. Main line, 11 mm" onChange={(e) => editItem<Rope>(r.id, { label: e.target.value }, `label ${r.id}`)} /></Field>
       <Colour value={r.color} onChange={(color, typing) => editItem<Rope>(r.id, { color }, typing ? `color ${r.id}` : undefined)} />
-      <Choice label="Thickness" value={r.weight} options={[['rope', 'Rope'], ['cord', 'Cord or sling']]} onChange={(weight) => editItem<Rope>(r.id, { weight })} />
+      <Choice label="Thickness" value={r.weight} options={[['rope', 'Rope'], ['cord', 'Cord'], ['tape', 'Webbing']]} onChange={(weight) => editItem<Rope>(r.id, { weight })} />
       <Choice label="Start knot" value={r.start} options={ends} onChange={(start) => editItem<Rope>(r.id, { start })} />
       {LOOPS.has(r.start) && <EndLoop r={r} tip="start" />}
       <Choice label="End knot" value={r.end} options={ends} onChange={(end) => editItem<Rope>(r.id, { end })} />

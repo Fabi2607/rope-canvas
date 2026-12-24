@@ -7,7 +7,7 @@ import type { Lang } from '../model/types'
 const GEAR: Partial<Record<Lang, Record<string, string>>> = {
   de: {
     Rope: 'Seil',
-    'Cord or sling': 'Reepschnur oder Bandschlinge',
+    'Cord or sling': 'Reepschnur oder Schlinge', 'Webbing sling or lanyard': 'Bandschlinge oder Verbindungsmittel',
     'Natural anchor (boulder)': 'Naturanker (Felsblock)',
     'Natural anchor (tree)': 'Naturanker (Baum)',
     'Bolt hanger': 'Bohrhakenlasche',
@@ -22,6 +22,7 @@ const GEAR: Partial<Record<Lang, Record<string, string>>> = {
     'Carabiner, gate open': 'Karabiner',
     'Locking carabiner': 'Verschlusskarabiner',
     Maillon: 'Schraubglied',
+    'Semicircular maillon': 'Halbrundes Schraubglied',
     Swivel: 'Wirbel',
     'Pear-shaped locking carabiner': 'HMS-Verschlusskarabiner',
     'D-shaped locking carabiner': 'D-Verschlusskarabiner',
@@ -40,6 +41,8 @@ const GEAR: Partial<Record<Lang, Record<string, string>>> = {
     'Hand ascender': 'Handsteigklemme',
     'Chest ascender': 'Bruststeigklemme',
     'Rope clamp': 'Seilklemme',
+    'Rope grab with lever': 'Seilklemme mit Hebel', 'Lanyard adjuster': 'Längenversteller', 'Quickdraw sling': 'Expressschlinge', 'Foot loop': 'Trittschlinge', 'Rope protector': 'Seilschutz',
+    'Foot ascender': 'Fußsteigklemme',
     'Rescuer, standing': 'Einsatzkraft, stehend',
     'Rescuer, hauling': 'Einsatzkraft, ziehend',
     'Rescuer, on rope': 'Einsatzkraft am Seil',

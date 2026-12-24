@@ -91,7 +91,7 @@ export interface RopeNode extends Vec {
   under?: boolean
 }
 
-export type RopeEnd = 'none' | 'eight-loop' | 'eight-loop-marked' | 'eight-loop-marked-twice' | 'bowline' | 'overhand-loop' | 'slip-loop' | 'eight-stopper' | 'barrel-stopper' | 'arrow'
+export type RopeEnd = 'none' | 'eight-loop' | 'eight-loop-marked' | 'eight-loop-marked-twice' | 'bowline' | 'overhand-loop' | 'slip-loop' | 'sewn-loop' | 'eight-stopper' | 'barrel-stopper' | 'arrow'
 
 export interface Rope extends Base {
   type: 'rope'
@@ -99,7 +99,8 @@ export interface Rope extends Base {
   /** Product id of a real rope. What it stretches is kept in `load`, so that forces stay the same without its pack. */
   model?: string
   color: string
-  weight: 'rope' | 'cord'
+  /** Rope, cord, or webbing: a flat band, which is sewn and has no twist marks. */
+  weight: 'rope' | 'cord' | 'tape'
   start: RopeEnd
   end: RopeEnd
   /** How much longer than usual the loops of its end knots are, in knot units; negative is shorter. */

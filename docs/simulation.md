@@ -68,7 +68,7 @@ A **progress capture** that lets rope run towards the last end has no lower limi
 
 $$\min_{q}\; \sum_{\text{runs}} \frac{L_r}{100}\, w_r\!\left(100\,\frac{\ell_r(q) - L_r}{L_r}\right) \;-\; \sum_{\text{bodies}} W_i\, y_i(q) \qquad\text{so that the two sides of each joint meet}$$
 
-$q$ holds the shifts and turns, $\ell_r$ is the length of the run's way and $L_r$ its unstretched length. Joints are kept by an augmented Lagrangian: a soft spring, plus a force that is corrected each round until the gap is below 0.002 units. The minimum is found with Newton's method, damped and with limited step length, since the drawing may be far from balance.
+$q$ holds the shifts and turns, $\ell_r$ is the length of the run's way and $L_r$ its unstretched length. Joints are kept by an augmented Lagrangian: a soft spring, plus a force that is corrected each round until the gap is below 0.002 units. The minimum is found with Newton's method, damped and with limited step length, since the drawing may be far from balance. It ends when no force is out of balance by more than $10^{-7}$ kN, or by less than $10^{-5}$ kN and no longer improving: gear without weight on slack ropes has no definite place, and can keep moving with next to no force on it.
 
 Without friction some systems have no resting place nearby, such as an uneven counterweight or a trolley on a slope. Where more than about 60 units of rope would run past something, the rope is held there in this part only (`poseOf`). The pose is just the starting point: the next part sets that rope free again.
 
@@ -195,6 +195,7 @@ None of these changed any situation between rest and motion. Longer steps are to
 
 These come from the inputs, and no solver can remove them. The simulation has not been compared with load cell measurements on whole systems.
 
+- **Webbing** is taken to stretch 2 % at 1 kN, along the same curve. That is an assumption for nylon, not a measurement; slings of high-modulus fibre stretch less.
 - **Friction** is usually the largest unknown. The usual values are estimates, and real ones change with rope, diameter, dirt, water and load. In the 3:1 above, 0.05 more or less in $\eta$ changes the pull needed by about 5 %. At carabiners and rock edges the uncertainty is greater.
 - **Friction at rest has no single answer.** Any ratio of tensions between $\eta$ and $1/\eta$ is a balance, and which one a real system has depends on how it was loaded. The app assumes that it was rigged as drawn and then loaded once. For a carabiner with $\eta = 0.55$ the real tension on the holding side may be anywhere from 0.55 to 1.8 times that of the other.
 - **Rope stretch.** Measured ropes were up to about a quarter off the common curve. This matters little where balance alone fixes the forces, and directly where ropes or anchors share a load, or a line is tensioned.

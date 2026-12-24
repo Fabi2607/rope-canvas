@@ -2,7 +2,7 @@ import { Fragment, memo, useId, type ReactNode } from 'react'
 import { backOrder, clipsOf, knotOn, locksOf, type Clip } from '../model/bars'
 import { gearType } from '../model/catalog'
 import {
-  ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, boxOf, dist, gearBox, gearLabelAnchor, gearPoint, knotRooms, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit, gearPorts,
+  ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, boxOf, dist, gearBox, gearLabelAnchor, gearPoint, isSling, knotRooms, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit, gearPorts,
 } from '../model/geometry'
 import type { Knot } from '../model/knots'
 import { layerOf } from '../model/ops'
@@ -46,7 +46,7 @@ function ArrowEnd({ at, dir, color }: { at: Vec; dir: Vec; color: string }) {
   return <path transform={`translate(${at.x} ${at.y}) rotate(${turn})`} d="M-4 0L12 -7V7Z" fill={color} stroke={INK} strokeWidth={1} strokeLinejoin="round" />
 }
 
-export const ropeWidth = (r: Rope) => (r.weight === 'cord' ? 2.4 : 4)
+export const ropeWidth = (r: Rope) => (r.weight === 'cord' ? 2.4 : r.weight === 'tape' ? 5 : 4)
 /** Knots are drawn for a 6 wide strand. */
 const knotScale = (r: Rope) => (ropeWidth(r) + 2) / 6
 
@@ -57,6 +57,7 @@ function Strand({ d, core = d, rope, scale = 1, from = 0 }: { d: string; core?: 
     <>
       <path d={d} stroke={INK} strokeWidth={(w + 2) / scale} />
       <path d={core} stroke={rope.color} strokeWidth={w / scale} />
+      {rope.weight === 'tape' && <path d={core} stroke="#fff" strokeWidth={(w - 2.4) / scale} opacity={0.28} />}
       {rope.weight === 'rope' && <path d={d} stroke="#fff" strokeWidth={1.3 / scale} strokeDasharray={`${2.5 / scale} ${5 / scale}`} strokeDashoffset={from} opacity={0.75} />}
     </>
   )
@@ -74,6 +75,7 @@ function KnotView({ knot: k, at, cut, rope }: { knot?: Knot; at: Vec; cut: Vec; 
     <g transform={`translate(${at.x} ${at.y}) rotate(${turn}) scale(${scale})`} fill="none" strokeLinejoin="round">
       {rope.highlight && <path d={k.outline} stroke={HALO} strokeWidth={14} strokeLinecap="round" />}
       {k.runs.map((r) => <Strand key={r.from} d={r.d} core={r.core} from={r.from} rope={rope} scale={strand} />)}
+      {k.stitches && <path d={k.stitches.map((x) => `M${x} -2.2V2.2`).join('')} stroke={INK} strokeWidth={1.3} />}
     </g>
   )
 }
@@ -160,6 +162,17 @@ function Crossings({ all, id }: { all: Crossing[]; id: string }) {
   return through.map((g) => <Through key={g.id} gear={g} crossings={all.filter((c) => c.pass.gear === g)} id={`${id}${g.id}`} />)
 }
 
+/** The seam that closes a sling of webbing, in the middle of its longest section. */
+function Seam({ rope, items }: { rope: Rope; items: Item[] }) {
+  if (rope.weight !== 'tape' || !isSling(rope)) return null
+  const { samples, segmentOf, mids } = ropeShape(resolveNodes(rope, items))
+  const lengths = mids.map((_, k) => samples.reduce((l, p, i) => (i && segmentOf[i] === k ? l + dist(samples[i - 1], p) : l), 0)), k = lengths.indexOf(Math.max(...lengths)), m = mids[k]
+  if (!m || lengths[k] < 24) return null
+  const near = samples.reduce((n, p, i) => (dist(p, m) < dist(samples[n], m) ? i : n), 0), u = unit(sub(samples[Math.min(samples.length - 1, near + 1)], samples[Math.max(0, near - 1)]))
+  const at = (along: number, across: number) => `${(m.x + u.x * along - u.y * across).toFixed(2)} ${(m.y + u.y * along + u.x * across).toFixed(2)}`
+  return <path d={[-4.5, 0, 4.5].map((k) => `M${at(k, -2.5)}L${at(k, 2.5)}`).join('')} fill="none" stroke={INK} strokeWidth={1.4} />
+}
+
 function RopeView({ rope, items, labels }: { rope: Rope; items: Item[]; labels: boolean }) {
   const nodes = resolveNodes(rope, items)
   const s = ropeShape(nodes, knotRooms(rope))
@@ -171,6 +184,7 @@ function RopeView({ rope, items, labels }: { rope: Rope; items: Item[]; labels: 
       <g fill="none" strokeLinejoin="round">
         {rope.highlight && <path d={s.d} stroke={HALO} strokeWidth={w + 12} strokeLinecap="round" opacity={0.55} />}
         <Strand d={s.d} rope={rope} />
+        <Seam rope={rope} items={items} />
       </g>
       <KnotView knot={knotAt(rope, 'start', items)} at={first} cut={s.startCut} rope={rope} />
       <KnotView knot={knotAt(rope, 'end', items)} at={last} cut={s.endCut} rope={rope} />

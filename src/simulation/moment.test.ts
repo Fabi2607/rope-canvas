@@ -207,6 +207,17 @@ describe('several hands on one load', () => {
   })
 })
 
+it('takes no part of the load in a backup that hangs slack', () => {
+  const backed = GEAR_EXAMPLES.find((e) => e.id === 'rope-grabs')!.design.steps.at(-1)!, l = loadsOf(backed.items)
+  expect(l.settled).toBe(true)
+  expect(tensions(l, 'main')[0]).toBeCloseTo(90 * 0.00981, 3)
+  for (const id of ['second', 'lanyard']) expect(Math.max(...tensions(l, id)), id).toBeLessThan(0.005)
+  // Without the main rope, it is the second one that holds.
+  const lost = loadsOf(backed.items.filter((i) => i.id !== 'main'))
+  expect(lost).toMatchObject({ settled: true, falling: [] })
+  expect(tensions(lost, 'second')[0]).toBeCloseTo(90 * 0.00981, 2)
+})
+
 describe('a progress capture', () => {
   it('leaves the pull behind it to friction', () => {
     const [load, back, haul] = tensions(loadsOf(three({ end: 0.45 }, {}, { efficiency: 55 }, 'pulley-capture')))

@@ -5,7 +5,7 @@ import { editItem } from './store'
 
 const KINDS: { name: string; stretch: number; dynamic?: true }[] = [
   { name: 'Semi-static, nylon', stretch: STRETCH.rope }, { name: 'Low stretch, polyester sheath', stretch: STRETCH.low }, { name: 'Dynamic', stretch: STRETCH.dynamic, dynamic: true },
-  { name: 'Accessory cord', stretch: STRETCH.cord }, { name: 'Very low stretch (Dyneema)', stretch: 0.3 },
+  { name: 'Accessory cord', stretch: STRETCH.cord }, { name: 'Webbing, nylon', stretch: STRETCH.tape }, { name: 'Very low stretch (Dyneema)', stretch: 0.3 },
 ]
 
 /** What a rope is: a usual kind, or a real rope from a content pack. The same choice while drawing and in the simulation. */

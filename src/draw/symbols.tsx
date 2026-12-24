@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { INCLINED, gearType } from '../model/catalog'
-import { CARABINERS } from '../model/carabiners'
+import { CARABINERS, HALF_ROUND } from '../model/carabiners'
 import { END_TIED, SHARING, TIED, withLoops, type KnotRun, type Tied } from '../model/knots'
 import type { Gear } from '../model/types'
 import { CarabinerArt, type Looks } from './carabiners'
@@ -216,6 +216,9 @@ export const ART: Record<string, Art> = {
   maillon: {
     back: <><Tube d="M-8 -12a8 8 0 0 1 16 0V12a8 8 0 0 1 -16 0Z" w={4} /><path d="M4 -6h8v12H4Z" fill={AMBER} {...line} /></>,
   },
+  'maillon-half': {
+    back: <><Tube d={HALF_ROUND} w={4} /><path d="M4.5 9H14L15 10.5V15.5L14 17H4.5L3.5 15.5V10.5Z" fill={AMBER} {...line} /></>,
+  },
   swivel: {
     back: <><Tube d="M-5 -6a8 8 0 1 1 10 0Z" w={4} /><Tube d="M-5 6a8 8 0 1 0 10 0Z" w={4} /><rect x={-8} y={-6} width={16} height={12} rx={3} fill={RED} {...line} /></>,
   },
@@ -341,6 +344,68 @@ export const ART: Record<string, Art> = {
         <path d="M7.5 -9Q6 -18 1 -18H-1Q-4 -18 -4 -15V10Q-4 13 -1 13H4.5Q7.5 13 7.5 10Z" fill={STEEL} {...line} />
         <rect x={-4} y={-10} width={5} height={11} rx={1.5} fill={INK} />
         <circle cx={3} cy={-13.5} r={1} fill={STEEL_DARK} />
+      </>
+    ),
+  },
+  // The lever comes out of the shell, and the pull on its ring presses the rope against the back.
+  // A short band, sewn together between its two eyes.
+  'quickdraw-sling': {
+    back: (
+      <>
+        <path fillRule="evenodd" d="M-6.5 -23a6.5 7 0 0 1 13 0V23a6.5 7 0 0 1 -13 0ZM0 -28A3.6 5 0 0 0 0 -18A3.6 5 0 0 0 0 -28ZM0 18A3.6 5 0 0 0 0 28A3.6 5 0 0 0 0 18Z" fill={ORANGE} {...line} />
+        <path d="M-3.4 -12V12M3.4 -12V12" stroke="#fff" strokeWidth={1} opacity={0.6} />
+        <path d="M-4.5 -13H4.5M-4.5 -10H4.5M-4.5 10H4.5M-4.5 13H4.5" stroke={INK} strokeWidth={1.2} />
+      </>
+    ),
+  },
+  // The rope runs through under a cam. The connector in the eye turns it, which lets the rope slip.
+  'lanyard-adjuster': {
+    front: (
+      <>
+        <path fillRule="evenodd" d="M-8 -11Q-8 -15 -4 -15H4Q8 -15 9.5 -10L18 -7.5a7.6 7.6 0 0 1 0 15L9.5 10Q8 15 4 15H-4Q-8 15 -8 11ZM20.6 0a4.6 4.6 0 1 0 -9.2 0a4.6 4.6 0 1 0 9.2 0Z" fill={AMBER} {...line} />
+        <path d="M-4.5 -9Q3 -10 6 -3Q7 4 0 9H-4.5Z" fill={STEEL_DARK} {...line} /><circle cx={0.5} cy={-1} r={2} fill={INK} />
+      </>
+    ),
+  },
+  'foot-loop': {
+    back: (
+      <>
+        <Tube d="M-2 -20L-14 14M2 -20L14 14" w={4.4} color={ORANGE} />
+        <Tube d="M0 -37a5 5.6 0 0 1 4 9L1 -22H-1L-4 -28a5 5.6 0 0 1 4 -9Z" w={2.6} color={ORANGE} />
+        <path d="M-4.5 -24H4.5L5.5 -14H-5.5Z" fill={ORANGE} {...line} /><path d="M-3 -21.5H3M-3.4 -17H3.4" stroke={INK} strokeWidth={1.2} />
+        <path d="M-17.5 13H17.5V18Q17.5 21 14 21H-14Q-17.5 21 -17.5 18Z" fill={STEEL_DARK} {...line} />
+      </>
+    ),
+  },
+  // Cloth round the rope, closed along its length.
+  'rope-protector': {
+    front: (
+      <>
+        <path d="M-7 -33Q0 -35.5 7 -33V33Q0 35.5 -7 33Z" fill={HARNESS} {...line} />
+        <path d="M2.5 -34V34" stroke={INK} strokeWidth={1.2} /><path d="M4.8 -30V31" stroke="#fff" strokeWidth={0.9} strokeDasharray="2.5 2.5" opacity={0.7} />
+        <path d="M-7 -28.5Q0 -31 7 -28.5M-7 28.5Q0 31 7 28.5" fill="none" stroke={INK} strokeWidth={1.1} />
+      </>
+    ),
+  },
+  'lever-grab': {
+    front: (
+      <>
+        <path fillRule="evenodd" d="M0 21C5 17 6 9 7 -1Q11 -4 17 -4a7 7 0 0 1 0 14Q11 11 8 18L4 24ZM21 3a4 4 0 1 0 -8 0a4 4 0 1 0 8 0Z" fill={STEEL} {...line} />
+        <path d="M-5 -28C-1 -30.5 4 -29 6 -24C8 -17 7 -10 8.5 -2V20Q8.5 25 3 25H-5Q-9.5 25 -9.5 20V2C-9.5 -7 -5.5 -10 -5.5 -18Z" fill={ORANGE} {...line} />
+        <path d="M0 -29C1 -19 3.5 -13 8 -7C7 -13 7.5 -19 6 -24C5 -27.5 3 -29 0 -29Z" fill={STEEL_DARK} {...line} />
+        <path d="M-9.5 13.5H8.5V20Q8.5 25 3 25H-5Q-9.5 25 -9.5 20Z" fill="#3a3f45" {...line} /><circle cx={-3} cy={19.5} r={3.2} fill={STEEL} {...line} />
+      </>
+    ),
+  },
+  // On the inner side of the boot, with a strap round the ankle and one under the foot.
+  'foot-ascender': {
+    back: <Tube d="M4 -7C12 -13 37 -13 38 -5" w={3.4} color={HARNESS} />,
+    front: (
+      <>
+        <Tube d="M3 14C7 31 35 31 38 -4" w={3.4} color={HARNESS} /><Tube d="M5 -2C14 5 38 3 38 -5" w={3.4} color={HARNESS} />
+        <path d="M-7 12H9L11 18H-5Z" fill={STEEL} {...line} />
+        <path d="M-8 -16H4Q8.5 -16 8.5 -11V13H-3L-8 4Z" fill={AMBER} {...line} />
+        <path d="M-5 -11L3 -8L5 -4L4 0L-2 -3Z" fill={INK} {...line} /><circle cx={-4.5} cy={-11} r={2} fill={STEEL} {...line} />
       </>
     ),
   },
