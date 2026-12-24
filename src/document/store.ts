@@ -18,6 +18,8 @@ export interface DocState {
   saving: 'saved' | 'saving' | 'failed'
   /** The language shown and edited: the original, or one of the translations. */
   lang: Lang
+  /** The id of the example that is only looked at: nothing changes it, and neither it nor its drawings are stored. */
+  viewing: string | null
 }
 
 let state: DocState | null = null
@@ -29,8 +31,8 @@ export const getDocState = () => state
 export const useDocStore = (): DocState | null => useSyncExternalStore(subscribe, () => state)
 export const setDocState = set
 
-export function openDoc(doc: Doc, lib: Library): void {
-  state = { history: startHistory(doc), lib, selected: null, panel: null, picking: null, saving: 'saved', lang: doc.languages[0] }
+export function openDoc(doc: Doc, lib: Library, viewing: string | null = null): void {
+  state = { history: startHistory(doc), lib, selected: null, panel: null, picking: null, saving: 'saved', lang: doc.languages[0], viewing }
   listeners.forEach((l) => l())
 }
 export const closeDoc = () => { state = null; listeners.forEach((l) => l()) }
@@ -39,7 +41,7 @@ export const refreshLibrary = (lib: Library) => set({ lib })
 
 /** Changes the document. Typing in one field with the same `key` is one undo step. An approved document becomes a draft. */
 export function editDoc(fn: (d: Doc) => Doc, key: string | null = null): void {
-  if (!state) return
+  if (!state || state.viewing) return
   const before = state.history.now
   const after = fn(before)
   if (after === before) return

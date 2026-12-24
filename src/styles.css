@@ -31,6 +31,11 @@ h2:first-child { margin-top: 0; }
 .topbar .title:hover { border-color: #56616c; }
 .topbar .title:focus { background: #fff; color: var(--ink); }
 .saved { flex: 1; color: #b4bec7; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* An example that is only looked at: its title, and the button that makes it the user's own. */
+.topbar .title.viewed { margin: 0; padding: 5px 8px; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.topbar .title.viewed:hover { border-color: transparent; }
+.topbar .keep { flex: none; background: #fff; color: var(--ink); font-weight: 600; }
+.topbar .keep:hover:not(:disabled) { background: #dfe5ea; }
 .saved.failed { color: #ffb4b1; font-weight: 600; white-space: normal; }
 .segments { display: flex; border: 1px solid #b9c1c8; border-radius: 6px; overflow: hidden; background: #fff; }
 .segments button { flex: 1; border: 0; border-radius: 0; background: transparent; padding: 4px 8px; }
@@ -93,6 +98,10 @@ h2:first-child { margin-top: 0; }
 
 .inspector, .sheet-options, .doc-panel { padding: 14px; background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; }
 .inspector { grid-area: inspector; }
+.studio.viewing:not(.compact) { grid-template: 'stage inspector' minmax(0, 1fr) 'steps steps' auto / minmax(0, 1fr) 320px; }
+.view-panel h3 { margin: 0 0 6px; font-size: 17px; }
+.view-panel p { margin: 0 0 14px; line-height: 1.5; white-space: pre-line; }
+fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .studio.loads:not(.compact) { grid-template: 'stage inspector' minmax(0, 1fr) 'steps steps' auto / minmax(0, 1fr) 320px; }
 .load-panel p { margin: 0 0 10px; font-size: 13px; color: var(--soft); }
 .load-panel .notice { padding: 8px 10px; border-left: 3px solid var(--ink); background: #fff; color: var(--ink); }
@@ -362,6 +371,7 @@ h2:first-child { margin-top: 0; }
 .changed { display: inline-block; margin-left: 2mm; padding: 0 1.5mm; border-radius: 1mm; background: #fff1c2; color: #6b5200; font-size: 8pt; font-weight: 600; vertical-align: middle; }
 
 .doc-studio { flex: 1; min-height: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr) 288px; }
+.doc-studio.viewing:not(.compact) { grid-template-columns: 248px minmax(0, 1fr); }
 .doc-studio .desk { min-width: 0; background: var(--ground); }
 .doc-outline { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 12px; background: var(--panel); border-right: 1px solid var(--line); }
 .doc-outline ol { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 3px; }
@@ -533,7 +543,7 @@ h2:first-child { margin-top: 0; }
   .sheet-view { display: block; overflow-y: auto; }
   .sheet-options { border-right: 0; border-bottom: 1px solid var(--line); }
   .sheet-options textarea { height: 6em; }
-  .desk { overflow: visible; padding: 12px; }
+  .sheet-view .desk { overflow: visible; padding: 12px; }
   .paper { box-shadow: 0 2px 10px #1d232933; }
 
   .designs { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; border-radius: 0; padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)); }

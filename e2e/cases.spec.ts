@@ -59,7 +59,7 @@ test('switches between generic and vendor versions from a pack, keeping the rope
   expect(await rope.getAttribute('d')).toBe(before)
 })
 
-test('opens examples as own copies, offline', async ({ page, context }) => {
+test('makes an example the user’s own, offline', async ({ page, context }) => {
   await page.goto('/')
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
   await context.setOffline(true)
@@ -77,6 +77,7 @@ test('opens examples as own copies, offline', async ({ page, context }) => {
   await expect(drawings).toHaveCount(1)
   await drawings.click()
   await expect(dialog).toBeHidden()
+  await page.getByRole('button', { name: 'Edit a copy' }).click()
   const title = page.getByRole('textbox', { name: 'Design title' })
   await expect(title).toHaveValue('Opening steps of a counterweight haul')
   await title.fill('My own haul')

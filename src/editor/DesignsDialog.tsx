@@ -1,6 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { DocExample } from '../cases/examples'
-import { copyOfBundle, newDoc, type Doc } from '../model/documents'
+import { newDoc, type Doc } from '../model/documents'
 import { importReport, planImport, resolveImport, type Choice, type ImportPlan } from '../model/exchange'
 import { FileError, knownIn, parseLibrary } from '../model/file-format'
 import { newDesign } from '../model/ops'
@@ -13,7 +12,7 @@ import { MyDesigns, findableDesign, when } from './MyDesigns'
 import { MyDocuments, findableDoc } from './MyDocuments'
 import { byHandbook, byName, docTitle, topicsOf } from './shelves'
 import type { Design } from '../model/types'
-import { importLibrary, listDesigns, listDocs, listVersions, loadDesign, loadKnown, loadLibrary, saveDesign, saveDoc, storeImport, type Version } from '../storage/db'
+import { listDesigns, listDocs, listVersions, loadDesign, loadKnown, loadLibrary, saveDesign, saveDoc, storeImport, type Version } from '../storage/db'
 import { getState, openDesign, say } from './store'
 
 const ExamplesList = lazy(() => import('./ExamplesList'))
@@ -22,6 +21,8 @@ export interface DesignsProps {
   onClose: () => void
   onOpen: (d: Design) => Promise<void>
   onOpenDoc: (d: Doc) => Promise<void>
+  /** Shows an example, by its id, without storing it or letting it be changed. */
+  onView: (id: string) => Promise<void>
   /** The open document, if any: it cannot be deleted. */
   currentDoc?: string
   tab?: Tab
@@ -29,7 +30,7 @@ export interface DesignsProps {
 type Tab = 'mine' | 'docs' | 'examples' | 'content'
 const TABS: Record<Tab, string> = { mine: 'My designs', docs: 'Documents', examples: 'Examples', content: 'Content' }
 
-export function DesignsDialog({ onClose, onOpen, onOpenDoc, currentDoc, tab: first = 'mine' }: DesignsProps) {
+export function DesignsDialog({ onClose, onOpen, onOpenDoc, onView, currentDoc, tab: first = 'mine' }: DesignsProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const file = useRef<HTMLInputElement>(null)
   const [designs, setDesigns] = useState<Design[] | null>(null)
@@ -56,12 +57,7 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, currentDoc, tab: fir
 
   const open = async (d: Design) => { await onOpen(d); onClose() }
   const openDoc = async (d: Doc) => { await onOpenDoc(d); onClose() }
-  // A document example becomes the user's own: the document, its chapters and its drawings, with new ids.
-  const openExample = async (x: DocExample) => {
-    const { lib, root } = copyOfBundle(x.lib, x.root)
-    await importLibrary(lib)
-    await openDoc(lib.docs.find((d) => d.id === root)!)
-  }
+  const view = async (id: string) => { await onView(id); onClose() }
   const importFile = async (f: File) => {
     try {
       const text = await f.text()
@@ -133,7 +129,7 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, currentDoc, tab: fir
         ? <div className="dialog-body"><Conflicts plan={pending} choices={choices} onChoose={(key, c) => setChoices((x) => ({ ...x, [key]: c }))} onImport={() => void finish(pending, choices)} onCancel={() => setPending(null)} /></div>
         : <>
             {tab === 'content' && <div className="dialog-body"><ContentList /></div>}
-            {tab === 'examples' && <Suspense fallback={<p className="hint">Loading examples…</p>}><ExamplesList query={query} onQuery={setQuery} onOpen={open} onOpenDoc={openExample} /></Suspense>}
+            {tab === 'examples' && <Suspense fallback={<p className="hint">Loading examples…</p>}><ExamplesList query={query} onQuery={setQuery} onOpen={view} /></Suspense>}
             {tab === 'mine' && designs && <MyDesigns designs={designs} docs={docs ?? []} topics={topics} known={known} versions={versions} query={query} words={words} onQuery={setQuery} current={current} onOpen={open} onChanged={refresh} />}
             {tab === 'docs' && docs && <MyDocuments docs={docs} topics={topics} known={known} query={query} words={words} onQuery={setQuery} current={currentDoc} onOpen={openDoc} onChanged={refresh} />}
             {searching && tab !== 'content' && counts[tab] === 0 && (

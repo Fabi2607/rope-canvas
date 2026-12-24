@@ -29,13 +29,15 @@ export interface State {
   section: { rope: string; index: number } | null
   /** Shown in another language than the design's own: its words are translated in the translation panel. */
   lang: Lang | null
+  /** The id of the example that is only looked at: nothing changes it and it is not stored, until the user makes it their own (`keepCopy`). */
+  viewing: string | null
 }
 
 const NONE: ReadonlySet<string> = new Set()
 const first = newDesign()
 let state: State = {
   history: startHistory(first), draft: null, stepId: first.steps[0].id, selected: NONE, tool: 'select', placing: null,
-  mode: 'draw', settled: true, panel: null, grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null, section: null, lang: null,
+  mode: 'draw', settled: true, panel: null, grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null, section: null, lang: null, viewing: null,
 }
 const listeners = new Set<() => void>()
 
@@ -57,13 +59,15 @@ function settle(history: History<Design>): Partial<State> {
   return { history, draft: null, stepId: step.id, selected: new Set([...state.selected].filter((id) => ids.has(id))) }
 }
 
-export const openDesign = (d: Design) => set({ history: startHistory(d), draft: null, stepId: d.steps[0].id, selected: NONE, tool: 'select', placing: null, panel: null, lang: null })
+export const openDesign = (d: Design, viewing: string | null = null) => set({ viewing, history: startHistory(d), draft: null, stepId: d.steps[0].id, selected: NONE, tool: 'select', placing: null, panel: null, lang: null })
 /** The language a design is shown in: the one chosen, or its own. */
 export const langOf = (s: State): Lang => s.lang ?? designOf(s).language ?? 'en'
 /** Translating: shown in a language other than its own. */
 export const translating = (s: State): boolean => langOf(s) !== (designOf(s).language ?? 'en')
 
+/** Every change of the design goes through here. */
 export function edit(fn: (d: Design) => Design, key: string | null = null): void {
+  if (state.viewing) return
   const now = fn(state.history.now)
   if (now === state.history.now) return
   set(settle(commit(state.history, { ...now, updated: Date.now() }, key)))
@@ -72,6 +76,12 @@ export const editItems = (fn: (items: Item[]) => Item[], key: string | null = nu
   edit((d) => updateStep(d, state.stepId, (s) => ({ ...s, items: fn(s.items) })), key)
 export const editItem = <T extends Item>(id: string, patch: Partial<T>, key: string | null = null) =>
   editItems((items) => items.map((i) => (i.id === id ? ({ ...i, ...patch } as Item) : i)), key)
+
+/** Makes the example that is looked at the user's own: from here on it can be changed, and is stored (see `App`). */
+export function keepCopy(): void {
+  set({ viewing: null, selected: NONE, panel: null, history: startHistory({ ...state.history.now, updated: Date.now() }) })
+  say('This copy is yours to change. It is in My designs.')
+}
 
 // Drags: every move recomputes from the committed design, the release commits once.
 export const previewItems = (fn: (items: Item[]) => Item[]) =>

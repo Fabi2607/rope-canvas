@@ -91,6 +91,7 @@ test('shows the forces in a notice', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Examples' }).click()
   await dialog.getByRole('searchbox').fill('tripod')
   await dialog.locator('.design').filter({ hasText: /Lowering from a tripod(?! on)/ }).first().click()
+  await page.getByRole('button', { name: 'Edit a copy' }).click()
   const paper = page.locator('.document'), forces = paper.locator('.forces')
   await expect(paper.locator('.method')).toBeVisible()
   await expect(forces).toHaveCount(0)

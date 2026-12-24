@@ -41,7 +41,7 @@ const distToSegment = (p: Vec, a: Vec, b: Vec) => {
 export function Canvas() {
   const s = useStore()
   const { view, tool, selected } = s
-  const drawn = stepOf(s).items, loading = s.mode === 'loads'
+  const drawn = stepOf(s).items, loading = s.mode === 'loads', still = loading || s.viewing
   // The load view shows the drawing as it hangs, and changes nothing in it.
   const loads = loading ? loadsIn(drawn) : null
   const items = loads?.settled && s.settled ? loads.items : drawn
@@ -203,7 +203,8 @@ export function Canvas() {
     if (tool === 'place') { place(s.placing!, p, e.shiftKey); return }
     if (tool === 'text') { addText(toGrid(p, e.altKey)); return }
     svg.current!.setPointerCapture(e.pointerId)
-    if (loading) {
+    if (still) {
+      if (!loading) { drag.current = { kind: 'tap', px: local(e), view, moved: false, act: () => undefined }; return }
       const id = (e.target as Element).closest<SVGElement>('[data-item]')?.dataset.item
       const item = items.find((i) => i.id === id && (i.type === 'gear' || i.type === 'rope'))
       drag.current = { kind: 'tap', px: local(e), view, moved: false, act: () => set({ selected: new Set(item ? [item.id] : []), ...(item && compact ? { panel: 'inspector' } : {}) }) }
@@ -359,7 +360,7 @@ export function Canvas() {
   }
 
   const onDoubleClick = (e: React.MouseEvent) => {
-    if (loading) return
+    if (still) return
     if (tool === 'rope' || tool === 'terrain') { finishPath(); return }
     const p = world(e)
     // The canvas captures the pointer on a press, so the event itself names the canvas and not what is under it.
@@ -396,7 +397,7 @@ export function Canvas() {
 
   const onDrop = (e: DragEvent) => {
     const kind = e.dataTransfer.getData(DRAG_TYPE)
-    if (!kind || loading) return
+    if (!kind || still) return
     e.preventDefault()
     place(kind, world(e))
   }
@@ -432,7 +433,7 @@ export function Canvas() {
       <g transform={`translate(${view.x} ${view.y}) scale(${view.z})`}>
         <g pointerEvents="none"><Scene items={translating(s) ? itemsIn(designOf(s), langOf(s), items) : items} layers={layers} />{created && <Scene items={[created]} />}</g>
 
-        {tool === 'select' && <g className="hits">{[...items].sort((a, b) => depth(a) - depth(b)).filter((i) => canEdit.has(i.id)).map((i) => <Hit key={i.id} item={i} items={items} px={hpx} />)}</g>}
+        {tool === 'select' && (loading || !s.viewing) && <g className="hits">{[...items].sort((a, b) => depth(a) - depth(b)).filter((i) => canEdit.has(i.id)).map((i) => <Hit key={i.id} item={i} items={items} px={hpx} />)}</g>}
 
         <g pointerEvents="none">
           {picked.length > 0 && (!single || loading) && picked.map((i) => { const b = itemBox(i, items); return b && <rect key={i.id} {...rect(b)} className="outline" strokeWidth={px} /> })}

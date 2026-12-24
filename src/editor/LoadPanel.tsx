@@ -48,7 +48,12 @@ export function LoadPanel() {
   const one = s.selected.size === 1 ? items.find((i) => s.selected.has(i.id)) : undefined
   return (
     <aside className="inspector load-panel" aria-label="Simulation">
-      {one?.type === 'gear' ? <GearLoads key={one.id} g={one} loads={loads} name={name(one.id)} /> : one?.type === 'rope' ? <RopeLoads key={one.id} r={one} loads={loads} name={name(one.id)} /> : <Overview loads={loads} name={name} items={items} />}
+      {one?.type === 'gear' || one?.type === 'rope' ? <>
+        <fieldset className="plain" disabled={!!s.viewing}>
+          {one.type === 'gear' ? <GearLoads key={one.id} g={one} loads={loads} name={name(one.id)} /> : <RopeLoads key={one.id} r={one} loads={loads} name={name(one.id)} />}
+        </fieldset>
+        <Back />
+      </> : <Overview loads={loads} name={name} items={items} />}
     </aside>
   )
 }
@@ -65,12 +70,12 @@ function pullWith(hand: Hand, items: Item[], pull?: number): void {
 
 /** What the pulls that were entered do, and what holds. */
 function Outcome({ loads, name, items }: { loads: Loads; name: (id: string) => string; items: Item[] }) {
-  const { pulls, moving, shifted, holding } = loads
+  const { pulls, moving, shifted, holding } = loads, { viewing } = useStore()
   const who = (h: Hand) => (h.gear ? name(h.gear) : `${name(h.rope)}, ${h.id.endsWith('/start') ? 'first' : 'last'} end`)
   if (!pulls.length && !moving.length && !holding.length) return null
   return (
     <div className="notice" role="status">
-      {pulls.map(({ hand, force }) => <p key={hand.id}><b>{who(hand)}: {force ? kN(force) : 'lets go'}</b> <button onClick={() => pullWith(hand, items)}>Hold instead</button></p>)}
+      {pulls.map(({ hand, force }) => <p key={hand.id}><b>{who(hand)}: {force ? kN(force) : 'lets go'}</b>{!viewing && <> <button onClick={() => pullWith(hand, items)}>Hold instead</button></>}</p>)}
       <p>{moving.length ? `${pulls.length ? '' : 'Nothing holds the system as it is. '}Loads set off, as the wide arrows show. They are shown once they speed up evenly.`
         : shifted ? 'Loads go a short way and rest again. They are shown there.' : 'The loads stay where they are.'}</p>
       {holding.length > 0 && <p>Held by a progress capture: {holding.map(name).join(', ')}.</p>}
@@ -79,7 +84,7 @@ function Outcome({ loads, name, items }: { loads: Loads; name: (id: string) => s
 }
 
 function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => string; items: Item[] }) {
-  const { settled } = useStore(), [help, setHelp] = useState(false)
+  const { settled, viewing } = useStore(), [help, setHelp] = useState(false)
   const ropes = [...new Set(loads.runs.map((r) => r.rope))].map((id) => { const runs = loads.runs.filter((r) => r.rope === id); return { id, most: runs.reduce((a, b) => (b.tension > a.tension ? b : a)) } })
   const what = { gear: '', end: ', held end', edge: ', over the edge' }
   return (
@@ -109,7 +114,7 @@ function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => 
           <tbody>{ropes.map(({ id, most }) => <tr key={id}><td><Pick id={id}>{name(id)}</Pick></td><td>{kN(most.tension)}</td><td>{most.stretch.toFixed(1)} %</td></tr>)}</tbody>
         </table>}
       </>}
-      <p>Click a person, a load, an anchor or a rope to change its weight, stretch or tension.</p>
+      <p>{viewing ? 'Click a person, a load, an anchor or a rope to see its weight, stretch or tension. To try other values, edit a copy.' : 'Click a person, a load, an anchor or a rope to change its weight, stretch or tension.'}</p>
       <details>
         <summary>What is left out</summary>
         <LeftOut />
@@ -151,7 +156,6 @@ function GearLoads({ g, loads, name }: { g: Gear; loads: Loads; name: string }) 
       {canGrip(g) && g.kind !== 'pulley-capture' && <label className="check"><input type="checkbox" checked={grips(g)} onChange={(e) => change(g, { grip: e.target.checked }, 'grip')} />Holds the rope that runs through it</label>}
       {(canGrip(g) || g.kind === 'edge-roller') && !grips(g) && <Amount label="Efficiency at half a turn" unit="%" value={g.load?.efficiency} usual={String(efficiencyOf({ ...g, load: undefined }))} limits={LOAD_LIMITS.efficiency} onChange={(efficiency) => change(g, { efficiency }, 'efficiency')} />}
       {category === 'Descenders' && grips(g) && <p>It holds the rope as if the brake strand were held firmly.</p>}
-      <Back />
     </>
   )
 }
@@ -188,7 +192,6 @@ function RopeLoads({ r, loads, name }: { r: Rope; loads: Loads; name: string }) 
       <Amount label="Line tension before loading" unit="kN" value={load.tension} usual="0" limits={LOAD_LIMITS.tension} onChange={(v) => change(r, { tension: v || undefined }, 'tension')} />
       <Amount label="Real length" unit="m" value={load.length} usual="not set" limits={LOAD_LIMITS.length} onChange={(v) => change(r, { length: v }, 'length')} />
       {tip('start')}{tip('end')}
-      <Back />
     </>
   )
 }

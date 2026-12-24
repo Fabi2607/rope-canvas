@@ -23,14 +23,14 @@ export function Steps() {
           <span><b>{i + 1}</b>{step.title || 'Untitled step'}</span>
         </button>
       ))}
-      <div className="step-tools">
+      {!s.viewing && <div className="step-tools">
         <button className="primary" onClick={addStep} title="The new step starts as a copy of this one">Add step</button>
         <div>
           <button onClick={() => edit((x) => moveStep(x, s.stepId, -1))} disabled={at <= 0} aria-label="Move step earlier" title="Move step earlier">←</button>
           <button onClick={() => edit((x) => moveStep(x, s.stepId, 1))} disabled={at === d.steps.length - 1} aria-label="Move step later" title="Move step later">→</button>
           <button onClick={() => edit((x) => removeStep(x, s.stepId))} disabled={d.steps.length < 2}>Delete</button>
         </div>
-      </div>
+      </div>}
     </nav>
   )
 }
