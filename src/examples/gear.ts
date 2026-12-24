@@ -175,12 +175,38 @@ function loads(): Design {
   const hung = (kind: string, port: string, connector: string) => (x: number, id: string): Item[] => hangs(x, id, kind, connector, port)
   const worn = (kind: string, ports: [string, string][]) => (x: number, id: string): Item[] => { const g = gear(`gear${id}`, kind, x, 60); return [g, ...ports.map(([q, c], n) => seat(`hold${id}-${n}`, c, 'bottom', portOf(g, q)))] }
   const lying = (kind: string, clips: [port: string, connector: string, end: 'top' | 'bottom', rot: number][], y = 0) => (x: number, id: string): Item[] => { const g = gear(`gear${id}`, kind, x, y); return [g, ...clips.map(([q, c, end, rot], n) => seat(`hold${id}-${n}`, c, end, portOf(g, q), { rot }))] }
+  const together = (): Item[] => {
+    const top = seat('top', 'carabiner-lock', 'top', v(0, 0)), device = gear('device', 'descender', 0, 168, { rot: 180, scale: 0.9 }), clip = seat('clip', 'carabiner-pear', 'top', portOf(device, 'eye'))
+    const rescuer = gear('rescuer', 'rescuer-hanging', -50, 324), patient = gear('patient', 'patient-triangle', 44, 352, { flip: true }), sling = { weight: 'tape', color: ORANGE, start: 'sewn-loop', end: 'sewn-loop' } as const
+    return [
+      terrain('roof', 'rock', [[-110, -62], [110, -62], [106, -14], [44, -7], [-36, -11], [-106, -15]]), bolt(0, ''), top, device, clip, rescuer, patient,
+      rope('main', [on(top, 'bottom'), on(device, 'cam'), at(-92, 250), at(-96, 420)], { start: 'eight-loop', color: BLUE }),
+      rope('to-rescuer', [on(clip, 'bottom'), on(rescuer, 'harness')], { ...sling, color: '#d4252a' }), rope('to-patient', [on(clip, 'bottom'), on(patient, 'eye')], sling),
+      text('patient-name', 74, 300, 'Patient', { size: 11, bold: true }), text('rescuer-name', -150, 300, 'Rescuer', { size: 11, bold: true }),
+    ]
+  }
+  const onLine = (): Item[] => {
+    const litter = gear('litter', 'stretcher-tyrolean', 0, 150)
+    const side = (n: string, port: string): Item[] => { const c = seat(`clip-${n}`, 'carabiner-lock', 'bottom', portOf(litter, port)); return [seat(`wheel-${n}`, 'pulley', 'eye', portOf(c, 'top'), { rot: 180 }), c] }
+    const all = [...side('head', 'hanger-head'), ...side('foot', 'hanger-foot')], wheels = all.filter((i): i is Gear => i.type === 'gear' && i.kind === 'pulley'), y = portOf(wheels[0], 'wheel').y - 6
+    const end = (n: string, s: 1 | -1): Item[] => [terrain(`wall-${n}`, 'rock', [[s * 272, y - 70], [s * 340, y - 74], [s * 344, y + 190], [s * 278, y + 186]]), seat(`bolt-${n}`, 'hanger', 'eye', v(s * 268, y), { rot: s * 90 }), seat(`end-${n}`, 'carabiner-lock', 'top', v(s * 268, y), { rot: s * 90 })]
+    const left = end('left', -1), right = end('right', 1)
+    return [...left, ...right, ...all, litter, rope('line', [on(left[2] as Gear, 'bottom'), on(wheels[0], 'wheel'), on(wheels[1], 'wheel'), on(right[2] as Gear, 'bottom')], { start: 'eight-loop', end: 'eight-loop' })]
+  }
   return design('People and loads on a carabiner', [
     step('Harnesses', row(120, 152, [['Standing', worn('rescuer-standing', [['harness', 'carabiner-lock']])], ['Hauling', worn('rescuer-hauling', [['harness', 'carabiner']])], ['On rope, hips', worn('rescuer-hanging', [['harness', 'maillon']])], ['On rope, chest', worn('rescuer-hanging', [['chest', 'carabiner-d']])]], null), 'A carabiner is clipped into the ring of the harness, at the hips or at the chest.'),
     step('Stretchers', [
       ...row(230, 60, [['With a bridle', lying('stretcher', [['master', 'carabiner-pear', 'bottom', 0]])], ['Without a bridle', lying('stretcher-plain', [['head', 'carabiner-lock', 'bottom', -90], ['side', 'carabiner', 'bottom', 0], ['foot', 'carabiner-lock', 'bottom', 90]])]], null),
       ...row(230, 350, [['Upright', lying('stretcher-vertical', [['head', 'carabiner-lock', 'bottom', 0]], 236)], ['Inclined', lying('stretcher-inclined', [['master', 'carabiner-d', 'bottom', 0]], 258)]], null).map((i) => ({ ...i, id: `low-${i.id}` })),
     ], 'A bridle brings its legs together in one ring. A stretcher without one has rings at both ends and at the side.'),
+    step('Patients', row(140, 128, [['Rescue triangle', hung('patient-triangle', 'eye', 'carabiner-lock')], ['Rescue sling', hung('patient-sling', 'eye', 'carabiner-lock')], ['Rescue bag', hung('rescue-bag', 'master', 'carabiner-pear')]]).map((i) => (i.type === 'text' ? { ...i, y: i.y + 100 } : i)), 'The triangle is a seat of cloth, closed in front of the chest. The sling lies under the arms. In the bag the patient lies, and its straps meet in one ring.'),
+    step('Rescuer and patient on one rope', together(), 'Both hang from the carabiner of the descender, each on their own lanyard. The descender carries the weight of two people.'),
+    step('Stretcher on a line', onLine(), 'Each hanger is linked to a pulley of its own, so the stretcher hangs level between the anchors of the line.'),
+    step('From above, and on snow', [
+      ...row(310, 60, [['Lashed patient', lying('stretcher-top', [['head', 'carabiner-lock', 'bottom', -90], ['foot', 'carabiner', 'bottom', 90]])], ['Rescue sled', lying('sled', [['head', 'carabiner-lock', 'bottom', -90], ['foot', 'carabiner', 'bottom', 90]])]], null),
+      ...row(190, 170, [['Spineboard', lying('spineboard', [], 120)], ['Scoop stretcher', lying('scoop-stretcher', [], 120)], ['Vacuum mattress', lying('vacuum-mattress', [], 120)]], null).map((i) => ({ ...i, id: `low-${i.id}` })),
+    ], 'The lashing runs across the patient from side to side of the stretcher.'),
+    step('Sitting, lying and crawling', row(170, 60, [['Sitting', lying('person-sitting', [['harness', 'carabiner-lock', 'bottom', 60]])], ['Lying', lying('person-lying', [['harness', 'carabiner-lock', 'bottom', 0]])], ['Crawling', lying('person-crawling', [['harness', 'carabiner-lock', 'bottom', 0]])]], null), 'Each has a ring at the harness to clip into.'),
     step('Load and bag', row(90, 124, [['Load', hung('load', 'eye', 'carabiner-lock')], ['Rope bag', hung('bag', 'eye', 'carabiner')]]), 'A bag hangs by its handle, a load by its ring.'),
   ])
 }

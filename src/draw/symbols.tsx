@@ -535,15 +535,138 @@ export const ART: Record<string, Art> = {
     front: <Grip x={16} y={-62} />,
   },
   stretcher: {
-    back: <><path d="M-60 -10L0 -66L60 -10M-24 -11L0 -66L24 -11" fill="none" stroke={INK} strokeWidth={3} /><path d="M-60 -10L0 -66L60 -10M-24 -11L0 -66L24 -11" fill="none" stroke={AMBER} strokeWidth={1.4} /><Litter /><circle cy={-66} r={4.4} fill="#fff" {...line} /></>,
+    back: <><path d="M-60 -10L0 -66L60 -10M-24 -11L0 -66L24 -11" fill="none" stroke={INK} strokeWidth={3} /><path d="M-60 -10L0 -66L60 -10M-24 -11L0 -66L24 -11" fill="none" stroke={AMBER} strokeWidth={1.4} /><Litter /><Ring y={-66} /></>,
   },
   'stretcher-plain': { back: <><Litter /><Ring x={40} y={-15} /></> },
   'stretcher-vertical': { back: <g transform="rotate(90)"><Litter /></g> },
   'stretcher-inclined': {
     back: (() => {
       const { master: m, headLeg: h, footLeg: f } = INCLINED, legs = `M${h.x} ${h.y}L${m.x} ${m.y}L${f.x} ${f.y}`
-      return <><path d={legs} fill="none" stroke={INK} strokeWidth={3} /><path d={legs} fill="none" stroke={AMBER} strokeWidth={1.4} /><g transform={`rotate(${INCLINED.angle})`}><Litter /></g><circle cx={m.x} cy={m.y} r={4.4} fill="#fff" {...line} /></>
+      return <><path d={legs} fill="none" stroke={INK} strokeWidth={3} /><path d={legs} fill="none" stroke={AMBER} strokeWidth={1.4} /><g transform={`rotate(${INCLINED.angle})`}><Litter /></g><Ring x={m.x} y={m.y} /></>
     })(),
+  },
+  'stretcher-tyrolean': {
+    back: (
+      <>
+        {[-46, 46].map((x) => { const d = `M${x - 17} -10L${x} -58L${x + 17} -10`; return <g key={x} fill="none"><path d={d} stroke={INK} strokeWidth={5} /><path d={d} stroke={ORANGE} strokeWidth={2.6} /></g> })}
+        <Litter />{[-46, 46].map((x) => <Ring key={x} x={x} y={-58} />)}
+      </>
+    ),
+  },
+  'stretcher-top': {
+    back: (
+      <>
+        <path d="M-78 0C-78 -19 -68 -24.5 -54 -24.5H54C68 -24.5 78 -17 78 0C78 17 68 24.5 54 24.5H-54C-68 24.5 -78 19 -78 0Z" fill={RED} {...line} />
+        <path d="M-71 0C-71 -14 -63 -19 -52 -19H52C64 -19 71 -13 71 0C71 13 64 19 52 19H-52C-63 19 -71 14 -71 0Z" fill="#e4e7ea" {...line} />
+        <path d="M-40 -13Q-30 -17 -16 -14L40 -11Q58 -10 60 -4V4Q58 10 40 11L-16 14Q-30 17 -40 13Q-44 0 -40 -13Z" fill="#8f979f" {...line} />
+        <circle cx={-52} r={9.5} fill="#f1d3bb" {...line} /><path d="M-50 -10.5a10.5 10.5 0 1 0 0 21Q-54 0 -50 -10.5Z" fill="#fff" {...line} />
+        <path d="M-38 -21L-14 21L10 -21L34 21L56 -21M-38 21L-14 -21L10 21L34 -21L56 21" fill="none" stroke={INK} strokeWidth={4.4} strokeLinejoin="round" /><path d="M-38 -21L-14 21L10 -21L34 21L56 -21M-38 21L-14 -21L10 21L34 -21L56 21" fill="none" stroke={AMBER} strokeWidth={2.4} strokeLinejoin="round" />
+        <Ring x={-76} y={0} /><Ring x={76} y={0} />
+      </>
+    ),
+  },
+  sled: {
+    back: (
+      <>
+        <Tube d="M-66 -4L-100 -17" w={3.6} /><Tube d="M66 -4L100 -17" w={3.6} />
+        <path d="M-50 -6Q-46 -17 -30 -16L30 -15Q50 -15 56 -4Z" fill="#8f979f" {...line} />
+        <circle cx={-54} cy={-11} r={8} fill="#f1d3bb" {...line} /><path d="M-52 -20a9 9 0 1 0 -5 17Q-59 -12 -52 -20Z" fill="#fff" {...line} />
+        <path d="M-73 -7H73L64 11Q61 16 54 16H-54Q-61 16 -64 11Z" fill={STEEL} {...line} /><path d="M-66 7H66" stroke={STEEL_DARK} strokeWidth={1.6} />
+        {[-28, 2, 32].map((x) => <path key={x} d={`M${x} -16V-7`} stroke={ORANGE} strokeWidth={4.5} />)}
+        <Ring x={-73} y={3} /><Ring x={73} y={3} />
+      </>
+    ),
+  },
+  'rescue-bag': {
+    back: (
+      <>
+        {['M0 -62L-40 -8', 'M0 -62L2 -8', 'M0 -62L44 -6'].map((d) => <g key={d}><path d={d} stroke={INK} strokeWidth={5} /><path d={d} stroke={HARNESS} strokeWidth={2.6} /></g>)}
+        <Head x={-59} y={-1} tilt={-90} />
+        <path d="M-46 -13Q-20 -18 8 -15L50 -11Q64 -9 65 2Q65 14 50 15H-44Q-54 14 -54 1Q-54 -11 -46 -13Z" fill={ORANGE} {...line} />
+        <path d="M-40 -14Q-34 0 -40 15M2 -15Q8 0 2 15M44 -12Q49 1 44 15" fill="none" stroke={HARNESS} strokeWidth={3.4} /><path d="M-50 5H62" stroke={INK} strokeWidth={1} strokeDasharray="3 2.5" />
+        <Ring y={-62} />
+      </>
+    ),
+  },
+  // A cloth round the hips, whose three corners meet in front of the chest.
+  'patient-triangle': {
+    back: (
+      <>
+        <Limb d="M-4 2L23 -2L25 28L33 32" w={11} /><Limb d="M-4 -2L26 -7L31 23L38 26" w={11} />
+        <Limb d="M-8 -42L-3 -4" w={20} /><Head x={-3} y={-61} tilt={8} />
+        <path d="M-19 -31L-15 3Q-11 10 1 9L13 3L15 -33L9 -37Z" fill={ORANGE} {...line} /><path d="M-18 -26L13 -34M-14 5L13 -34" fill="none" stroke={INK} strokeWidth={1.1} />
+        <Limb d="M-9 -43L-6 -24L14 -12" w={8} /><Ring x={13} y={-34} />
+      </>
+    ),
+  },
+  'patient-sling': {
+    back: (
+      <>
+        <Tube d="M-11 -38L0 -91L11 -38" w={3.6} color={ORANGE} />
+        <Limb d="M-4 -4L-7 32L-9 64L-2 68" w={11} /><Limb d="M4 -4L6 32L7 64L15 67" w={11} />
+        <Limb d="M0 -44V-8" w={20} /><Head x={0} y={-62} tilt={6} />
+        <Tube d="M-11 -36Q0 -29 11 -36" w={4.6} color={ORANGE} />
+        <Limb d="M-10 -45L-14 -24L-12 -2" w={8} /><Limb d="M10 -45L15 -24L16 -2" w={8} /><Ring x={0} y={-96} />
+      </>
+    ),
+  },
+  'person-sitting': {
+    back: (
+      <>
+        <Limb d="M-12 4L18 3L42 9" w={11} /><Limb d="M-12 2L16 -18L28 8L38 9" w={11} />
+        <Limb d="M-14 -38L-12 -2" w={20} /><Head x={-13} y={-58} />
+        <Limb d="M-16 -40L-6 -20L14 -14" w={8} /><Belt d="M-22 -4L-3 -5M-15 7Q-6 4 -4 -4" /><Ring x={-3} y={-4} color={HARNESS} />
+      </>
+    ),
+  },
+  'person-lying': {
+    back: (
+      <>
+        <Limb d="M4 5L40 6L74 8" w={11} /><Limb d="M4 3L32 -13L50 9L60 9" w={11} />
+        <Limb d="M-30 2L4 4" w={20} /><Head x={-48} y={0} tilt={-90} />
+        <Limb d="M-30 -4L-14 6L2 -8" w={8} /><Belt d="M7 -6V13" /><Ring x={7} y={-4} color={HARNESS} />
+      </>
+    ),
+  },
+  'person-crawling': {
+    back: (
+      <>
+        <Limb d="M-28 -16L-4 8L-32 16" w={11} /><Limb d="M10 -22L32 -4L36 15L45 16" w={8} />
+        <Limb d="M-30 -14L-28 14L-56 17" w={11} /><Limb d="M-28 -18L8 -24" w={20} />
+        <Head x={29} y={-32} tilt={18} /><Limb d="M8 -20L14 0L10 16L20 17" w={8} />
+        <Belt d="M-18 -30L-20 -10M-36 -8L-20 -10" /><Ring x={-20} y={-10} color={HARNESS} />
+      </>
+    ),
+  },
+  spineboard: {
+    back: (
+      <>
+        <path d="M-66 -13Q-76 -12 -78 -4V4Q-76 12 -66 13L-40 18H40L70 11Q78 9 78 0Q78 -9 70 -11L40 -18H-40Z" fill={AMBER} {...line} />
+        {[-56, -30, -4, 22, 48].flatMap((x) => [-1, 1].map((s) => <rect key={`${x} ${s}`} x={x - 6} y={s * (Math.abs(x) > 40 ? 8.5 : 12.5) - 1.8} width={12} height={3.6} rx={1.8} fill="#fff" {...line} strokeWidth={1.2} />))}
+        <path d="M-46 0H60" stroke={INK} strokeWidth={1} opacity={0.5} />
+      </>
+    ),
+  },
+  // Two halves, which come apart along the middle.
+  'scoop-stretcher': {
+    back: (
+      <>
+        <Tube d="M-70 -14Q-77 -13 -77 -5V5Q-77 13 -70 14H66Q77 12 77 5V-5Q77 -12 66 -14Z" w={3} />
+        {[-1, 1].map((s) => <path key={s} d={`M-60 ${s * 13}L-54 ${s * 2.5}H52L60 ${s * 11}V${s * 14}H-60Z`} fill={STEEL} {...line} />)}
+        {[-36, -8, 20].flatMap((x) => [-1, 1].map((s) => <rect key={`${x} ${s}`} x={x - 8} y={s * 8.4 - 2} width={16} height={4} rx={2} fill="#fff" {...line} strokeWidth={1.2} />))}
+        <circle cx={-77} r={3.4} fill={RED} {...line} /><circle cx={77} r={3.4} fill={RED} {...line} />
+      </>
+    ),
+  },
+  'vacuum-mattress': {
+    back: (
+      <>
+        <path d="M-66 -22H66Q78 -22 78 -10V10Q78 22 66 22H-66Q-78 22 -78 10V-10Q-78 -22 -66 -22Z" fill={HARNESS} {...line} />
+        <path d="M-52 -21V21M-26 -21V21M0 -21V21M26 -21V21M52 -21V21" stroke="#fff" strokeWidth={1.2} strokeDasharray="3 3" opacity={0.6} />
+        {[-39, -13, 13, 39].map((x) => <path key={x} d={`M${x} -22V22`} stroke={ORANGE} strokeWidth={4} />)}
+        <circle cx={66} cy={-13} r={3.6} fill={INK} /><circle cx={66} cy={-13} r={1.5} fill={STEEL} />
+      </>
+    ),
   },
   load: {
     back: <><path d="M-12 -12H12L20 20H-20Z" fill="#59616a" {...line} /><circle cy={-21} r={6} fill="#fff" {...line} strokeWidth={3} /></>,
