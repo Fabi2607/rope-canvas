@@ -17,7 +17,7 @@ test('the public build works without products and shows a generic symbol instead
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/')
   const library = page.getByRole('complementary', { name: 'Symbol library' })
-  await expect(library.getByRole('button', { name: 'Bobbin descender' })).toBeVisible()
+  await expect(library.getByRole('button', { name: 'Bobbin descender', exact: true })).toBeVisible()
   await expect(library.getByLabel('Version')).toHaveCount(0)
 
   const design = newDesign('With a product')

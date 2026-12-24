@@ -128,6 +128,38 @@ export function connectedGear(items: Item[], start: string): Set<string> {
   return seen
 }
 
+/**
+ * Changes gear into another version, whose ports may lie elsewhere. The port it is held by stays where it is, so it
+ * stays clipped in: the one towards an anchor, or else the uppermost. What is joined to its other ports goes with them.
+ * Gear on its own keeps its eye in place.
+ */
+export function changeVersion(items: Item[], id: string, to: { kind: string; model?: string }): Item[] {
+  const old = items.find((i): i is Gear => i.id === id && i.type === 'gear')
+  if (!old) return items
+  const others = items.filter((i) => i.id !== id), gear = others.filter((i): i is Gear => i.type === 'gear')
+  const joined = gearPorts(old).flatMap((port) => {
+    const on = gear.filter((g) => gearPorts(g).some((p) => dist(p, port) < joinReach(p, port)))
+    if (!on.length) return []
+    const group = new Set(on.flatMap((g) => [...connectedGear(others, g.id)]))
+    return [{ port, group, firm: gear.some((g) => group.has(g.id) && gearType(g.kind)?.category === 'Anchors') }]
+  }).sort((a, b) => Number(b.firm) - Number(a.firm) || a.port.y - b.port.y)
+  const known = gearType(old.kind)?.ports.find((p) => p.hole || p.bar), held = joined[0]?.port ?? gearPorts(old).find((p) => p.id === known?.id)
+  const turned: Gear = { ...old, model: undefined, ...to }, place = (g: Gear, port: string) => gearPorts(g).find((p) => p.id === port)
+  const there = held && place(turned, held.id), by = held && there ? sub(held, there) : { x: 0, y: 0 }
+  const now: Gear = { ...turned, x: old.x + by.x, y: old.y + by.y }
+  const moves = new Map<string, Vec>()
+  for (const { port, group } of joined.slice(1)) {
+    const p = place(now, port.id)
+    // What also hangs from the port that stays cannot follow.
+    if (p) for (const g of group) if (!joined[0].group.has(g) && !moves.has(g)) moves.set(g, sub(p, port))
+  }
+  return items.map((i) => {
+    if (i.id === id) return now
+    const d = moves.get(i.id)
+    return d && i.type === 'gear' ? { ...i, x: i.x + d.x, y: i.y + d.y } : i
+  })
+}
+
 export function rotateItems(items: Item[], ids: ReadonlySet<string>, center: Vec, deg: number): Item[] {
   const turn = (p: Vec) => add(center, rotate(sub(p, center), deg))
   return items.map((i) => (ids.has(i.id) && i.type === 'gear' ? { ...i, ...turn(i), rot: (((i.rot + deg) % 360) + 360) % 360 } : i))

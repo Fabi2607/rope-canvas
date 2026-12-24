@@ -1,4 +1,4 @@
-import { gearType, loopedShape, searchCatalog, type Discipline, type GearType, type Port } from './catalog'
+import { CATALOG, gearType, loopedShape, searchCatalog, type Discipline, type GearType, type Port } from './catalog'
 import type { Way } from './reeve'
 import { fromLabel } from './stretch'
 import type { Rope, Vec } from './types'
@@ -66,9 +66,14 @@ interface Versioned { kind: string; model?: string; loops?: Record<string, Vec> 
 /** The product of an item, or undefined for generic and unknown ones. */
 export const productOf = (g: Versioned): Product | undefined => {
   const p = g.model ? byId.get(g.model) : undefined
-  return p?.kind === g.kind ? p : undefined
+  return p && (p.kind === g.kind || gearType(p.kind)?.formOf === g.kind) ? p : undefined
 }
 export const productsFor = (kind: string): Product[] => PRODUCTS.filter((p) => p.kind === kind)
+/** All that a placed item can change into without losing a rope: each form of its symbol, and then the products of all of them. */
+export const versionsOf = (g: Versioned): { key: string; name: string }[] => {
+  const root = gearType(g.kind)?.formOf ?? g.kind, forms = CATALOG.filter((t) => t.kind === root || t.formOf === root)
+  return [...forms.map((t) => ({ key: t.kind, name: `Generic ${t.name.toLowerCase()}` })), ...forms.flatMap((t) => productsFor(t.kind)).map((p) => ({ key: p.id, name: `${p.brand} ${p.name}` }))]
+}
 /** Size and ports of an item in its chosen version. */
 export const shapeOf = (g: Versioned): Pick<GearType, 'box' | 'ports'> | undefined => productOf(g) ?? (g.loops ? loopedShape(g.kind, g.loops) : gearType(g.kind))
 export const gearName = (g: Versioned): string => {

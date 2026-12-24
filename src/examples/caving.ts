@@ -25,11 +25,11 @@ function lineStart(p: Vec): { items: Item[]; line: Rope['nodes'][0] } {
   const [first, second] = [anchor('start1', p), anchor('start2', v(p.x + 106, p.y - 4))], fly = knotIn('start-knot', 'butterfly', second[1])
   return { items: [...first, ...second, fly, rope('start-rope', [on(first[1], 'bottom', v(0, 4)), on(fly, 'line1')], { start: 'eight-loop', color: BLUE })], line: on(fly, 'line2') }
 }
-/** A person on the rope at this height, with a bobbin at the harness. The rope goes through both wheels. */
+/** A person on the rope at this height, with a bobbin at the harness. The rope goes under the lower pulley and over the upper one. */
 function goingDown(x: number, y: number): { gear: Gear[]; person: Gear; nodes: Rope['nodes'] } {
-  const device = seat('device', 'bobbin', 'upper', v(x, y), { scale: 0.65 }), link = seat('harness-link', 'maillon-half', 'top', portOf(device, 'eye'), { scale: 0.5 })
+  const device = seat('device', 'bobbin', 'eye', v(x, y + 26), { scale: 0.65 }), link = seat('harness-link', 'maillon-half', 'top', portOf(device, 'eye'), { scale: 0.5 })
   const person = seat('person', 'rescuer-hanging', 'harness', portOf(link, 'bottom'))
-  return { gear: [person, link, device], person, nodes: [on(device, 'upper'), on(device, 'lower')] }
+  return { gear: [person, link, device], person, nodes: [on(device, 'lower'), on(device, 'upper')] }
 }
 /** A lanyard from a harness to a carabiner whose top is at a point. */
 function lanyard(id: string, person: Gear, p: Vec, slack: Vec, rot = 0): { clip: Gear; cord: Rope } {
@@ -158,8 +158,8 @@ export function stagedHaul(): Design {
   const waiting = (n: number, s: Station, end: number) => haul(n, s, [at(s.inner, end)], below(s, s === three ? 500 : s.y + 500))
   /** The bobbin at the harness of somebody who has changed over from the ascender. The strand runs down past the controller. */
   const bobbin = (n: number, s: Station, person: Gear) => {
-    const link = seat(`s${n}-link`, 'maillon-half', 'bottom', portOf(person, 'harness'), { scale: 0.5 }), device = seat(`s${n}-bobbin`, 'bobbin', 'eye', portOf(link, 'top'), { scale: 0.65 })
-    return { on: [at(s.outer, portOf(s.controller, 'hand').y), on(device, 'upper'), on(device, 'lower')], all: [link, device] as Item[] }
+    const link = seat(`s${n}-link`, 'maillon-half', 'bottom', portOf(person, 'harness'), { scale: 0.5 }), device = seat(`s${n}-bobbin`, 'bobbin-braking', 'eye', portOf(link, 'top'), { scale: 0.65 })
+    return { on: [at(s.outer, portOf(s.controller, 'hand').y), on(device, 'lower'), on(device, 'upper')], all: [link, device] as Item[] }
   }
   /** The counterweight of a station, hanging from the nearer anchor of the station below. */
   const attached = (n: number, s: Station, to: Station, harness: Vec) => {

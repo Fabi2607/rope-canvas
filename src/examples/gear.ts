@@ -101,11 +101,11 @@ function devices(): Design {
     const top = seat(`clip${id}`, 'carabiner-lock', 'top', v(x, 0)), g = gear(`gear${id}`, kind, x, 172)
     return [bolt(x, id), top, g, holds(g, id, 'eye', connector), rope(`rope${id}`, [on(top, 'bottom'), on(g, port), at(x + 36, 290)], { start: 'eight-loop', color: BLUE })]
   }
-  const abseiling = (kind: string, port: string) => (x: number, id: string): Item[] => {
+  const abseiling = (kind: string, ...ports: string[]) => (x: number, id: string): Item[] => {
     const top = seat(`clip${id}`, 'carabiner-lock', 'top', v(x, 0)), person = gear(`person${id}`, 'rescuer-hanging', x - 10, 262)
     // Smaller than elsewhere, so that the device fits the person.
     const link = seat(`hold${id}`, 'carabiner-pear', 'bottom', portOf(person, 'harness'), { scale: 0.45 }), g = seat(`gear${id}`, kind, 'eye', portOf(link, 'top'), { scale: 0.6 })
-    return [bolt(x, id), top, person, link, g, rope(`rope${id}`, [on(top, 'bottom'), on(g, port), at(x + 48, 360)], { start: 'eight-loop', color: BLUE })]
+    return [bolt(x, id), top, person, link, g, rope(`rope${id}`, [on(top, 'bottom'), ...ports.map((port) => on(g, port)), at(x + 48, 360)], { start: 'eight-loop', color: BLUE })]
   }
   return design('Descenders on a carabiner', [
     step('Descenders', row(84, 142, [
@@ -125,6 +125,7 @@ function devices(): Design {
     }]]), 'The rope comes through the window from behind, goes round the neck and through the window again, and then round the arm with the brake horns. More turns round the arm brake more, until they hold the rope. The horns are on the right, and the uppermost eye stays free.'),
     step('Rope in the device', row(130, 314, [['Figure-eight', threaded('figure-eight', 'ring', 'carabiner-pear')], ['Belay plate', threaded('belay-plate', 'slot', 'carabiner-pear')]]), 'Figure-eight: a loop of rope goes through the large ring and over the small one, so that it lies round the neck.\nBelay plate: a loop of rope goes through the slot, and the carabiner goes through the loop and the wire of the plate.\nThe brake strand leaves over the edge of the device.'),
     step('Going down a rope', row(150, 384, [['Figure-eight', abseiling('figure-eight', 'ring')], ['Belay plate', abseiling('belay-plate', 'slot')]]), 'The carabiner connects the device to the harness. The hand on the brake strand below the device controls the speed.'),
+    step('Going down with a bobbin', row(150, 384, [['Bobbin', abseiling('bobbin', 'lower', 'upper')], ['Self-braking', abseiling('bobbin-braking', 'lower', 'upper')]]), 'The rope goes under the lower pulley and over the upper one. The self-braking bobbin has a handle: when it is let go, a cam presses the rope against the upper pulley.'),
   ])
 }
 

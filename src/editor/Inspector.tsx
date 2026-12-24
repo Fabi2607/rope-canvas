@@ -3,8 +3,8 @@ import { gearType } from '../model/catalog'
 import { LOOP_KEY, findPort } from '../model/geometry'
 import { KNOTS, LOOPS, LOOP_RANGE, loopLength, loopOfLength, loopsOf, longerRange, loopEnd } from '../model/knots'
 import { SLOTS } from '../model/reeve'
-import { gearName, productOf, productsFor } from '../model/products'
-import { ROPE_COLORS, applyToLaterSteps, sectionLayer, setSectionLayer, updateStep, type SectionLayer } from '../model/ops'
+import { choiceOf, gearName, productOf, versionsOf } from '../model/products'
+import { ROPE_COLORS, applyToLaterSteps, changeVersion, sectionLayer, setSectionLayer, updateStep, type SectionLayer } from '../model/ops'
 import type { Arrow, Gear, Inset, Item, LayerId, Rope, RopeEnd, Terrain, Text } from '../model/types'
 import { RopeKind } from './RopeKind'
 import { groupSelected, selectConnected, sendTo, ungroupSelected } from './shortcuts'
@@ -105,11 +105,11 @@ function GearPanel({ g }: { g: Gear }) {
   const mark = t?.category === 'Marks'
   const listed = !mark && !t?.rope
   const product = productOf(g)
-  const versions = productsFor(g.kind)
+  const versions = versionsOf(g)
   return (
     <>
       <h2>{gearName(g)}</h2>
-      {versions.length > 0 && <Choice label="Version" value={product?.id ?? ''} options={[['', `Generic ${t!.name.toLowerCase()}`], ...versions.map((p): [string, string] => [p.id, `${p.brand} ${p.name}`])]} onChange={(id) => editItem<Gear>(g.id, { model: id || undefined })} />}
+      {versions.length > 1 && <Choice label="Version" value={product?.id ?? g.kind} options={versions.map((o): [string, string] => [o.key, o.name])} onChange={(key) => editItems((items) => changeVersion(items, g.id, choiceOf(key)))} />}
       <Field label={g.kind === 'number' ? 'Number' : 'Label'}><input value={g.label} onChange={(e) => editItem<Gear>(g.id, { label: e.target.value }, `label ${g.id}`)} /></Field>
       {t?.rope && <Colour value={g.color ?? ROPE_COLORS[0].value} onChange={(color, typing) => editItem<Gear>(g.id, { color }, typing ? `color ${g.id}` : undefined)} />}
       {listed && <Field label="Specification, for the equipment list"><input value={g.spec} placeholder={product?.spec || 'e.g. EN 362, steel'} onChange={(e) => editItem<Gear>(g.id, { spec: e.target.value }, `spec ${g.id}`)} /></Field>}

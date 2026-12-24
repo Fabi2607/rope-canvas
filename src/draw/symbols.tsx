@@ -29,6 +29,17 @@ const Tube = ({ d, w = 6, color = STEEL }: { d: string; w?: number; color?: stri
   </g>
 )
 const Hole = ({ x = 0, y = 0, r = 4 }) => <circle cx={x} cy={y} r={r} fill="#fff" {...line} />
+const DARK = '#3b4046'
+const BOBBIN_BACK = 'M-4 -50.5H4.5L10.5 -41V25Q9 33 2 33.5L-5 30Z'
+const BobbinFront = () => (
+  <>
+    <path d="M-6 -50H1.5L7.6 -41V-37Q9.6 -32 7.6 -27L7.8 6L8.6 25Q7.5 34 0 34Q-9 34 -9 25Q-8.6 10 -6 0L-5.7 -37L-8.6 -43Q-9 -50 -6 -50Z" fill={RED} {...line} />
+    <path d="M-3.5 -47H0.5L5 -40M-3.6 -23L-4 0L-6.4 14" fill="none" stroke="#fff" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round" opacity={0.5} />
+    <path d="M-3.5 18Q-3.5 6 3 6Q7.8 6.5 7.9 11L8.2 18.5Q2 20.5 -3.5 18Z" fill={DARK} {...line} />
+    <circle cx={3.6} cy={9.6} r={1.5} fill={STEEL} /><circle cx={-6} cy={-46} r={2.2} fill={STEEL} {...line} />
+    <Axle y={-32} r={3.2} /><Axle y={-10} r={3.2} /><Hole y={26} />
+  </>
+)
 /** A rigging plate: a trapezoid round its rows of holes, wider at the bottom, one hole spacing wider than each row. */
 const plate = (kind: string): Art => {
   const holes = gearType(kind)!.ports
@@ -414,9 +425,23 @@ export const ART: Record<string, Art> = {
       </>
     ),
   },
+  // Side plate, latch and pulleys: the rope goes under the lower one and over the upper one.
   bobbin: {
-    back: <><path d="M-12 -16a12 12 0 0 1 24 0L10 26a10 8 0 0 1 -20 0Z" fill={STEEL} {...line} /><circle cy={-14} r={7} fill={RED} {...line} /><circle cy={8} r={7} fill={RED} {...line} /></>,
-    front: <><Axle y={-14} r={3} /><Axle y={8} r={3} /><path d="M7 14L16 -1" {...line} strokeWidth={4} /><Hole y={26} /></>,
+    back: <><path d={BOBBIN_BACK} fill={STEEL_DARK} {...line} /><Sheave y={-32} r={9} /><Sheave y={-10} r={9} /></>,
+    front: <BobbinFront />,
+  },
+  // The lower pulley is a cam on the handle: under load its corner presses the rope against the upper one.
+  'bobbin-braking': {
+    back: (
+      <>
+        <path d={BOBBIN_BACK} fill={STEEL_DARK} {...line} />
+        <path d="M-9.5 -45L-14 -43L-24.5 -4Q-25 9 -16 10.5L-7 8L-15.5 1L-14.5 -7L-7.5 -40Z" fill={DARK} {...line} /><path d="M-13.5 -34L-19.5 -8" fill="none" stroke="#7a828a" strokeWidth={1.2} strokeLinecap="round" />
+        <path d="M-7 -16L-12.5 -4L-18.5 -1Q-20 7 -14 9.5Q-6 10.5 -3 3Z" fill={STEEL} {...line} /><circle cx={-13} cy={3} r={1.5} fill={INK} />
+        <Sheave y={-32} r={9} />
+        <path d="M-9 -17Q-9.5 -21.5 -5.5 -20.5L6 -15.5Q9 -14 9 -10A9 9 0 0 1 -8.5 -7Z" fill="#e4e7ea" {...line} />
+      </>
+    ),
+    front: <BobbinFront />,
   },
   'figure-eight': {
     back: (
