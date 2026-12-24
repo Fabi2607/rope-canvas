@@ -10,7 +10,7 @@ import { newDesign, newGear } from '../model/ops'
 import { stretchAt } from '../model/stretch'
 import type { Gear, Item, Rope } from '../model/types'
 import { loadsOf } from './loads'
-import { STRETCH } from './network'
+import { ROPE_KINDS, STRETCH } from './network'
 
 const kN = (kg: number) => (kg * 9.81) / 1000
 /** Without friction, to compare with plain sums. */
@@ -134,4 +134,13 @@ describe('our examples', () => {
     const down = l.reactions.reduce((s, r) => s + r.force.y, 0)
     expect(down).toBeCloseTo(kN(l.mass), 2)
   })
+})
+
+it('tells every kind of rope by its stretch', () => {
+  const keys = ROPE_KINDS.map((k) => `${k.stretch} ${!!k.dynamic}`)
+  expect(new Set(keys).size).toBe(keys.length)
+  // About 1 % for Dyneema and 1.2 % for aramid, at 30 % of what the cord breaks at.
+  const one = (name: string) => ROPE_KINDS.find((k) => k.name === name)!.stretch
+  expect(stretchAt(one('Dyneema cord, 5 mm'), 0.3 * 11)).toBeCloseTo(1, 0)
+  expect(stretchAt(one('Aramid cord, 5.5 mm'), 0.3 * 17)).toBeCloseTo(1.2, 1)
 })

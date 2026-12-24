@@ -36,6 +36,8 @@ export const FRAMES = {
   pear: { length: 112, bar: 11.2, body: [[63.5, 34], [62, 24], [57.3, 17], [49.6, 11.4], [40, 7.6], [28.5, 5.6], [20.3, 6], [12.5, 9.5], [7.7, 15.6], [6, 24.5], [12.5, 77], [15.6, 87.3], [21.7, 92.8], [29.3, 94.3], [39.3, 91.8], [47, 87], [52.8, 80]], gate: [[62.8, 35.5], [54, 77]], axis: 28.2 },
   /** A snap carabiner, 62 × 100 mm, with a bent spine. */
   bent: { length: 100, bar: 11.7, body: [[55.8, 35.1], [53, 26.9], [48.2, 19.7], [41.2, 13.3], [33.3, 8.9], [23, 5.9], [16.5, 7], [11.7, 11.8], [9, 20.5], [6, 44.5], [10.2, 79], [12.4, 88], [17.4, 92.9], [23.3, 94.1], [31.9, 91.7], [38.8, 87.2], [44, 81.5]], gate: [[53.6, 35.8], [46, 80]], axis: 22.3 },
+  /** A large one for via ferrata cables, wide at the end of its gate. */
+  ferrata: { length: 125, bar: 10, body: [[71, 37], [69.5, 26], [64, 16.5], [55, 9.8], [43.5, 6], [31, 5], [21, 7.4], [12.6, 12.8], [8, 20.5], [7, 31], [13, 77], [16.4, 87], [22.4, 92.8], [30, 95], [39, 92.2], [46.8, 87], [52.4, 80]], gate: [[71, 38], [53, 79]], axis: 31 },
   /** A braking carabiner, 77 mm inside and 37 mm wide: a wire closes the opening for the braking strand. */
   braking: {
     length: 100, bar: 10.8, body: [[71.5, 28], [68.6, 20], [62.5, 13], [54, 8.2], [42.5, 5.6], [34.5, 7.4], [29.3, 12.5], [27.2, 21], [27.3, 50], [29, 73], [31.2, 84], [36, 91], [43, 94.2], [52, 92.5], [60, 86.5], [65.5, 78]], gate: [[71.9, 28.7], [66.5, 73.5]], axis: 42,
@@ -121,7 +123,7 @@ export function carabiner(frame: Frame, { noseUp = false, reach }: { noseUp?: bo
   }
 }
 
-export type CarabinerKind = 'carabiner' | 'carabiner-open' | 'carabiner-lock' | 'carabiner-pear' | 'carabiner-d' | 'carabiner-braking'
+export type CarabinerKind = 'carabiner' | 'carabiner-open' | 'carabiner-lock' | 'carabiner-pear' | 'carabiner-d' | 'carabiner-ferrata' | 'carabiner-braking'
 /** All generic carabiners have their ports at the same place, so one can replace another. */
 const REACH = 23.5
 export const CARABINERS: Record<CarabinerKind, Carabiner> = {
@@ -130,6 +132,7 @@ export const CARABINERS: Record<CarabinerKind, Carabiner> = {
   'carabiner-lock': carabiner(FRAMES.oval, { reach: REACH }),
   'carabiner-pear': carabiner(FRAMES.pear, { reach: REACH }),
   'carabiner-d': carabiner(FRAMES.d, { reach: REACH }),
+  'carabiner-ferrata': carabiner(FRAMES.ferrata, { noseUp: true, reach: REACH }),
   'carabiner-braking': carabiner(FRAMES.braking, { reach: REACH }),
 }
 

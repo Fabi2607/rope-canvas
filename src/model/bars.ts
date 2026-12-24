@@ -36,7 +36,7 @@ export interface Clip {
   /** The rim is in the back part of the gear. */
   low?: true
 }
-const BIG = new Set(['boulder', 'tree', 'rock-spike', 'rock-thread', 'stalagmite'])
+const BIG = new Set(['boulder', 'tree', 'rock-spike', 'rock-thread', 'stalagmite', 'helicopter'])
 /** So wide is an eye whose size is not known, such as an own hole of a product. */
 const HOLE = 3.5
 

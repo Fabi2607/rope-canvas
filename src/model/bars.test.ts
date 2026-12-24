@@ -79,7 +79,7 @@ describe('connectors in eyes', () => {
   it('knows an eye on all gear that is clipped to something', () => {
     // Nothing is clipped into these: they only touch rope, or have no port at all.
     const without = CATALOG.filter((c) => !['Knots', 'Marks'].includes(c.category) && !c.rope && !c.ports.some((p) => p.hole || p.bar)).map((c) => c.kind)
-    expect(without).toEqual(['self-drilling-anchor', 'edge-roller', 'foot-ascender', 'hand', 'spineboard', 'scoop-stretcher', 'vacuum-mattress', 'rope-protector', 'rock', 'drill', 'radio-node'])
+    expect(without).toEqual(['self-drilling-anchor', 'edge-roller', 'foot-ascender', 'hand', 'spineboard', 'scoop-stretcher', 'vacuum-mattress', 'rope-protector', 'rock', 'drill', 'hammer', 'wedge', 'bolt-setter', 'landing-site', 'telephone', 'cable-reel', 'heated-shelter', 'radio-node'])
   })
   it.each(EYES)('every connector goes through the %s at its %s, in either order', (kind, id) => {
     const g = newGear(kind, { x: 40, y: 30 }, { id: 'g', rot: 20 }), p = port(g, id)

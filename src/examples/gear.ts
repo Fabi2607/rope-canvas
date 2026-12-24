@@ -38,7 +38,7 @@ function connectors(): Design {
     return [bolt(x, id), clip, rope(`rope${id}`, [on(clip, 'bottom'), at(x, 150)], { start: 'eight-loop', color: BLUE })]
   }
   return design('Types of connectors', [
-    step('Carabiners', row(76, 172, [['Snap gate', one('carabiner')], ['Oval', one('carabiner-lock')], ['D-shaped', one('carabiner-d')], ['Pear-shaped', one('carabiner-pear')], ['Braking', one('carabiner-braking')]]), 'Each carabiner goes through the eye of a bolt hanger, and a rope is tied to its other end.\nAn oval centres the load, a D-shape brings it close to the spine, and a pear gives room for a hitch. The braking carabiner has a second opening for the braking strand.'),
+    step('Carabiners', row(76, 172, [['Snap gate', one('carabiner')], ['Oval', one('carabiner-lock')], ['D-shaped', one('carabiner-d')], ['Pear-shaped', one('carabiner-pear')], ['Via ferrata', one('carabiner-ferrata')], ['Braking', one('carabiner-braking')]]), 'Each carabiner goes through the eye of a bolt hanger, and a rope is tied to its other end.\nAn oval centres the load, a D-shape brings it close to the spine, and a pear gives room for a hitch. The braking carabiner has a second opening for the braking strand.'),
     step('Maillons, swivel and chain', row(92, 190, [
       ['Maillon', one('maillon')],
       ['Semicircular\nmaillon', one('maillon-half')],
@@ -57,6 +57,11 @@ function anchors(): Design {
     const g = gear(`gear${id}`, kind, x + 16, 0)
     return [terrain(`wall${id}`, 'rock', [[x - 52, -52], [x + 16, -52], [x + 16, 76], [x - 48, 76]]), g, ...(ex === undefined ? [] : [seat(`hold${id}`, 'carabiner-lock', 'top', v(x + 16 + ex, ey))])]
   }
+  /** A hanger whose bolt is in a self-drilling anchor. */
+  const onSleeve = (kind: string) => (x: number, id: string): Item[] => {
+    const all = inWall('self-drilling-anchor')(x, id), g = seat(`plate${id}`, kind, 'bolt', portOf(all[1] as Gear, 'thread'))
+    return [...all, g, holds(g, id, 'eye', 'carabiner-lock')]
+  }
   /** Between two sides of rock, `half` away from the middle at the top. */
   const inCrack = (kind: string, half: number) => (x: number, id: string): Item[] => {
     const g = gear(`gear${id}`, kind, x, 0), low = kind === 'nut' ? half - 5 : half
@@ -64,10 +69,15 @@ function anchors(): Design {
   }
   return design('Anchors with a carabiner', [
     step('Bolts', row(76, 74, [['Hanger', placed('hanger', 'eye', 0, 'carabiner')], ['With a ring', placed('ring-bolt', 'eye', 0, 'carabiner-lock')], ['Glue-in ring', placed('glue-in', 'eye', 0, 'carabiner-lock')], ['Glue-in, from\nthe side', placed('glue-in-side', 'eye', 0, 'carabiner-d')]], -92), 'The carabiner goes through the eye: one side of it lies in front of the rim and the other side behind it.'),
-    step('Bolts in a wall, from the side', row(130, 96, [['Expansion bolt', inWall('expansion-bolt-side', 14, 13)], ['Self-drilling\nanchor', inWall('self-drilling-anchor')], ['Removable bolt', inWall('removable-bolt', 18, 0)]], null), 'The nut pulls the cone of an expansion bolt into its clip, which presses against the hole. A self-drilling anchor is driven onto its cone, and takes the bolt of a hanger. A removable bolt is wedged by its pull and comes out again with its trigger.'),
+    step('Bolts in a wall, from the side', row(130, 96, [['Expansion bolt', inWall('expansion-bolt-side', 14, 13)], ['Self-drilling\nanchor', inWall('self-drilling-anchor')], ['Removable bolt', inWall('removable-bolt', 18, 0)], ['Glue-in with\ndrop eye', inWall('glue-in-drop', 22.5, 16)]], null), 'The nut pulls the cone of an expansion bolt into its clip, which presses against the hole. A self-drilling anchor is driven onto its cone, and takes the bolt of a hanger. A removable bolt is wedged by its pull and comes out again with its trigger. A glue-in anchor is held by resin along its rough shank.'),
+    step('Hangers on a self-drilling anchor', row(130, 96, [['Angled', onSleeve('hanger-angled-side')], ['Twisted', onSleeve('hanger-twisted-side')], ['With a ring', onSleeve('hanger-ring-side')]], null), 'The bolt of the hanger is screwed into the sleeve, whose end the cone has spread.'),
     step('Slings round rock', row(110, 92, [['Rock spike', placed('rock-spike', 'sling', 0, 'carabiner-lock')], ['Rock thread', placed('rock-thread', 'sling', 0, 'carabiner-lock')], ['Stalagmite', placed('stalagmite', 'sling', 0, 'carabiner-lock')]], null), 'A sling lies round the foot of a spike or a stalagmite, or goes through the rock behind a column.'),
     step('In a crack', row(110, 96, [['Nut', inCrack('nut', 9)], ['Camming device', inCrack('cam', 17)]], null), 'A nut is wedged where the crack gets narrower. The lobes of a camming device press against both sides when it is pulled.'),
     step('Natural anchors, ice and tripod', row(140, 110, [['Boulder', placed('boulder', 'sling', 0, 'carabiner-lock')], ['Tree', placed('tree', 'trunk', 14, 'carabiner-pear')], ['Ice screw', placed('ice-screw', 'eye', 0, 'carabiner', 90)], ['Tripod', placed('tripod', 'head', -66, 'carabiner-lock')]], null), 'On a boulder and a tree, the carabiner is clipped into the sling. An ice screw and the head of a tripod have an eye of their own.'),
+    step('On a tube', (() => {
+      const hook = gear('hook', 'scaffold-hook', 0, 0)
+      return [gear('tube', 'dot', 0, -37, { scale: 2.4 }), hook, holds(hook, 'one', 'eye', 'carabiner-lock')]
+    })(), 'The scaffold hook opens wide enough for a tube, seen here from its end, or for the rung of a ladder.'),
     step('Rigging plates', row(176, 156, [['4 holes', plate('rigging-plate', ['left', 'right'])], ['8 holes', plate('rigging-plate-8', ['left-2', 'mid', 'right-2'])], ['12 holes', plate('rigging-plate-12', ['left-3', 'left', 'right', 'right-3'])]]), 'A plate hangs from its main hole. Everything else gets a hole of its own.'),
   ])
 }
@@ -102,6 +112,10 @@ function devices(): Design {
       ['Self-braking', (x, id) => hangs(x, id, 'descender')], ['Bobbin', (x, id) => hangs(x, id, 'bobbin', 'carabiner-d', 'eye', { rot: 180 })],
       ['Figure-eight', (x, id) => hangs(x, id, 'figure-eight', 'carabiner-pear', 'eye', { rot: 180 })], ['Belay plate', (x, id) => hangs(x, id, 'belay-plate', 'carabiner-pear', 'eye', { rot: 180 })],
     ]), 'The carabiner goes through the eye of each device. It connects the device to an anchor, or to the harness of the person who goes down the rope.'),
+    step('With horns, and assisted braking', row(130, 314, [['With horns', threaded('figure-eight-horns', 'ring', 'carabiner-pear')], ['Assisted braking', (x, id) => {
+      const top = seat(`clip${id}`, 'carabiner-lock', 'top', v(x, 0)), g = gear(`gear${id}`, 'assisted-braking', x, 172)
+      return [bolt(x, id), top, g, holds(g, id, 'eye', 'carabiner-pear'), rope(`rope${id}`, [on(top, 'bottom'), on(g, 'cam'), at(x - 40, 240), at(x - 42, 290)], { start: 'eight-loop', color: BLUE })]
+    }]]), 'The horns keep the rope from sliding up over the large ring, and hold it when the device is tied off. In the assisted-braking device a cam pinches the rope when it is pulled fast.'),
     step('Rope in the device', row(130, 314, [['Figure-eight', threaded('figure-eight', 'ring', 'carabiner-pear')], ['Belay plate', threaded('belay-plate', 'slot', 'carabiner-pear')]]), 'Figure-eight: a loop of rope goes through the large ring and over the small one, so that it lies round the neck.\nBelay plate: a loop of rope goes through the slot, and the carabiner goes through the loop and the wire of the plate.\nThe brake strand leaves over the edge of the device.'),
     step('Going down a rope', row(150, 384, [['Figure-eight', abseiling('figure-eight', 'ring')], ['Belay plate', abseiling('belay-plate', 'slot')]]), 'The carabiner connects the device to the harness. The hand on the brake strand below the device controls the speed.'),
   ])
@@ -207,6 +221,10 @@ function loads(): Design {
       ...row(190, 170, [['Spineboard', lying('spineboard', [], 120)], ['Scoop stretcher', lying('scoop-stretcher', [], 120)], ['Vacuum mattress', lying('vacuum-mattress', [], 120)]], null).map((i) => ({ ...i, id: `low-${i.id}` })),
     ], 'The lashing runs across the patient from side to side of the stretcher.'),
     step('Sitting, lying and crawling', row(170, 60, [['Sitting', lying('person-sitting', [['harness', 'carabiner-lock', 'bottom', 60]])], ['Lying', lying('person-lying', [['harness', 'carabiner-lock', 'bottom', 0]])], ['Crawling', lying('person-crawling', [['harness', 'carabiner-lock', 'bottom', 0]])]], null), 'Each has a ring at the harness to clip into.'),
+    step('Under a helicopter', (() => {
+      const machine = gear('helicopter', 'helicopter', 0, 0), top = holds(machine, 'top', 'hook'), person = gear('person', 'rescuer-hanging', -10, 330), low = seat('low', 'carabiner-lock', 'bottom', portOf(person, 'harness'))
+      return [machine, top, seat('spare', 'carabiner', 'top', portOf(machine, 'winch'), { scale: 0.7 }), person, low, rope('line', [on(top, 'bottom'), on(low, 'top')], { start: 'eight-loop', end: 'eight-loop', color: BLUE }), gear('pad', 'landing-site', 150, 340)]
+    })(), 'A fixed rope hangs from the hook below the cabin, and the cable of a winch from the one beside the door.'),
     step('Load and bag', row(90, 124, [['Load', hung('load', 'eye', 'carabiner-lock')], ['Rope bag', hung('bag', 'eye', 'carabiner')]]), 'A bag hangs by its handle, a load by its ring.'),
   ])
 }
@@ -266,6 +284,17 @@ function slings(): Design {
   ])
 }
 
+function tools(): Design {
+  const placed = (kind: string) => (x: number, id: string): Item[] => [gear(`tool${id}`, kind, x, 0)]
+  return design('Tools and equipment on site', [
+    step('Setting anchors', row(120, 66, [['Hammer', placed('hammer')], ['Wedge', placed('wedge')], ['Setting tool', placed('bolt-setter')], ['Drill', placed('drill')]], null), 'The setting tool holds a self-drilling anchor while it is hammered into the rock and turned.'),
+    step('In the cave', [
+      ...row(150, 60, [['Telephone', placed('telephone')], ['Cable reel', placed('cable-reel')], ['Heated shelter', placed('heated-shelter')]], null),
+      cord('wire', [on(gear('tool0', 'telephone', 0, 0), 'line'), at(-96, 34), on(gear('tool1', 'cable-reel', 0, 0), 'line')], { color: '#4caf50' }),
+    ], 'The telephone hangs on a wire that is laid out from the reel. In the shelter a patient is kept warm.'),
+  ])
+}
+
 export const GEAR_EXAMPLES: { id: string; design: Design }[] = [
   { id: 'connectors', design: connectors() },
   { id: 'anchors', design: anchors() },
@@ -275,4 +304,5 @@ export const GEAR_EXAMPLES: { id: string; design: Design }[] = [
   { id: 'rope-grabs', design: grabs() },
   { id: 'slings', design: slings() },
   { id: 'loads', design: loads() },
+  { id: 'tools', design: tools() },
 ]

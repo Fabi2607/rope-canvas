@@ -45,11 +45,20 @@ export const PERSON = 90
 const MASS: Record<string, number> = { 'rescuer-hanging': PERSON, stretcher: 100, 'stretcher-plain': 100, 'stretcher-vertical': 100, 'stretcher-inclined': 100, 'stretcher-tyrolean': 100, 'stretcher-top': 100, sled: 100, 'rescue-bag': 100, 'patient-triangle': PERSON, 'patient-sling': PERSON, load: 100, bag: 10 }
 /** Usual stretch in per cent at 1 kN. For ropes it follows from what their labels say: 3.5 % for semi-static nylon. */
 export const STRETCH = { rope: fromLabel(3.5), low: fromLabel(2.5), dynamic: fromLabel(8, true), cord: 5, tape: 2 }
+/**
+ * The usual kinds of rope to choose from. Cord and webbing also set how thick the rope is drawn. No two have the same
+ * stretch, as that tells which one a rope is; `old` ones are only shown for ropes that have them.
+ */
+export const ROPE_KINDS: { name: string; stretch: number; dynamic?: true; weight?: Rope['weight']; old?: true }[] = [
+  { name: 'Semi-static, nylon', stretch: STRETCH.rope }, { name: 'Low stretch, polyester sheath', stretch: STRETCH.low }, { name: 'Dynamic', stretch: STRETCH.dynamic, dynamic: true },
+  { name: 'Accessory cord', stretch: STRETCH.cord, weight: 'cord' }, { name: 'Dyneema cord, 5 mm', stretch: 0.4, weight: 'cord' }, { name: 'Aramid cord, 5.5 mm', stretch: 0.35, weight: 'cord' },
+  { name: 'Webbing, nylon', stretch: STRETCH.tape, weight: 'tape' }, { name: 'Webbing, Dyneema', stretch: 1, weight: 'tape' }, { name: 'Very low stretch (Dyneema)', stretch: 0.3, old: true },
+]
 export const usualStretch = (r: Rope): number => STRETCH[r.load?.dynamic ? 'dynamic' : r.weight]
 
 /** What is fixed unless the author says otherwise: anchors, whoever stands on the ground, and an edge roller. */
 const PLATES = new Set(['rigging-plate', 'rigging-plate-8', 'rigging-plate-12'])
-const FIRM = new Set(['rescuer-standing', 'rescuer-hauling', 'edge-roller', 'hand', 'person-sitting', 'person-lying', 'person-crawling', 'sled', 'stretcher-top'])
+const FIRM = new Set(['rescuer-standing', 'rescuer-hauling', 'edge-roller', 'hand', 'person-sitting', 'person-lying', 'person-crawling', 'sled', 'stretcher-top', 'helicopter'])
 export const isFixed = (g: Gear): boolean => g.load?.fixed ?? (FIRM.has(g.kind) || (gearType(g.kind)?.category === 'Anchors' && !PLATES.has(g.kind)))
 /** Its mass in kilograms: as entered, as written on it, or the usual one. */
 export function massOf(g: Gear): number {
@@ -104,7 +113,7 @@ const KNOTTED = 10
 const ON_ROPE = 12
 
 export function networkOf(items: Item[]): Network {
-  const gear = items.filter((i): i is Gear => i.type === 'gear' && !i.ghost && !!gearType(i.kind) && !['Marks', 'Site & tools'].includes(gearType(i.kind)!.category) || (i.type === 'gear' && !i.ghost && i.kind === 'hand'))
+  const gear = items.filter((i): i is Gear => i.type === 'gear' && !i.ghost && !!gearType(i.kind) && !['Marks', 'Site & tools'].includes(gearType(i.kind)!.category) || (i.type === 'gear' && !i.ghost && ['hand', 'helicopter'].includes(i.kind)))
   const ropes = items.filter((i): i is Rope => i.type === 'rope' && !i.ghost && i.nodes.length > 1)
   const index = new Map(gear.map((g, i) => [g.id, i]))
   const ports = gear.map(gearPorts), used = gear.map(() => new Map<string, Vec>())
@@ -117,7 +126,7 @@ export function networkOf(items: Item[]): Network {
     const at = p.bar ? { x: q.x, y: q.y } : { x: p.x, y: p.y }
     joints.push({ a: placeOn(i, at, p.id), b: placeOn(j, at, q.id) })
   }
-  const solid = (p: WorldPort) => (!p.r || p.bar) && !p.lock
+  const solid = (p: WorldPort) => (!p.r || p.bar) && !p.lock && !p.screw
   /** An eye that may also hang right in another one, as drawings leave out the connector between them. */
   const plain = (p: WorldPort) => !p.bar && !p.hitch && !p.lead && !['rope', 'hand', 'release', 'tip', 'line'].includes(p.id)
   const eyes = new Map<string, string[]>()

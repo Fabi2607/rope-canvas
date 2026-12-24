@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { commit, redo, startHistory, undo } from './history'
 import { gearPorts, resolveNodes } from './geometry'
-import { addStepAfter, applyToLaterSteps, cloneItems, connectedGear, equipment, moveItems, moveStep, newDesign, newGear, newRope, removeItems, removeStep, snapMove, withGroups } from './ops'
+import { addStepAfter, applyToLaterSteps, cloneItems, connectedGear, equipment, moveItems, moveStep, newDesign, newGear, newRope, nearestPort, removeItems, removeStep, snapMove, withGroups } from './ops'
 import { asRope, installRopes } from './products'
 import { fromLabel } from './stretch'
 import type { Design, Gear, Rope } from './types'
@@ -111,4 +111,11 @@ describe('rope sections', () => {
     expect(behind.nodes[1]).toEqual({ x: 10, y: 0, under: true })
     expect(setSectionLayer(behind, 1, 'auto')[1]).toEqual({ x: 10, y: 0 })
   })
+})
+
+it('screws a hanger into a self-drilling anchor, and clips nothing in there', () => {
+  const sleeve = newGear('self-drilling-anchor', { x: 100, y: 100 }, { id: 'sleeve' }), moved = (kind: string) => { const g = newGear(kind, { x: 106, y: 97 }, { id: 'g' }); return snapMove([sleeve, g], new Set(['g']), { x: 0, y: 0 }, 12, 0) }
+  for (const kind of ['hanger-angled-side', 'hanger-twisted-side', 'hanger-ring-side']) expect(moved(kind), kind).toMatchObject({ delta: { x: -6, y: 3 }, port: { x: 100, y: 100 } })
+  expect(moved('hanger').port).toBeUndefined()
+  expect(nearestPort([sleeve], { x: 100, y: 100 }, 12)).toBeNull()
 })
