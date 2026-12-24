@@ -55,6 +55,7 @@ const GEAR: Partial<Record<Lang, Record<string, string>>> = {
     'Person, sitting': 'Person, sitzend', 'Person, lying': 'Person, liegend', 'Person, crawling': 'Person, kriechend',
     'Via ferrata carabiner': 'Klettersteigkarabiner', 'Figure-eight descender with horns': 'Abseilachter mit Hörnern', 'Assisted-braking belay device': 'Halbautomatisches Sicherungsgerät', 'Scaffold hook': 'Rohrhaken',
     'Angled hanger with bolt, side view': 'Winkellasche mit Schraube, von der Seite', 'Twisted hanger with bolt, side view': 'Verdrehte Lasche mit Schraube, von der Seite', 'Ring hanger with bolt, side view': 'Ringlasche mit Schraube, von der Seite',
+    'Radeberger Haken': 'Radeberger Haken',
     'Glue-in anchor with drop eye, side view': 'Klebeanker mit Tropfenöse, von der Seite',
     Hammer: 'Hammer', Wedge: 'Keil', 'Setting tool for self-drilling anchors': 'Setzwerkzeug für Selbstbohranker', Helicopter: 'Hubschrauber', 'Landing site': 'Landeplatz',
     'Cave telephone': 'Höhlentelefon', 'Cable reel': 'Kabeltrommel', 'Heated shelter': 'Wärmezelt',

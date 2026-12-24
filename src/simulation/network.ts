@@ -3,7 +3,8 @@ import { spineOf, locksOf } from '../model/bars'
 import { add, dist, findPort, gearPorts, mid, mul, sub, type WorldPort } from '../model/geometry'
 import { joinReach } from '../model/ops'
 import { fromLabel, stretchAt } from '../model/stretch'
-import type { Gear, Item, Rope, Terrain, Vec } from '../model/types'
+import { REEVES } from '../model/reeve'
+import type { Attach, Gear, Item, Rope, Terrain, Vec } from '../model/types'
 
 /** A drawing as a system of bodies and ropes. Lengths are those of the drawing, forces are in kN. */
 
@@ -117,6 +118,8 @@ export function networkOf(items: Item[]): Network {
   const ropes = items.filter((i): i is Rope => i.type === 'rope' && !i.ghost && i.nodes.length > 1)
   const index = new Map(gear.map((g, i) => [g.id, i]))
   const ports = gear.map(gearPorts), used = gear.map(() => new Map<string, Vec>())
+  /** Where a rope pulls on what it is attached to. */
+  const pullsAt = (at: Attach): WorldPort | undefined => { const g = gear[index.get(at.gear)!], other = g && REEVES[`${g.kind}/${at.port}`]?.pulls; return findPort(items, other ? { ...at, port: other } : at) }
   const placeOn = (i: number, p: Vec, name: string): Place => { used[i].set(name, p); return { body: i, at: sub(p, gear[i]) } }
 
   // ---- gear on gear
@@ -180,7 +183,7 @@ export function networkOf(items: Item[]): Network {
     let since = 0
     const passOf = (g: Gear): Omit<Pass, 'id'> => ({ keeps: efficiencyOf(g) / 100, ...(captures(g) && { stops: g.id }) })
     const handOf = (i: number, port: string): Stop['hand'] => (canPull(gear[i]) && ['hand', 'rope'].includes(port) ? { id: gear[i].id, gear: gear[i].id, rope: rope.id, pull: gear[i].load?.pull } : undefined)
-    const drawn = rope.nodes.map((n) => { const p = n.attach && findPort(items, n.attach); return p ? { x: p.x, y: p.y } : { x: n.x, y: n.y } })
+    const drawn = rope.nodes.map((n) => { const p = n.attach && pullsAt(n.attach); return p ? { x: p.x, y: p.y } : { x: n.x, y: n.y } })
     rope.nodes.forEach((n, k) => {
       if (k) since += sagLength(drawn[k - 1], drawn[k], rope.nodes[k - 1].bend)
       const tip = k === 0 ? 'start' : k === last ? 'end' : null, at = drawn[k]
@@ -193,7 +196,7 @@ export function networkOf(items: Item[]): Network {
         holds.push({ kind: 'end', rope: rope.id, at })
         return put({ at, place: { at }, stop: true, hand: { id: `${rope.id}/${tip}`, rope: rope.id, pull: load[tip] } })
       }
-      const i = n.attach && index.get(n.attach.gear), port = n.attach && findPort(items, n.attach)
+      const i = n.attach && index.get(n.attach.gear), port = n.attach && pullsAt(n.attach)
       if (i !== undefined && port) return put({ at, place: placeOn(i, port, port.id), stop: grips(gear[i]), moves: !isFixed(gear[i]), pass: passOf(gear[i]), hand: handOf(i, port.id) })
       if (!n.attach && onEdge(at, items)) { holds.push({ kind: 'edge', rope: rope.id, at }); put({ at, place: { at }, stop: false, pass: { keeps: EFFICIENCY.edge / 100 } }) }
       // Any other point only gives the drawn rope its shape: under load the rope is straight there.

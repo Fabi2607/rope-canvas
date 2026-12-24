@@ -7,8 +7,13 @@ export type Way = [x: number, y: number, layer?: Layer][]
 
 export interface Reeve {
   way: Way
-  /** The round edge that the brake strand leaves over, going up on its left side: centre and radius to the middle of the rope. */
-  edge: [x: number, y: number, r: number]
+  /**
+   * The round edge that the brake strand leaves over, going up on its left side: centre and radius to the middle of the
+   * rope. A device without one takes the rope on one side only, and the brake strand leaves straight.
+   */
+  edge?: [x: number, y: number, r: number]
+  /** The port at which the rope pulls on the device, where that is another one. */
+  pulls?: string
 }
 /**
  * A slot that rope goes through and back, round a connector that lies across it. The strand under load goes in above the
@@ -25,9 +30,16 @@ export interface Slot {
 
 /** How a rope runs through a device it is attached to, from the strand to the anchor to the brake strand. */
 const EIGHT: Reeve = { way: [[-4, -20], [-4.6, -14.5, 'behind'], [-6.8, -6, 'behind'], [-8.6, 1.8], [-6.4, 6], [0, 7.4], [6.4, 6], [8.6, 1.8, 'behind'], [6.8, -6, 'behind'], [5.4, -13]], edge: [12.4, -13, 7] }
+/** In at the window from behind, down over the lower bar, behind the neck, up into the window again and behind the arm to its lower notch. */
+const HOOK: Way = [[-12.8, -50, 'behind'], [-12.4, -43, 'behind'], [-11.2, -34], [-12, -16], [-15, 1], [-14.6, 10], [-10, 16, 'behind'], [0, 18, 'behind'], [10, 16], [14.6, 10], [14, -2], [10.6, -14], [12.5, -18.5, 'behind'], [19, -12, 'behind']]
+/** From the upper notch behind the arm and the outer nose. */
+const LEAVE: Way = [[35.5, -23, 'behind'], [38.5, -8, 'behind'], [44, 10, 'behind'], [49, 27]]
 export const REEVES: Record<string, Reeve> = {
   // Through the ring from the front, behind its lower edge, round the neck, and out over the side of the ring.
   'figure-eight/ring': EIGHT, 'figure-eight-horns/ring': EIGHT,
+  // Once round the arm, so that the rope runs; or three times, which holds it.
+  'radeberger-haken/rope': { way: [...HOOK, [26, -3, 'behind'], [31.5, 9], [34, 9.5], [33, -4], [30.5, -20], [31, -28.5, 'behind'], ...LEAVE] },
+  'radeberger-haken/locked': { way: [...HOOK, [24, -3, 'behind'], [29.5, 10.5], [31.5, 9], [28.5, -8], [26, -24], [27, -28.5, 'behind'], [29.5, -20, 'behind'], [33.5, 10], [35.2, 8.5], [32, -8], [29.3, -24], [30.3, -28.5, 'behind'], [33, -20, 'behind'], [37.2, 9], [39, 7], [35.5, -9], [32.6, -24], [33.5, -28.5, 'behind'], ...LEAVE], pulls: 'rope' },
   // Down through the slot, round the carabiner, up again, and over the edge.
   'belay-plate/slot': { way: [[-3.6, -13], [-3.6, 4], [-3.6, 17], [-2.8, 22.6], [0, 24.4, 'clip'], [2.8, 22.6, 'clip'], [3.6, 17, 'clip'], [3.6, 4], [4, -12]], edge: [10.5, -12, 6.5] },
 }

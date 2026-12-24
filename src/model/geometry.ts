@@ -113,21 +113,21 @@ const devices = Object.fromEntries(Object.entries(REEVES).map(([k, r]) => [k, { 
 const MOST = 4
 /**
  * The way of a rope through a device. Either strand can be the one to the anchor, and the brake strand can leave on
- * either side: whatever turns the rope least. `flip` takes the other side.
+ * either side: whatever turns the rope least. `flip` takes the other side, or the other strand where there is one side only.
  */
 function wayThrough(g: Gear, port: string, from: Vec, to: Vec, flip: boolean): Led | undefined {
   const slot = productOf(g) ? undefined : SLOTS[`${g.kind}/${port}`]
   if (slot) return throughSlot(g, slot, from, to, flip)
   const device = productOf(g) ? undefined : devices[`${g.kind}/${port}`]
   if (!device) return undefined
-  const [ex, ey, er] = device.edge, r = er * g.scale
-  const fits = [1, -1].flatMap((side) => [false, true].map((back) => {
+  const [ex, ey, er] = device.edge ?? [0, 0, 0], r = er * g.scale
+  const fits = (device.edge ? [1, -1] : [1]).flatMap((side) => [false, true].map((back) => {
     const [anchor, brake] = back ? [to, from] : [from, to]
     const points = device.led.points.map((p) => gearPoint(g, { x: p.x * side, y: p.y })), layers = [...device.led.layers]
     const c = gearPoint(g, { x: ex * side, y: ey }), first = points.at(-1)!, turn = side * (g.flip ? -1 : 1)
     // Round the edge until the strand points at where it goes.
     const a = Math.atan2(first.y - c.y, first.x - c.x), d = sub(brake, c)
-    const round = len(d) > r ? (((Math.atan2(d.y, d.x) - turn * Math.acos(r / len(d)) - a) * turn) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) : 0
+    const round = device.edge && len(d) > r ? (((Math.atan2(d.y, d.x) - turn * Math.acos(r / len(d)) - a) * turn) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) : 0
     const sweep = round > MOST ? 0 : round, steps = Math.ceil(sweep / 0.15)
     for (let k = 1; k <= steps; k++) { points.push(add(c, rotate(sub(first, c), (turn * sweep * k * 180) / steps / Math.PI))); layers.push('over') }
     const bent = Math.acos(Math.max(-1, Math.min(1, dot(unit(sub(anchor, points[0])), unit(sub(points[0], points[1]))))))
@@ -135,7 +135,7 @@ function wayThrough(g: Gear, port: string, from: Vec, to: Vec, flip: boolean): L
     if (back) { points.reverse(); layers.reverse(); layers.push(layers.shift()!) }
     return { side, way: { points, layers }, cost: bent * 2 + (round > MOST ? 2 * Math.PI : sweep) + (back ? 0.02 : 0) + (side < 0 ? 0.01 : 0) }
   })).sort((a, b) => a.cost - b.cost)
-  return (flip ? fits.find((f) => f.side !== fits[0].side)! : fits[0]).way
+  return (flip ? (fits.find((f) => f.side !== fits[0].side) ?? fits[1]) : fits[0]).way
 }
 /** The strand that runs more along the device is the loaded one. `flip` takes the other. */
 function throughSlot(g: Gear, slot: Slot, from: Vec, to: Vec, flip: boolean): Led {
