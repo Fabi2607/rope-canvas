@@ -5,7 +5,7 @@ import { FileError, knownIn, parseLibrary } from '../model/file-format'
 import { newDesign } from '../model/ops'
 import { closeDoc, getDocState } from '../document/store'
 import { PackError, isPackFile } from '../model/packs'
-import { importPack } from '../packs/content'
+import { importPack, usePacks } from '../packs/content'
 import { find, wordsOf } from '../model/search'
 import { ContentList } from './ContentList'
 import { MyDesigns, findableDesign, when } from './MyDesigns'
@@ -40,6 +40,7 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, onView, currentDoc, 
   // One search for all lists: what is not in one may be in another.
   const [query, setQuery] = useState('')
   const words = useMemo(() => wordsOf(query), [query])
+  const packs = usePacks()
   const [examples, setExamples] = useState<typeof import('../cases/examples') | null>(null)
   // An import with designs or documents changed both here and in the file: what to do with each.
   const [pending, setPending] = useState<ImportPlan | null>(null)
@@ -102,7 +103,7 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, onView, currentDoc, 
   const counts: Record<Tab, number | undefined> = {
     mine: useMemo(() => designs?.filter((d) => find(words, findableDesign(d, topics.get(d.id)))).length, [designs, topics, words]),
     docs: useMemo(() => docs?.filter((d) => find(words, findableDoc(d, numbers.get(d.id), topics.get(d.id)))).length, [docs, numbers, topics, words]),
-    examples: useMemo(() => examples ? examples.findExamples(query).length + examples.findDocExamples(query).length : undefined, [examples, query]),
+    examples: useMemo(() => examples ? examples.findExamples(query).length + examples.findDocExamples(query).length : undefined, [examples, query, packs]), // eslint-disable-line react-hooks/exhaustive-deps
     content: undefined,
   }
   const elsewhere = (['mine', 'docs', 'examples'] as const).filter((t) => t !== tab && counts[t])

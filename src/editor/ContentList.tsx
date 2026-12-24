@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { download } from '../export/files'
 import { PackError, type Pack, type PackStyle } from '../model/packs'
-import { importPack, isBuiltIn, isStored, packFile, removePack, setLogo, usePacks } from '../packs/content'
-import { say } from './store'
+import { allPacks, importPack, isBuiltIn, isOn, isStored, packFile, removePack, setLogo, turnPack, usePacks } from '../packs/content'
+import { say, setTool } from './store'
 
 /** Pictures a logo may be: kept small, since a style carries its logo in every document file and web page. */
 const LOGO_TYPES = 'image/png,image/jpeg,image/webp,image/svg+xml'
@@ -45,9 +45,14 @@ function Logo({ pack, s }: { pack: Pack; s: PackStyle }) {
   )
 }
 
+/** A device picked in the library to be placed may be gone in a moment. */
+const putDown = () => setTool('select')
+
 /** The content packs on this device: devices, document styles and examples that are not part of the app itself. */
 export function ContentList() {
-  const packs = usePacks()
+  // Those turned off are listed too, to turn them on again.
+  usePacks()
+  const packs = allPacks()
   const file = useRef<HTMLInputElement>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
   const open = async (f: File) => {
@@ -56,12 +61,12 @@ export function ContentList() {
       say(`Installed “${p.name}”: ${count(p)}.`)
     } catch (e) { say(e instanceof PackError ? e.message : 'The pack could not be read.') }
   }
-  const remove = async (id: string) => { await removePack(id); setConfirming(null) }
+  const remove = async (id: string) => { putDown(); await removePack(id); setConfirming(null) }
   return (
     <div className="content-packs">
       <p className="hint">
         Content packs add vendors’ devices to the symbol library, their ropes with the stretch on their labels, styles for notices and handbooks, and examples. They hold data only: drawings, colours, fonts, logos and example designs, checked when they are imported, and they stay on this device.
-        Designs and documents keep working without a pack: its devices show as generic symbols and its styles as the default.
+        Designs and documents keep working without a pack, or with it turned off: its devices show as generic symbols and its styles as the default.
       </p>
       <div className="buttons">
         <button className="primary" onClick={() => file.current!.click()}>Import a content pack</button>
@@ -72,13 +77,14 @@ export function ContentList() {
         {packs.map((p) => {
           const where = isStored(p.id) ? (isBuiltIn(p.id) ? 'Changed on this device' : 'Imported') : 'Built into this app'
           return (
-            <li key={p.id} aria-label={p.name}>
+            <li key={p.id} aria-label={p.name} className={isOn(p.id) ? undefined : 'off'}>
               <div className="pack-head">
                 <b>{p.name}</b>
                 <span className="hint">{[where, p.version && `version ${p.version}`, count(p)].filter(Boolean).join(' · ')}</span>
+                <label className="check"><input type="checkbox" checked={isOn(p.id)} onChange={(e) => { putDown(); turnPack(p.id, e.target.checked) }} />In use</label>
               </div>
               {p.about && <p className="hint">{p.about}</p>}
-              {p.styles.map((s) => <Logo key={s.id} pack={p} s={s} />)}
+              {isOn(p.id) && p.styles.map((s) => <Logo key={s.id} pack={p} s={s} />)}
               <div className="buttons">
                 <button onClick={() => download(`${p.id}.ropecanvas-pack.json`, packFile(p))}>Export pack file</button>
                 {isStored(p.id) && (confirming === p.id
