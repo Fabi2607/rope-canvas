@@ -23,10 +23,9 @@ npm install
 npx playwright install chromium   # once, for the end-to-end tests
 npm run dev                       # development server
 npm run check                     # types, lint, unit tests, build, end-to-end tests
-npm run cases                     # draws the reference cases into cases-out/index.html
+PACK=../a-pack npm run cases      # draws a content pack's reference cases into cases-out/index.html
 npm run build && npm run preview  # production build, with offline support
-npm run build:public              # the same without third-party content, in dist-public/
-npm run build:test                # what the end-to-end tests open: no packs/local, in dist-test/
+npm run build:public              # the same without third-party content, in dist-public/; the end-to-end tests open it
 npm run deploy                    # runs the check, then publishes dist-public/
 npm run icons                     # redraws the PNG app icons in public/
 ```
@@ -37,20 +36,17 @@ On a phone the canvas takes the screen; Symbols, Steps and Details open from the
 
 ## Choosing what a build contains
 
-`npm run build` includes everything. `CONTENT` selects the parts that show other companies' products or retell their publications:
+`npm run build` includes everything. `CONTENT` selects the parts that show other companies' products or retell their publications. All of these are content packs now, so one part is left:
 
 | Part | Contents |
 |---|---|
-| `handbook` | Examples after the Cave Rescue handbook |
 | `local-packs` | The content packs in `packs/local/`, built in |
 
 ```bash
-CONTENT=handbook npm run build                 # only this part
-CONTENT=handbook,local-packs npm run build     # several
-CONTENT=none npm run dev                       # also works for the development server
+CONTENT=none npm run dev     # also works for the development server
 ```
 
-**To publish, use `npm run deploy`. It uploads `dist-public/`, never `dist/`.** It contains none of these parts. A design that uses a left-out product shows the generic symbol and keeps the product in its file; importing the pack brings the product back.
+**To publish, use `npm run deploy`. It uploads `dist-public/`, never `dist/`.** It contains no packs. A design that uses a left-out product shows the generic symbol and keeps the product in its file; importing the pack brings the product back.
 
 The site is the Cloudflare Pages project `rope-canvas` (https://rope-canvas.pages.dev). Log in once with `npx wrangler login`. Do not run `wrangler deploy`: it may set the project up as a Worker and publish `dist/`.
 

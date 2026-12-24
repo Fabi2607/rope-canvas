@@ -27,15 +27,15 @@ async function start(page: Page) {
   await expect(saved(page)).toBeVisible()
 }
 const viewed = (page: Page) => page.getByRole('banner').getByRole('heading')
-const COUNTERWEIGHT = /Opening steps of a counterweight haul/
+const DROPPED = /^2:1 haul with a dropped loop/
 
 test('shows an example drawing without storing or changing it', async ({ page }) => {
   await start(page)
   const mine = await page.getByRole('textbox', { name: 'Design title' }).inputValue()
   const before = await stored(page)
-  await openExample(page, 'counterweight', COUNTERWEIGHT)
+  await openExample(page, 'dropped loop', DROPPED)
 
-  await expect(viewed(page)).toHaveText('Opening steps of a counterweight haul')
+  await expect(viewed(page)).toHaveText('2:1 haul with a dropped loop')
   await expect(page.getByText('Example, view only')).toBeVisible()
   await expect(page.getByRole('textbox')).toHaveCount(0)
   await expect(page.getByRole('toolbar', { name: 'Tools' })).toHaveCount(0)
@@ -75,7 +75,7 @@ test('shows an example drawing without storing or changing it', async ({ page })
 test('makes the example shown the user’s own where they are in it', async ({ page }) => {
   await start(page)
   const [designs] = await stored(page)
-  await openExample(page, 'counterweight', COUNTERWEIGHT)
+  await openExample(page, 'dropped loop', DROPPED)
   await page.getByRole('navigation', { name: 'Method steps' }).getByRole('button').nth(1).click()
   await page.getByRole('button', { name: 'Edit a copy' }).click()
   await expect(page.getByRole('navigation', { name: 'Method steps' }).getByRole('button').nth(1)).toHaveAttribute('aria-current', 'step')
@@ -84,7 +84,7 @@ test('makes the example shown the user’s own where they are in it', async ({ p
   await expect(saved(page)).toBeVisible()
   expect((await stored(page))[0]).toBe(designs + 1)
   await page.reload()
-  await expect(page.getByRole('textbox', { name: 'Design title' })).toHaveValue('Opening steps of a counterweight haul')
+  await expect(page.getByRole('textbox', { name: 'Design title' })).toHaveValue('2:1 haul with a dropped loop')
 })
 
 test('shows an example handbook, and stores it with its drawings once it is to be edited', async ({ page }) => {
@@ -124,15 +124,15 @@ test('opens an example from a link, at its step and view, and gives the link to 
 
   // Opened anew, as from a mail.
   await page.goto('about:blank')
-  await page.goto('/#example=counterweight-haul&step=2&view=simulation')
-  await expect(viewed(page)).toHaveText('Opening steps of a counterweight haul')
+  await page.goto('/#example=drop-loop&step=2&view=simulation')
+  await expect(viewed(page)).toHaveText('2:1 haul with a dropped loop')
   await expect(steps.nth(1)).toHaveAttribute('aria-current', 'step')
   await expect(page.getByRole('button', { name: 'Simulation', exact: true })).toHaveAttribute('aria-pressed', 'true')
 
   // The address follows what is shown, and can be copied.
   await steps.nth(0).click()
   await page.getByRole('button', { name: 'View', exact: true }).click()
-  await expect(page).toHaveURL(/\/#example=counterweight-haul$/)
+  await expect(page).toHaveURL(/\/#example=drop-loop$/)
   await page.getByText('Export', { exact: true }).click()
   await page.getByRole('button', { name: 'Copy a link to this example' }).click()
   await expect(page.getByText('Link copied.')).toBeVisible()
@@ -193,7 +193,7 @@ test.describe('on a phone', () => {
   test('shows an example and makes it the user’s own', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('textbox', { name: 'Design title' })).toBeVisible()
-    await openExample(page, 'counterweight', COUNTERWEIGHT)
+    await openExample(page, 'dropped loop', DROPPED)
     await expect(viewed(page)).toBeVisible()
     const dock = page.getByRole('navigation', { name: 'Panels' })
     await expect(dock.getByRole('button', { name: 'Symbols' })).toHaveCount(0)
@@ -203,7 +203,7 @@ test.describe('on a phone', () => {
     const keep = page.getByRole('button', { name: 'Edit a copy' })
     await expect(keep).toBeInViewport({ ratio: 1 })
     await keep.tap()
-    await expect(page.getByRole('textbox', { name: 'Design title' })).toHaveValue(/counterweight/)
+    await expect(page.getByRole('textbox', { name: 'Design title' })).toHaveValue(/dropped loop/)
     await expect(dock.getByRole('button', { name: 'Symbols' })).toBeVisible()
   })
   test('leads through an example handbook by its outline', async ({ page }) => {

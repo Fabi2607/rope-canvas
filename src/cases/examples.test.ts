@@ -4,14 +4,13 @@ import { parsePack } from '../model/packs'
 import { installPacks } from '../packs/install'
 import { copyOfExample, docExamples, examples, findExamples, groups } from './examples'
 import { OWN } from '../examples/own'
-import { CASES } from './index'
 import { GROUPS } from './kit'
 
 const EXAMPLES = examples()
 
-it('offers every case, each with a group and its source', () => {
-  expect(EXAMPLES).toHaveLength(CASES.length + OWN.length + 1)
-  for (const c of CASES) expect(EXAMPLES.some((e) => e.id === c.id), c.id).toBe(true)
+it('offers every drawing of ours, each with a group and its source', () => {
+  expect(EXAMPLES).toHaveLength(OWN.length + 1)
+  for (const o of OWN) expect(EXAMPLES.some((e) => e.id === o.id), o.id).toBe(true)
   for (const g of GROUPS) expect(EXAMPLES.some((e) => e.group === g), g).toBe(true)
   for (const e of EXAMPLES) expect(e.design.notes).toContain('Not operational guidance.')
 })
@@ -22,8 +21,8 @@ it('opens as an independent copy', () => {
   expect(a.steps[0].items).toEqual(EXAMPLES[1].design.steps[0].items)
 })
 it('is searchable by title, step and source', () => {
-  expect(findExamples('counterweight').map((e) => e.id)).toEqual(['counterweight-haul'])
-  expect(findExamples('figure 157').map((e) => e.id)).toEqual(['glue-in-notch'])
+  expect(findExamples('dropped loop').map((e) => e.id)).toEqual(['drop-loop'])
+  expect(findExamples('ropecanvas tripod').map((e) => e.id)).toContain('tripod-lower')
   expect(findExamples('xyz')).toEqual([])
 })
 
@@ -51,9 +50,6 @@ describe('document examples', async () => {
       for (const d of x.lib.designs) expect(missingWords(d, 'de').map((w) => w.key), `${x.id}: ${d.title}`).toEqual([])
     }
   })
-  it('makes a notice of each group of reference cases', () => {
-    for (const c of CASES) expect(DOC_EXAMPLES.some((x) => x.lib.designs.some((d) => d.id === c.design.id)), c.id).toBe(true)
-  })
   it('opens as an independent copy and is searchable', () => {
     const x = DOC_EXAMPLES.find((e) => e.kind === 'handbook')!
     const a = copyOfBundle(x.lib, x.root), b = copyOfBundle(x.lib, x.root)
@@ -67,11 +63,12 @@ it('adds the examples of an installed pack, under its groups and as a notice of 
   installPacks([parsePack(readFileSync('e2e/fixtures/test-content.ropecanvas-pack.json', 'utf8'))])
   try {
     const e = examples().find((x) => x.id === 'team-test.t1-lower')!
-    expect(e).toMatchObject({ group: 'Test: lowering', source: 'Test content, figure 1' })
+    expect(e).toMatchObject({ group: 'Test: lowering', source: 'Test content, figure 1', pack: { id: 'team-test', name: 'Test content' } })
     expect(e.design.notes).toContain('Not operational guidance.')
     expect(groups().slice(0, GROUPS.length)).toEqual([...GROUPS])
     expect(groups()).toContain('Test: lowering')
     const notice = docExamples().find((x) => x.title === 'Test: lowering')!
+    expect(notice).toMatchObject({ id: 'team-test.notice-test-lowering', group: 'Test: lowering', source: 'Test content, figure 1', pack: { name: 'Test content' } })
     expect(notice.lib.designs.map((d) => d.title)).toEqual(['Lowering on the T1'])
     expect(JSON.stringify(notice.lib.docs[0].blocks)).toContain('Redrawn after: Test content, figure 1.')
     expect(findExamples('T1').map((x) => x.id)).toEqual(['team-test.t1-lower'])

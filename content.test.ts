@@ -7,15 +7,15 @@ it('includes everything unless told otherwise', () => {
   expect(chosenParts(undefined)).toEqual(all)
   expect(chosenParts('all')).toEqual(all)
   expect(chosenParts('none')).toEqual([])
-  expect(chosenParts('local-packs, handbook')).toEqual(['handbook', 'local-packs'])
+  expect(chosenParts(' local-packs, ')).toEqual(['local-packs'])
 })
 it('refuses names it does not know', () => {
-  for (const value of ['', 'petzl', 'none,handbook', 'handbok']) expect(() => chosenParts(value), value).toThrow('CONTENT')
+  for (const value of ['', 'handbook', 'none,local-packs', 'local-pack']) expect(() => chosenParts(value), value).toThrow('CONTENT')
 })
 it('empties exactly the files of the parts left out', () => {
-  const load = content('local-packs').load as (id: string) => string | undefined
-  const at = (file: string) => load(`${import.meta.dirname}/${file}`)
-  expect(at('src/packs/local.ts')).toBeUndefined()
-  expect(at('src/cases/cave.ts')).toBe('export const CAVE = []')
-  expect(at('src/cases/index.ts')).toBeUndefined()
+  const load = content('none').load as (id: string) => string | undefined, full = content('all').load as typeof load
+  const local = `${import.meta.dirname}/src/packs/local.ts`
+  expect(load(local)).toBe('export const LOCAL_PACKS = []')
+  expect(full(local)).toBeUndefined()
+  expect(load(`${import.meta.dirname}/src/packs/content.ts`)).toBeUndefined()
 })

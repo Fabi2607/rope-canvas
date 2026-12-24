@@ -1,14 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { CASES } from '../src/cases'
 import { OWN } from '../src/examples/own'
 import { toFile } from '../src/model/file-format'
 
-test('opens every reference case from its project file and shows its sheet', async ({ page }) => {
+test('opens every example of ours from its project file and shows its sheet', async ({ page }) => {
   test.setTimeout(120_000)
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto('/')
-  for (const c of CASES) {
+  for (const c of OWN) {
     await page.getByRole('button', { name: 'Designs' }).click()
     await page.getByLabel('Project file').setInputFiles({ name: 'case.json', mimeType: 'application/json', buffer: Buffer.from(toFile(c.design)) })
     await expect(page.getByRole('textbox', { name: 'Design title' })).toHaveValue(c.design.title)
@@ -70,22 +69,22 @@ test('makes an example the user’s own, offline', async ({ page, context }) => 
     await dialog.getByRole('button', { name: 'Examples' }).click()
   }
   await examples()
-  // Drawings, apart from the documents above them.
-  const drawings = dialog.locator('section:not([aria-label="Notices and handbooks"]) .design')
-  await expect(drawings).toHaveCount(CASES.length + OWN.length + 1)
-  await dialog.getByLabel('Find an example').fill('counterweight')
+  await dialog.getByRole('button', { name: 'Show drawings' }).click()
+  const drawings = dialog.locator('.group .design')
+  await expect(drawings).toHaveCount(OWN.length + 1)
+  await dialog.getByLabel('Find an example').fill('dropped loop')
   await expect(drawings).toHaveCount(1)
   await drawings.click()
   await expect(dialog).toBeHidden()
   await page.getByRole('button', { name: 'Edit a copy' }).click()
   const title = page.getByRole('textbox', { name: 'Design title' })
-  await expect(title).toHaveValue('Opening steps of a counterweight haul')
+  await expect(title).toHaveValue('2:1 haul with a dropped loop')
   await title.fill('My own haul')
   await expect(page.getByText('Saved on this device')).toBeVisible()
 
   // The example is unchanged, and the copy is among the user's designs.
   await examples()
-  await expect(dialog.getByRole('button', { name: /Opening steps of a counterweight haul/ })).toHaveCount(1)
+  await expect(dialog.getByRole('button', { name: /2:1 haul with a dropped loop/ })).toHaveCount(1)
   await dialog.getByRole('button', { name: 'My designs' }).click()
   await expect(dialog.getByRole('button', { name: /My own haul/ })).toHaveCount(1)
 })

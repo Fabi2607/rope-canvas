@@ -231,4 +231,4 @@ As a rule: figures to two digits, as the app shows them, are precise for the dra
 
 ## 11. How it is checked
 
-`src/simulation/moment.test.ts` and `loads.test.ts` hold the cases worked out by hand. `moment.test.ts` also tries pulls on every example and reference case, and checks what must hold in any system: a balance is found, the forces add up to the weight, no load drifts far away, and no pass takes more than its friction allows. If the method or its constants change, measure the tables in section 9 again.
+`src/simulation/moment.test.ts` and `loads.test.ts` hold the cases worked out by hand. `moment.test.ts` also tries pulls on every example, as the content packs do on theirs (`checkPulls`), and checks what must hold in any system: a balance is found, the forces add up to the weight, no load drifts far away, and no pass takes more than its friction allows. If the method or its constants change, measure the tables in section 9 again.

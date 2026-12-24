@@ -85,9 +85,8 @@ Each phase is its own branch, merged when it works and `npm run check` passes.
 6. **Handbooks.** Notices as chapters, chapter and figure numbers (Fig. 3.2), cross-references that survive reordering,
    contents (with page numbers, since pages are laid out in the app), a combined equipment index, a glossary.
    Cross-references are `[[ref:<block id>]]` tokens in text, inserted from a list; each chapter starts a page.
-7. **Examples.** Our own sample notice and short handbook in every build; a notice for each group of reference cases
-   or of a content pack's examples.
-   Done as one notice for each source and group of reference cases, built from the cases a build holds.
+7. **Examples.** Our own sample notice and short handbook in every build; a notice for each group of a content
+   pack's examples.
 
 ## Later
 
