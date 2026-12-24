@@ -1,7 +1,11 @@
 import type { Vec } from './types'
 
-/** Where a strand lies: over the back of the gear, behind the gear, or behind what is clipped into its eye. */
-export type Layer = 'over' | 'behind' | 'clip'
+/**
+ * Where a strand lies: over the back of the gear (and under its front part, if it has one), behind the gear, behind what
+ * is clipped into its eye, or in front of all of it.
+ */
+export const LAYERS = ['over', 'behind', 'clip', 'front'] as const
+export type Layer = (typeof LAYERS)[number]
 /** A way through a device: x and y in symbol coordinates, and what the strand lies behind until the next point. */
 export type Way = [x: number, y: number, layer?: Layer][]
 
@@ -51,9 +55,17 @@ export const SLOTS: Record<string, Slot> = Object.fromEntries((['left', 'right']
 
 export interface Led {
   points: Vec[]; layers: Layer[]
+  /** The rope was drawn from its brake end: of strands that cross, the one it comes to first is on top. */
+  back?: boolean
   /** In a slot, `upper`: the strand that lies over the other one outside it, which is the incoming one if `first`; and whether the connector lies behind the device. */
   slot?: { first: boolean; upper: Vec[]; behind: boolean; turn: Vec[] }
 }
+
+/**
+ * The way of a rope that runs over any of these ports, from the strand to the anchor to the brake strand: once through the
+ * device, whichever of the ports it is attached to. `spur` is the way with a braking carabiner in its eye.
+ */
+export interface DeviceWay { ports: string[]; line: Way; spur?: Way }
 
 /** The way as a smooth line. */
 export function leadThrough(way: Way): Led {

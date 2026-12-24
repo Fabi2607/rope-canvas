@@ -36,7 +36,7 @@ const GEAR: Partial<Record<Lang, Record<string, string>>> = {
     'Tyrolean trolley': 'Seilbahnrolle',
     'Edge roller': 'Kantenrolle',
     'Self-braking descender': 'Selbstbremsendes Abseilgerät',
-    'Bobbin descender': 'Rollen-Abseilgerät',
+    'Bobbin descender': 'Rollen-Abseilgerät', 'Self-braking bobbin descender': 'Selbstbremsendes Rollen-Abseilgerät',
     'Figure-eight descender': 'Abseilachter',
     'Belay plate': 'Sicherungsplatte',
     'Belay plate, guide mode': 'Sicherungsplatte, Guide-Modus',

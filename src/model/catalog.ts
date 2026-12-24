@@ -1,3 +1,5 @@
+import type { DeviceWay } from './reeve'
+import { bobbinTiedOff } from './tied-off'
 import { CARABINERS, type CarabinerKind } from './carabiners'
 import { END_TIED, KNOTS, LOOPS, SHARING, TIED, withLoops, type P3, type Tied } from './knots'
 import type { RopeEnd } from './types'
@@ -39,6 +41,12 @@ export interface GearType {
   rope?: true
   /** Kept for the drawings that use it, and no longer offered. */
   old?: true
+  /** The symbol this is another form of, with the same ports: a placed item can change between them, and drawings from before may name that one for a product of this one. */
+  formOf?: string
+  /** Its name in the equipment list, where this is the same thing in another state. */
+  listed?: string
+  /** The one way of a rope through it, whichever of these ports it is attached to. */
+  way?: DeviceWay
   /** Searched in addition to the name. */
   also?: string
 }
@@ -69,6 +77,11 @@ const body = (kind: CarabinerKind): Pick<GearType, 'box' | 'ports'> => ({ box: C
 const bolt: Port = { id: 'bolt', x: 0, y: 0, screw: true }
 const bar = (id: string, y: number, r: number): Port => ({ id, x: 0, y, r, bar: true })
 
+/** Bobbins: each also comes tied off, for letting go with both hands. */
+const BOBBINS: GearType[] = [
+  { kind: 'bobbin', name: 'Bobbin descender', category: 'Descenders', only: 'cave', box: [-11, -52, 12, 35], ports: [p('upper', 0, -32, 9), p('lower', 0, -10, 9), eye('eye', 0, 26)], also: 'abseil rappel' },
+  { kind: 'bobbin-braking', name: 'Self-braking bobbin descender', category: 'Descenders', only: 'cave', formOf: 'bobbin', box: [-26, -52, 12, 35], ports: [p('upper', 0, -32, 9), p('lower', 0, -10, 9), eye('eye', 0, 26)], also: 'abseil rappel handle cam' },
+]
 /** Spacing of a rigging plate's holes. */
 export const PLATE_PITCH = 21
 /**
@@ -164,7 +177,8 @@ export const CATALOG: GearType[] = [
   { kind: 'edge-roller', name: 'Edge roller', category: 'Pulleys', box: [-26, -16, 26, 20], ports: [p('roller', 0, -2, 12)], also: 'protection' },
 
   { kind: 'descender', name: 'Self-braking descender', category: 'Descenders', box: [-20, -32, 24, 32], ports: [eye('eye', 0, -24), p('cam', 0, 2, 9)], also: 'lowering device' },
-  { kind: 'bobbin', name: 'Bobbin descender', category: 'Descenders', only: 'cave', box: [-15, -30, 18, 34], ports: [p('upper', 0, -14, 8), p('lower', 0, 8, 8), eye('eye', 0, 26)], also: 'abseil rappel' },
+  ...BOBBINS,
+  ...BOBBINS.map((t): GearType => ({ ...t, kind: `${t.kind}-tied`, name: `${t.name}, tied off`, listed: t.name, formOf: 'bobbin', way: bobbinTiedOff(0, -32, -10, 9, -8), also: `${t.also} hands free lock` })),
   { kind: 'figure-eight', name: 'Figure-eight descender', category: 'Descenders', box: [-19, -34, 19, 32], ports: [p('ring', 0, -14, 16), eye('eye', 0, 20, 5.5)] },
   { kind: 'figure-eight-horns', name: 'Figure-eight descender with horns', category: 'Descenders', box: [-26, -34, 26, 32], ports: [p('ring', 0, -14, 16), eye('eye', 0, 20, 5.5)], also: 'rescue eight ears' },
   { kind: 'radeberger-haken', name: 'Radeberger Haken', category: 'Descenders', box: [-33, -60, 52, 57], ports: [p('rope', 0, -24, 12), p('locked', 31, -8, 8), eye('eye', 0, 41), eye('left', -14.5, 41), eye('right', 14.5, 41), eye('middle', 0, 2), eye('safety', 0, -47)], also: 'rescue hook abseil lower brake horns' },

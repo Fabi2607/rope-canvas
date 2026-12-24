@@ -42,6 +42,8 @@ self.addEventListener('fetch', (e) => {
 export default defineConfig({
   base: './',
   plugins: [content(), react(), offline()],
+  // A merge or a script rewrites files several times at once: read them when they are complete, or the server keeps an old or empty one.
+  server: { watch: { awaitWriteFinish: { stabilityThreshold: 200, pollInterval: 50 } } },
   // React is found from here for a pack's sources in another repository (npm run pack).
   resolve: { dedupe: ['react', 'react-dom'] },
   test: {

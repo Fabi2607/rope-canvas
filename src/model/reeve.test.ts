@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { backOrder, locksOf, spineOf } from './bars'
 import { CATALOG, gearType } from './catalog'
 import { add, dist, gearLocal, gearPorts, resolveNodes, ropeShape } from './geometry'
-import { connectedGear, newGear, newRope, snapMove } from './ops'
+import { connectedGear, equipment, newDesign, newGear, newRope, snapMove } from './ops'
+import { installProducts, type Product } from './products'
 import { REEVES, SLOTS } from './reeve'
 import { passesOf } from './through'
 import type { Gear, Vec } from './types'
@@ -112,5 +113,81 @@ describe.each(Object.keys(SLOTS).map((k) => k.split('/')))('%s, slot on the %s',
       expect(Math.min(...over)).toBeLessThan(-5)
       expect(Math.max(...over)).toBeGreaterThan(5)
     }
+  })
+})
+
+describe('a product with a way of its own', () => {
+  const TIED: Product = {
+    id: 'acme-tied', kind: 'bobbin', brand: 'Acme', name: 'T1, tied off', listed: 'T1', spec: '', box: [-20, -42, 14, 42],
+    ports: [{ id: 'upper', x: 1, y: -20, r: 8 }, { id: 'lower', x: 1, y: 0, r: 8 }, { id: 'eye', x: 0, y: 32 }],
+    way: { ports: ['upper', 'lower'], line: [[-8, -30], [0, 10], [10, -20], [0, 30, 'front'], [-14, 44, 'clip'], [-14, 10, 'behind'], [14, 0]], spur: [[-8, -30], [0, 10], [14, 20]] },
+  }
+  afterEach(() => installProducts([]))
+  const through = (ports: string[], connector = 'carabiner-lock', from: Vec = { x: 0, y: -120 }, to: Vec = { x: 20, y: 150 }) => {
+    installProducts([TIED])
+    const g = newGear('bobbin', { x: 0, y: 0 }, { id: 'g', model: TIED.id }), c = newGear(connector, { x: 0, y: 32 + 23.5 }, { id: 'c' })
+    const rope = newRope([from, ...ports.map((port) => ({ x: 0, y: 0, attach: { gear: 'g', port } })), to], { id: 'r' }), items = [g, c, rope], nodes = resolveNodes(rope, items)
+    return { items, rope, nodes, shape: ropeShape(nodes) }
+  }
+  it('leads the rope along it once, whichever ports hold it and in whatever order', () => {
+    const one = through(['upper']).nodes[1].way!.points
+    for (const ports of [['lower'], ['upper', 'lower'], ['lower', 'upper']]) {
+      const { nodes, shape, rope } = through(ports)
+      expect(nodes[1].way!.points, ports.join()).toEqual(one)
+      expect(shape.mids).toHaveLength(rope.nodes.length - 1)
+      expect(shape.d).not.toMatch(/NaN|undefined/)
+      // The second port adds nothing: the rope goes on from the end of the way.
+      const s = shape.samples.filter((p, i, all) => !i || dist(p, all[i - 1]) > 0.3), end = s.findIndex((p) => dist(p, one.at(-1)!) < 0.6)
+      expect(s.slice(end).every((p) => p.x > 5 && p.y > -5), ports.join()).toBe(true)
+    }
+  })
+  it('takes the strand from above as the one to the anchor, from whichever end the rope was drawn', () => {
+    const a = through(['lower', 'upper']).nodes[1].way!.points, b = through(['lower', 'upper'], undefined, { x: 20, y: 150 }, { x: 0, y: -120 }).nodes[1].way!.points
+    expect([...b].reverse()).toEqual(a)
+  })
+  it('goes round the spur of a braking carabiner in its own way', () => {
+    expect(through(['upper'], 'carabiner-braking').nodes[1].way!.points.at(-1)).toEqual({ x: 14, y: 20 })
+    expect(through(['upper']).nodes[1].way!.points.at(-1)).toEqual({ x: 14, y: 0 })
+  })
+  it('lies behind the device in one place and behind the carabiner in another', () => {
+    const { rope, items } = through(['lower', 'upper'])
+    expect(passesOf(rope, items).map((p) => p.gear.id)).toEqual(['g', 'c'])
+  })
+  it('lays a strand on its way behind the device over the strand to the anchor, from whichever end the rope was drawn', () => {
+    // Down on the left, and later across that strand to the back.
+    const way: Product['way'] = { ports: ['upper'], line: [[-8, -30], [-8, 0], [0, 12], [12, 0], [20, 20, 'front'], [-20, 20, 'front'], [-18, -4], [-4, -12, 'behind'], [16, -12]] }
+    for (const [from, to] of [[{ x: -8, y: -120 }, { x: 40, y: 0 }], [{ x: 40, y: 0 }, { x: -8, y: -120 }]]) {
+      installProducts([{ ...TIED, way }])
+      const g = newGear('bobbin', { x: 0, y: 0 }, { id: 'g', model: TIED.id }), rope = newRope([from, { x: 0, y: 0, attach: { gear: 'g', port: 'upper' } }, to], { id: 'r' })
+      const on = passesOf(rope, [g, rope]).flatMap((p) => (p.front ? [p.front.points] : []))
+      expect(on).toHaveLength(2)
+      expect(on[0].some((p) => dist(p, { x: -8, y: -30 }) < 0.1)).toBe(true)
+      expect(on[1].some((p) => dist(p, { x: -18, y: -4 }) < 0.1)).toBe(true)
+    }
+  })
+  it('is the same device in the equipment list', () => {
+    const d = newDesign('x')
+    d.steps[0].items = through(['upper']).items
+    expect(equipment(d).gear.map((r) => r.name)).toContain('Acme T1')
+  })
+})
+
+describe.each(['bobbin-tied', 'bobbin-braking-tied'])('%s', (kind) => {
+  const rig = (connector: string, ports: string[]) => {
+    const g = newGear(kind, { x: 0, y: 0 }, { id: 'g' }), c = newGear(connector, { x: 0, y: 26 + 23.5 }, { id: 'c' })
+    const rope = newRope([{ x: -4, y: -120 }, ...ports.map((port) => ({ x: 0, y: 0, attach: { gear: 'g', port } })), { x: 24, y: 150 }], { id: 'r' })
+    return { rope, items: [g, c, rope] }
+  }
+  it.each([['carabiner-lock', 1], ['carabiner-pear', 1], ['carabiner-braking', 2]])('leads the rope behind the %s twice and behind itself, whichever pulley it is on', (connector, turns) => {
+    for (const ports of [['upper'], ['lower'], ['lower', 'upper'], ['upper', 'lower']]) {
+      const { rope, items } = rig(connector, ports), hidden = new Map(passesOf(rope, items).map((p) => [p.hidden, p.gear.id]))
+      expect([...hidden.values()].filter((id) => id === 'c'), ports.join()).toHaveLength(2)
+      expect([...hidden.values()].filter((id) => id === 'g'), ports.join()).toHaveLength(turns)
+    }
+  })
+  it('is the plain device in the equipment list', () => {
+    const d = newDesign('x')
+    d.steps[0].items = rig('carabiner-lock', ['lower', 'upper']).items
+    expect(equipment(d).gear.map((r) => r.name)).toContain(gearType(kind.replace('-tied', ''))!.name)
   })
 })

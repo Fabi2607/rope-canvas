@@ -49,6 +49,12 @@ describe('reading a pack', () => {
     expect(() => parsePack(pack({ devices: [{ ...device, ports: [{ id: 'eye', x: 0, y: 0 }] } as Pack['devices'][number]] }))).toThrow(/other ports/)
     expect(() => parsePack(pack({ devices: [{ ...device, kind: 'warp-drive' } as Pack['devices'][number]] }))).toThrow(/does not have/)
   })
+  it('reads the way of a rope through a device, and refuses one that names no port of it', () => {
+    const way = { ports: ['wheel'], line: [[0, -20], [3, 4, 'front'], [0, 20, 'clip']], spur: [[0, -20], [0, 20]] }
+    const read = (over: object) => parsePack(pack({ devices: [{ ...device, listed: 'T1', way: { ...way, ...over } } as unknown as Pack['devices'][number]] })).devices[0]
+    expect(read({})).toMatchObject({ way, listed: 'T1' })
+    for (const bad of [{ ports: ['handle'] }, { ports: [] }, { line: [[0, 0]] }, { line: [[0, 0], [1, 1, 'above']] }, { spur: [[0, 0], ['x', 1]] }]) expect(() => read(bad), JSON.stringify(bad)).toThrow(PackError)
+  })
   it.each([
     ['a colour that is CSS', { colors: { ...style.colors, accent: 'red; } body { display: none' } }],
     ['a font stack that leaves its rule', { fonts: { ...style.fonts, body: 'Arial; } * { background: url(https://example.com)' } }],
