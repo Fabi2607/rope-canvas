@@ -2,11 +2,7 @@ import { expect, test } from '@playwright/test'
 import { readFileSync, readdirSync } from 'node:fs'
 import { newDesign, newGear } from '../src/model/ops'
 import { toFile } from '../src/model/file-format'
-import { CASES } from '../src/cases'
 import { OWN } from '../src/examples/own'
-
-// The build made by `npm run build:public`.
-const PUBLIC = 'http://localhost:4318'
 
 test('the public build contains no third-party content', () => {
   const files = readdirSync('dist-public', { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && !/\.woff2?$/.test(f.name))
@@ -14,14 +10,12 @@ test('the public build contains no third-party content', () => {
   expect(files.length).toBeGreaterThan(5)
   expect(all).toContain('Bobbin descender')
   for (const word of [/petzl/i, /rescue handbook/i, /tech tip/i, /bergwacht/i, /merriweather/i, /\b(stop descender|maestro|croll|traxion|tandem|freino|william|attache|vulcan|oxan|triact)\b/i]) expect(all.match(word)?.[0]).toBeUndefined()
-  // Titles of the cases and names of the products, whatever is added later.
-  for (const c of CASES) expect(all.includes(c.design.title) && c.design.title.length > 8, c.design.title).toBe(false)
 })
 
 test('the public build works without products and shows a generic symbol instead', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(PUBLIC)
+  await page.goto('/')
   const library = page.getByRole('complementary', { name: 'Symbol library' })
   await expect(library.getByRole('button', { name: 'Bobbin descender' })).toBeVisible()
   await expect(library.getByLabel('Version')).toHaveCount(0)
@@ -34,16 +28,18 @@ test('the public build works without products and shows a generic symbol instead
   await expect(page.locator('[data-item]')).toHaveCount(1)
   await page.getByRole('button', { name: 'Designs' }).click()
   await dialog.getByRole('button', { name: 'Examples' }).click()
-  await expect(dialog.locator('section:not([aria-label="Notices and handbooks"]) .design')).toHaveCount(OWN.length + 1)
-  // Our own documents only: notices of reference cases leave with their cases.
-  await expect(dialog.getByRole('region', { name: 'Notices and handbooks' }).locator('.design b')).toHaveText(['Lowering from a tripod', 'Hauling and lowering'])
+  await dialog.getByRole('button', { name: 'Show drawings' }).click()
+  await expect(dialog.locator('.group .design')).toHaveCount(OWN.length + 1)
+  // Our own documents only: other notices come with their packs.
+  await dialog.getByRole('button', { name: 'Show documents' }).click()
+  await expect(dialog.getByRole('region', { name: 'Hauling and lowering' }).locator('.design b')).toHaveText(['Lowering from a tripod', 'Hauling and lowering'])
   expect(errors).toEqual([])
 })
 
 test('imports a pack of devices, styles and examples into the public build, and a team logo for a style', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(PUBLIC)
+  await page.goto('/')
   await expect(page.getByText('Saved on this device')).toBeAttached()
   const library = page.getByRole('complementary', { name: 'Symbol library' })
   await expect(library.getByLabel('Version')).toHaveCount(0)
@@ -60,7 +56,12 @@ test('imports a pack of devices, styles and examples into the public build, and 
   // Its example is in the library under its own heading, and its group makes a notice.
   await dialog.getByRole('button', { name: 'Examples' }).click()
   await expect(dialog.getByRole('region', { name: 'Test: lowering' }).getByRole('button', { name: /Lowering on the T1/ })).toContainText('Test content, figure 1')
-  await expect(dialog.getByRole('region', { name: 'Notices and handbooks' }).getByRole('button', { name: /^Test: lowering\s*Notice, 1 drawing/ })).toBeVisible()
+  await expect(dialog.getByRole('region', { name: 'Test: lowering' }).getByRole('button', { name: /^Test: lowering\s*Notice, 1 drawing/ })).toBeVisible()
+  // By pack, notices stand with the drawings of theirs, and what comes with the app first.
+  await dialog.getByLabel('Group by').selectOption('Content pack')
+  await expect(dialog.getByRole('region', { name: 'Test content' }).locator('.design')).toHaveCount(2)
+  await expect(dialog.getByRole('region', { name: 'Built into this app' }).locator('.design')).toHaveCount(OWN.length + 1 + 2)
+  await dialog.getByLabel('Group by').selectOption('Topic')
   await dialog.getByRole('button', { name: 'Content', exact: true }).click()
 
   // A logo for the style, kept with the pack on this device.
@@ -103,7 +104,7 @@ test('imports a pack of devices, styles and examples into the public build, and 
   await style.getByLabel('In use').uncheck()
   await expect(style.getByLabel('Height')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Examples' }).click()
-  await expect(dialog.getByRole('region', { name: 'Notices and handbooks' })).toBeVisible()
+  await expect(dialog.getByRole('region', { name: 'Hauling and lowering' })).toBeVisible()
   await expect(dialog.getByRole('region', { name: 'Test: lowering' })).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Close' }).click()
   await expect(page.locator('article.document')).toHaveClass(/style-ropecanvas/)
@@ -138,7 +139,7 @@ test('imports a pack of devices, styles and examples into the public build, and 
 })
 
 test('refuses a pack that holds more than shapes', async ({ page }) => {
-  await page.goto(PUBLIC)
+  await page.goto('/')
   await expect(page.getByText('Saved on this device')).toBeAttached()
   const dialog = page.getByRole('dialog', { name: 'Designs' })
   await page.getByRole('button', { name: 'Designs' }).click()

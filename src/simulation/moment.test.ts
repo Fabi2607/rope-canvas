@@ -1,24 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { at, on, portOf, rope, seat, v } from '../cases/kit'
-import { CASES } from '../cases'
 import { GEAR_EXAMPLES } from '../examples/gear'
 import { OWN } from '../examples/own'
 import { zRigExample } from '../examples/z-rig'
 import { gearType } from '../model/catalog'
 import { newGear } from '../model/ops'
 import type { Gear, GearLoad, Item, Rope, RopeLoad } from '../model/types'
+import { checkPulls, drift } from './checks'
 import { loadsOf, type Loads } from './loads'
-import { momentOf, type Moment } from './moment'
-import { GRAVITY, massIn, type Hand } from './network'
-import { placeAt } from './solve'
+import { massIn } from './network'
 
 const W = 0.981, none: GearLoad = { efficiency: 100 }
 const force = (l: Loads, id: string) => { const r = l.reactions.find((q) => q.id === id); return r ? Math.hypot(r.force.x, r.force.y) : 0 }
 const tensions = (l: Loads, id = 'r') => l.runs.filter((r) => r.rope === id).flatMap((r) => r.parts.map((p) => p.tension))
 /** What sets a load moving, downwards in kN. */
 const down = (l: Loads, id = 'm') => l.moving.find((m) => m.id === id)?.force.y ?? 0
-/** How far the load furthest from its place has gone. */
-const drift = (was: Item[], now: Item[], ids?: string[]) => Math.max(0, ...now.map((i) => { const o = was.find((x) => x.id === i.id); return i.type === 'gear' && o?.type === 'gear' && (!ids || ids.includes(i.id)) ? Math.hypot(i.x - o.x, i.y - o.y) : 0 }))
 
 /** A load on a rope over a fixed pulley, down to a free end. */
 function single(end?: number, wheel: GearLoad = none, kind = 'pulley', kg = 100): Item[] {
@@ -292,14 +288,6 @@ describe('a counterweight over a pulley, against cases worked out by hand', () =
     const a = seat('a', 'hanger', 'eye', v(0, 0)), clip = seat('clip', 'carabiner-lock', 'top', v(0, 0)), bar = seat('m', 'stretcher', 'master', v(0, 200))
     expect(loadsOf([a, clip, bar, rope('r', [on(bar, 'head'), on(clip, 'bottom'), on(bar, 'foot')])]).moving).toEqual([])
   })
-  it('hangs from slings that are knotted to a master point', () => {
-    const { design } = CASES.find((c) => c.id === 'counterweight-haul')!
-    for (const s of design.steps.slice(1)) {
-      const l = loadsOf(s.items)
-      expect(l).toMatchObject({ settled: true, falling: [], mass: 280 })
-      expect(l.reactions.filter((r) => r.id.startsWith('hanger')).reduce((f, r) => f + r.force.y, 0)).toBeGreaterThan(2.6)
-    }
-  })
 })
 
 describe('what else is in the drawing', () => {
@@ -324,30 +312,4 @@ it('reads the weight in a label', () => {
   for (const [label, kg] of [['85 kg', 85], ['85,5 kg', 85.5], ['1,000 kg', 1000], ['1.200 kg', 1200], ['1 200 kg', 1200], ['Load 1 200 kg', 200], ['2 x 80 kg', 160], ['2 × 80,5kg', 161], ['Load', undefined]] as const) expect(massIn(label), label).toBe(kg)
 })
 
-/** Where rope passes something, its tensions differ by more than friction takes there. */
-function impossible({ net, rest: { tension, moves } }: Moment): string[] {
-  return net.runs.flatMap((r, i) => r.passes.flatMap((p, k) => {
-    const [a, b, c] = r.places.slice(k, k + 3).map((q) => placeAt(net, { moves }, q)), u = [b.x - a.x, b.y - a.y], w = [c.x - b.x, c.y - b.y], l = Math.hypot(...u) * Math.hypot(...w) || 1
-    const keeps = Math.pow(p.keeps, Math.acos(Math.max(-1, Math.min(1, (u[0] * w[0] + u[1] * w[1]) / l))) / Math.PI), [t, next] = [tension[i][k], tension[i][k + 1]], more = (x: number, y: number) => x * keeps > y * 1.02 + 0.015
-    return ((!p.stops || p.lets === 1) && more(next, t)) || ((!p.stops || p.lets === -1) && more(t, next)) ? [`${p.id}: ${t} and ${next}`] : []
-  }))
-}
-describe('any pull, in every drawing of ours', () => {
-  const told = (items: Item[], h: Hand, pull: number) => items.map((i): Item => (i.id === h.gear ? ({ ...i, load: { ...(i as Gear).load, pull } } as Gear) : !h.gear && i.id === h.rope ? ({ ...i, load: { ...(i as Rope).load, [h.id.endsWith('start') ? 'start' : 'end']: pull } } as Rope) : i))
-  it.each([...OWN, ...GEAR_EXAMPLES, { id: 'z-rig', design: zRigExample() }, ...CASES].map((c) => [c.id, c] as const))('%s', (_, c) => {
-    for (const s of c.design.steps) {
-      const was = loadsOf(s.items), loads = s.items.flatMap((i) => (i.type === 'gear' && was.through.get(i.id) && /load|stretcher|rescuer/.test(i.kind) ? [i.id] : [])), { net } = momentOf(s.items)
-      const hands = [...new Map(net.hands.map((h) => [h.id, h])).values()].filter((h) => was.runs[h.run].tension > 0.01)
-      for (const [hand, pull] of [[null, 0], ...hands.flatMap((h) => [0, 0.5, 0.95, 1.5].map((k) => [h, k * was.runs[h.run].tension] as const))] as const) {
-        const items = hand ? told(s.items, hand, pull) : s.items, l = loadsOf(items), say = hand ? `${s.title}: ${hand.id} pulls ${pull}` : s.title
-        expect(l.settled, say).toBe(true)
-        expect(l.falling, say).toEqual(was.falling)
-        expect(drift(was.items, l.items, loads), say).toBeLessThan(90)
-        expect(impossible(momentOf(items)), say).toEqual([])
-        // What does not set a load moving arrives at the firm points.
-        const held = l.reactions.reduce((f, r) => f + r.force.y, 0) + l.moving.filter((m) => !l.falling.includes(m.id)).reduce((f, m) => f + m.force.y, 0)
-        expect(Math.abs(held - (l.mass * GRAVITY) / 1000), say).toBeLessThan(0.03)
-      }
-    }
-  }, 60000)
-})
+checkPulls([...OWN, ...GEAR_EXAMPLES, { id: 'z-rig', design: zRigExample() }])

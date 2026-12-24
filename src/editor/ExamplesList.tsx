@@ -28,9 +28,10 @@ function DocCard({ x, words, onOpen }: { x: DocExample; words: string[]; onOpen:
   )
 }
 
-const ARRANGE = { topic: 'Topic', source: 'Source' }
+const ARRANGE = { topic: 'Topic', source: 'Source', pack: 'Content pack' }
+/** Heads the examples that come with the app, when they are grouped by pack. */
+const APP = 'Built into this app'
 const SHOW = { all: 'All', drawings: 'Drawings', documents: 'Documents' }
-const DOCS = 'Notices and handbooks'
 
 /** Loaded on demand, so the examples do not slow down starting the app. */
 export default function ExamplesList({ query, onQuery, onOpen }: { query: string; onQuery: (q: string) => void; onOpen: (id: string) => void }) {
@@ -41,8 +42,8 @@ export default function ExamplesList({ query, onQuery, onOpen }: { query: string
   const words = wordsOf(query), searching = words.length > 0
   const folds = useFolds(`examples ${arrange}`, searching)
   const found = show === 'documents' ? [] : findExamples(query), docs = show === 'drawings' ? [] : findDocExamples(query)
-  const of = (e: Example) => (arrange === 'topic' ? e.group : e.source)
-  const titles = (arrange === 'topic' ? groups() : [...new Set(found.map((e) => e.source))]).filter((g) => found.some((e) => of(e) === g))
+  const of = (e: Example | DocExample) => (arrange === 'topic' ? e.group : arrange === 'source' ? e.source : e.pack?.name ?? APP)
+  const titles = (arrange === 'topic' ? groups() : [...new Set([...found, ...docs].map(of))]).filter((g) => [...found, ...docs].some((e) => of(e) === g))
   return (
     <>
       <SearchBar label="Find an example" query={query} onQuery={onQuery} focus>
@@ -50,15 +51,22 @@ export default function ExamplesList({ query, onQuery, onOpen }: { query: string
           {(Object.keys(SHOW) as (keyof typeof SHOW)[]).map((k) => <button key={k} aria-pressed={show === k} aria-label={`Show ${SHOW[k].toLowerCase()}`} onClick={() => setShow(k)}>{SHOW[k]}</button>)}
         </div>
         <Arrange value={arrange} options={ARRANGE} onChange={setArrange} />
-        {!searching && <FoldAll keys={[...(docs.length ? [DOCS] : []), ...titles]} folds={folds} />}
+        {!searching && <FoldAll keys={titles} folds={folds} />}
       </SearchBar>
       <div className="dialog-body examples">
         {!searching && <p className="hint">Examples open to look at. “Edit a copy” makes one your own to change; a document’s copy brings its drawings with it. Examples show how to draw a system. They are not operational guidance.</p>}
         {show !== 'all' && !found.length && !docs.length && <p className="hint">No {SHOW[show].toLowerCase()} {searching ? `match “${query.trim()}”` : 'here'}. <button onClick={() => setShow('all')}>Show all kinds</button></p>}
-        {docs.length > 0 && <Group title={DOCS} count={docs.length} fold={{ key: DOCS, folds }} searching={searching}><ul className="design-list">{docs.map((x) => <li key={x.id}><DocCard x={x} words={words} onOpen={onOpen} /></li>)}</ul></Group>}
         {titles.map((g) => {
-          const here = found.filter((e) => of(e) === g)
-          return <Group key={g} title={g} count={here.length} fold={{ key: g, folds }} searching={searching}><ul className="design-list">{here.map((e) => <li key={e.id}><Card e={e} words={words} onOpen={onOpen} /></li>)}</ul></Group>
+          const here = found.filter((e) => of(e) === g), read = docs.filter((x) => of(x) === g)
+          return (
+            <Group key={g} title={g} count={read.length + here.length} fold={{ key: g, folds }} searching={searching}>
+              {/* Notices and handbooks first: they lead through the drawings that follow. */}
+              <ul className="design-list">
+                {read.map((x) => <li key={x.id}><DocCard x={x} words={words} onOpen={onOpen} /></li>)}
+                {here.map((e) => <li key={e.id}><Card e={e} words={words} onOpen={onOpen} /></li>)}
+              </ul>
+            </Group>
+          )
         })}
       </div>
     </>
