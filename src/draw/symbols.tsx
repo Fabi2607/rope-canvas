@@ -168,6 +168,96 @@ export const ART: Record<string, Art> = {
       </>
     ),
   },
+  'ring-bolt': {
+    back: (
+      <>
+        <path d="M-10 -15a10 10 0 0 1 20 0Q9 -6 5 0H-5Q-9 -6 -10 -15Z" fill={STEEL} {...line} />
+        <path d="M0 -21.5l5.6 3.25v6.5L0 -8.5l-5.6 -3.25v-6.5Z" fill={STEEL_DARK} {...line} /><circle cy={-15} r={2.2} fill={INK} />
+        <Tube d="M0 1.5a9.5 9.5 0 1 1 -0.1 0Z" w={3.6} />
+        <path d="M-4 -4H4V3.5Q0 6 -4 3.5Z" fill={STEEL} {...line} />
+      </>
+    ),
+  },
+  // The face of the rock is at x = 0, the hole to the left of it.
+  'expansion-bolt-side': {
+    back: (
+      <>
+        <path d="M-54 -8.5L-42 -6.8H12V-1.2H-42L-54 0.5Z" fill={STEEL} {...line} />
+        <path d="M-46 -8.2L-31 -7.6V-0.4L-46 0.2L-43 -4Z" fill={STEEL_DARK} {...line} />
+        <path d="M-22 -6V-2M-18 -6V-2M-14 -6V-2M-10 -6V-2M-6 -6V-2" stroke={STEEL_DARK} strokeWidth={1.2} />
+        <path d="M0 -15H4.5V2Q14 0 20.5 5.5a10 10 0 0 1 -8 17.4Q2 21 0 11Z" fill={STEEL} {...line} />
+        <path d="M4.5 -10H10V2H4.5ZM4.5 -4H10" fill={STEEL_DARK} {...line} /><Hole x={14} y={13} r={4.6} />
+      </>
+    ),
+  },
+  // The cone, driven against the bottom of the hole, spreads the slotted end of the sleeve.
+  'self-drilling-anchor': {
+    back: (
+      <>
+        <path d="M0 -7H-43L-47 -5L-44.5 -2.8L-47 0L-44.5 2.8L-47 5L-43 7H0Z" fill={STEEL} {...line} />
+        <path d="M-0.7 -3.4H-26V3.4H-0.7Z" fill="#e4e7ea" stroke={STEEL_DARK} strokeWidth={1} /><path d="M-3 -3.4V3.4M-7 -3.4V3.4M-11 -3.4V3.4M-15 -3.4V3.4M-19 -3.4V3.4M-23 -3.4V3.4" stroke={STEEL_DARK} strokeWidth={1} />
+        <path d="M-42 0H-31" {...line} />
+        <path d="M-58 -5.5V5.5L-43 2.6V-2.6Z" fill={AMBER} {...line} />
+      </>
+    ),
+  },
+  'removable-bolt': {
+    back: (
+      <>
+        <path d="M-36 -5.5H6V5.5H-36Z" fill={STEEL} {...line} />
+        <path d="M-52 -6.5L-34 -5.5V-1.2H-52ZM-52 6.5L-34 5.5V1.2H-52Z" fill={STEEL_DARK} {...line} /><path d="M-54 -3.4V3.4L-36 1V-1Z" fill={AMBER} {...line} />
+        <Tube d="M18 -7.6a7.6 7.6 0 1 1 -0.1 0Z" w={3} color={ORANGE} />
+        <path d="M3 -11H8.5V11H3Z" fill={STEEL_DARK} {...line} />
+      </>
+    ),
+  },
+  'rock-spike': {
+    back: (
+      <>
+        <path d="M-35 22L-30 8L-15 -4L-11 -32L-2 -43L9 -34L13 -6L27 6L35 22L18 27L-16 26Z" fill="#c9c9c6" {...line} />
+        <path d="M-2 -43L1 -22L-4 -2L4 20M-15 -4L-8 6M27 6L16 10" fill="none" stroke="#8c8c88" strokeWidth={1.3} strokeLinejoin="round" />
+        <Tube d="M-13.5 -11L-1.5 37.5Q0 39 1.5 37.5L12.5 -11" w={3} color={ORANGE} />
+      </>
+    ),
+  },
+  // A column between two holes, with the sling led behind it.
+  'rock-thread': {
+    back: (
+      <>
+        <path d="M-39 12L-36 -18L-20 -31L14 -30L34 -20L39 6L30 22L-28 23Z" fill="#c9c9c6" {...line} />
+        <path d="M-26 -8Q-25 -19 -15 -18Q-9 -12 -10 -2Q-13 8 -20 6Q-26 2 -26 -8ZM26 -6Q25 -18 15 -17Q9 -11 11 -1Q14 9 21 6Q26 3 26 -6Z" fill="#55585b" {...line} />
+        <Tube d="M-13 -5L-1.5 37.5Q0 39 1.5 37.5L14 -4" w={3} color={ORANGE} />
+      </>
+    ),
+  },
+  stalagmite: {
+    back: (
+      <>
+        <path d="M-27 19Q-16 13 -13 -4L-9 -34L-3 -62Q0 -66 3 -62L8 -34L13 -4Q16 13 27 19Z" fill="#d9d2c5" {...line} />
+        <path d="M-7 -30Q0 -26 7 -30M-9.5 -16Q0 -11 9.5 -16M-5 -46Q0 -43 5 -46" fill="none" stroke="#9c9484" strokeWidth={1.3} strokeLinecap="round" />
+        <Tube d="M-13 -1Q0 12 28 3" w={4} color={ORANGE} /><Tube d="M27 3Q32 -5.5 38 -4T38 8T27 3" w={2.6} color={ORANGE} />
+      </>
+    ),
+  },
+  nut: {
+    back: (
+      <>
+        <Tube d="M-2.6 -16L-5.4 16Q-6.5 27 0 27Q6.5 27 5.4 16L2.6 -16" w={1.6} />
+        <path d="M-9.5 -31H9.5L6.5 -14H-6.5Z" fill={AMBER} {...line} /><path d="M-3.5 -31L-2.4 -14M3.5 -31L2.4 -14" stroke={INK} strokeWidth={1} />
+      </>
+    ),
+  },
+  cam: {
+    back: (
+      <>
+        <Tube d="M0 -20V12" w={3} /><path d="M-13 -13L-8 1M13 -13L8 1" stroke={INK} strokeWidth={1.2} />
+        <path d="M2 -29C-8 -33 -18 -27 -17.5 -14C-13 -9 -4 -11 2 -17Z" fill={STEEL} {...line} />
+        <path d="M-2 -29C8 -33 18 -27 17.5 -14C13 -9 4 -11 -2 -17Z" fill={AMBER} {...line} />
+        <Axle y={-22} r={3} /><path d="M-11 0H11V4.5H-11Z" fill={STEEL_DARK} {...line} />
+        <Tube d="M0 13.5a7 7 0 1 1 -0.1 0Z" w={2.8} color={ORANGE} />
+      </>
+    ),
+  },
   'rigging-plate': plate('rigging-plate'),
   'rigging-plate-8': plate('rigging-plate-8'),
   'rigging-plate-12': plate('rigging-plate-12'),

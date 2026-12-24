@@ -10,7 +10,7 @@ describe('equipment names in German', () => {
     const { gear, people } = equipment(d)
     const names = [...gear, ...people].map((r) => r.name)
     expect(names.length).toBeGreaterThan(20)
-    for (const n of [...names, 'Rope', 'Cord or sling', 'Natural anchor (tree)']) expect(gearWordsKnown('de'), n).toContain(n)
+    for (const n of [...names, 'Rope', 'Cord or sling', 'Natural anchor (tree)', 'Natural anchor (rock spike)', 'Natural anchor (rock thread)', 'Natural anchor (stalagmite)']) expect(gearWordsKnown('de'), n).toContain(n)
   })
   it('keeps names it does not know', () => {
     expect(gearIn('de', 'Pulley')).toBe('Seilrolle')

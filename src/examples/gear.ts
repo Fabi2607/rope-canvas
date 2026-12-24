@@ -52,8 +52,21 @@ function connectors(): Design {
 function anchors(): Design {
   const placed = (kind: string, port: string, y: number, connector: string, rot = 0) => (x: number, id: string): Item[] => { const g = seat(`gear${id}`, kind, port, v(x, y), { rot }); return [g, holds(g, id, port, connector)] }
   const plate = (kind: string, ports: string[]) => (x: number, id: string): Item[] => { const [b, c, g] = hangs(x, id, kind, 'carabiner-lock', 'top'); return [b, c, g, ...ports.map((q, n) => holds(g, `${id}-${n}`, q, n % 2 ? 'carabiner-d' : 'carabiner-lock'))] }
+  /** In a hole in a wall, whose face is at the symbol's x = 0. */
+  const inWall = (kind: string, ex?: number, ey = 0) => (x: number, id: string): Item[] => {
+    const g = gear(`gear${id}`, kind, x + 16, 0)
+    return [terrain(`wall${id}`, 'rock', [[x - 52, -52], [x + 16, -52], [x + 16, 76], [x - 48, 76]]), g, ...(ex === undefined ? [] : [seat(`hold${id}`, 'carabiner-lock', 'top', v(x + 16 + ex, ey))])]
+  }
+  /** Between two sides of rock, `half` away from the middle at the top. */
+  const inCrack = (kind: string, half: number) => (x: number, id: string): Item[] => {
+    const g = gear(`gear${id}`, kind, x, 0), low = kind === 'nut' ? half - 5 : half
+    return [terrain(`left${id}`, 'rock', [[x - 48, -56], [x - half - 2, -56], [x - low, -8], [x - low - 2, 10], [x - 46, 12]]), terrain(`right${id}`, 'rock', [[x + 48, -56], [x + half + 2, -56], [x + low, -8], [x + low + 2, 10], [x + 46, 12]]), g, holds(g, id, 'eye', 'carabiner')]
+  }
   return design('Anchors with a carabiner', [
-    step('Bolts', row(76, 74, [['Hanger', placed('hanger', 'eye', 0, 'carabiner')], ['Glue-in ring', placed('glue-in', 'eye', 0, 'carabiner-lock')], ['Glue-in, from\nthe side', placed('glue-in-side', 'eye', 0, 'carabiner-d')]], -92), 'The carabiner goes through the eye: one side of it lies in front of the rim and the other side behind it.'),
+    step('Bolts', row(76, 74, [['Hanger', placed('hanger', 'eye', 0, 'carabiner')], ['With a ring', placed('ring-bolt', 'eye', 0, 'carabiner-lock')], ['Glue-in ring', placed('glue-in', 'eye', 0, 'carabiner-lock')], ['Glue-in, from\nthe side', placed('glue-in-side', 'eye', 0, 'carabiner-d')]], -92), 'The carabiner goes through the eye: one side of it lies in front of the rim and the other side behind it.'),
+    step('Bolts in a wall, from the side', row(130, 96, [['Expansion bolt', inWall('expansion-bolt-side', 14, 13)], ['Self-drilling\nanchor', inWall('self-drilling-anchor')], ['Removable bolt', inWall('removable-bolt', 18, 0)]], null), 'The nut pulls the cone of an expansion bolt into its clip, which presses against the hole. A self-drilling anchor is driven onto its cone, and takes the bolt of a hanger. A removable bolt is wedged by its pull and comes out again with its trigger.'),
+    step('Slings round rock', row(110, 92, [['Rock spike', placed('rock-spike', 'sling', 0, 'carabiner-lock')], ['Rock thread', placed('rock-thread', 'sling', 0, 'carabiner-lock')], ['Stalagmite', placed('stalagmite', 'sling', 0, 'carabiner-lock')]], null), 'A sling lies round the foot of a spike or a stalagmite, or goes through the rock behind a column.'),
+    step('In a crack', row(110, 96, [['Nut', inCrack('nut', 9)], ['Camming device', inCrack('cam', 17)]], null), 'A nut is wedged where the crack gets narrower. The lobes of a camming device press against both sides when it is pulled.'),
     step('Natural anchors, ice and tripod', row(140, 110, [['Boulder', placed('boulder', 'sling', 0, 'carabiner-lock')], ['Tree', placed('tree', 'trunk', 14, 'carabiner-pear')], ['Ice screw', placed('ice-screw', 'eye', 0, 'carabiner', 90)], ['Tripod', placed('tripod', 'head', -66, 'carabiner-lock')]], null), 'On a boulder and a tree, the carabiner is clipped into the sling. An ice screw and the head of a tripod have an eye of their own.'),
     step('Rigging plates', row(176, 156, [['4 holes', plate('rigging-plate', ['left', 'right'])], ['8 holes', plate('rigging-plate-8', ['left-2', 'mid', 'right-2'])], ['12 holes', plate('rigging-plate-12', ['left-3', 'left', 'right', 'right-3'])]]), 'A plate hangs from its main hole. Everything else gets a hole of its own.'),
   ])
