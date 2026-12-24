@@ -1,6 +1,6 @@
 import { gearType } from './catalog'
 import { locksOf, spineOf } from './bars'
-import { listedName, productOf, ropeProductOf } from './products'
+import { listedName, productOf, ropeProductOf, shapeOf } from './products'
 import { add, barHalf, dist, findPort, gearPorts, linkPoint, ropePorts, rotate, sub, type WorldPort } from './geometry'
 import type { Attach, Design, Gear, Item, LayerId, Rope, Step, Vec } from './types'
 
@@ -131,7 +131,7 @@ export function connectedGear(items: Item[], start: string): Set<string> {
 /**
  * Changes gear into another version, whose ports may lie elsewhere. The port it is held by stays where it is, so it
  * stays clipped in: the one towards an anchor, or else the uppermost. What is joined to its other ports goes with them.
- * Gear on its own keeps its eye in place.
+ * Gear on its own keeps its eye in place. What is on a port that the new version does not have goes to its nearest eye.
  */
 export function changeVersion(items: Item[], id: string, to: { kind: string; model?: string }): Item[] {
   const old = items.find((i): i is Gear => i.id === id && i.type === 'gear')
@@ -144,7 +144,12 @@ export function changeVersion(items: Item[], id: string, to: { kind: string; mod
     return [{ port, group, firm: gear.some((g) => group.has(g.id) && gearType(g.kind)?.category === 'Anchors') }]
   }).sort((a, b) => Number(b.firm) - Number(a.firm) || a.port.y - b.port.y)
   const known = gearType(old.kind)?.ports.find((p) => p.hole || p.bar), held = joined[0]?.port ?? gearPorts(old).find((p) => p.id === known?.id)
-  const turned: Gear = { ...old, model: undefined, ...to }, place = (g: Gear, port: string) => gearPorts(g).find((p) => p.id === port)
+  const turned: Gear = { ...old, model: undefined, ...to }, was = shapeOf(old)?.ports ?? [], is = shapeOf(turned)?.ports ?? []
+  const lost = new Map(was.filter((p) => !is.some((q) => q.id === p.id)).flatMap((p) => {
+    const eyes = is.filter((q) => gearType(turned.kind)?.ports.some((k) => k.id === q.id && k.hole)), near = eyes.sort((a, b) => dist(a, p) - dist(b, p))[0]
+    return near ? [[p.id, near.id] as const] : []
+  }))
+  const place = (g: Gear, port: string) => gearPorts(g).find((p) => p.id === (g === old ? port : lost.get(port) ?? port))
   const there = held && place(turned, held.id), by = held && there ? sub(held, there) : { x: 0, y: 0 }
   const now: Gear = { ...turned, x: old.x + by.x, y: old.y + by.y }
   const moves = new Map<string, Vec>()
@@ -155,6 +160,7 @@ export function changeVersion(items: Item[], id: string, to: { kind: string; mod
   }
   return items.map((i) => {
     if (i.id === id) return now
+    if (i.type === 'rope' && lost.size) return { ...i, nodes: i.nodes.map((n) => (n.attach?.gear === id && lost.has(n.attach.port) ? { ...n, attach: { ...n.attach, port: lost.get(n.attach.port)! } } : n)) }
     const d = moves.get(i.id)
     return d && i.type === 'gear' ? { ...i, x: i.x + d.x, y: i.y + d.y } : i
   })

@@ -220,12 +220,12 @@ function device(v: unknown, i: number): PackDevice {
     const lead = isObj(p.lead) ? { x: n(p.lead.x), y: n(p.lead.y) } : undefined
     return {
       id: text(p.id, `${what}'s port`, 40), x: n(p.x), y: n(p.y), ...(p.r !== undefined ? { r: number(p.r, 0, 500, `${what}'s port`) } : {}),
-      ...(p.bar === true ? { bar: true as const } : {}), ...(lead ? { lead } : {}),
+      ...(p.hole !== undefined ? { hole: number(p.hole, 0, 500, `${what}'s port`) } : {}), ...(p.bar === true ? { bar: true as const } : {}), ...(lead ? { lead } : {}),
     }
   })
-  // Switching between a product and its symbol keeps the ropes on: the ports must be the same ones.
-  const own = type.ports.map((p) => p.id).sort().join(), theirs = ports.map((p) => p.id).sort().join()
-  if (own !== theirs) throw new PackError(`${what} has other ports than the ${type.name.toLowerCase()} symbol (${own}).`)
+  // Switching between a product and its symbol keeps the ropes on: it must have the symbol's ports. More of its own are eyes, so they say how wide they are.
+  const ids = ports.map((p) => p.id), known = type.ports.map((p) => p.id)
+  if (new Set(ids).size !== ids.length || known.some((p) => !ids.includes(p)) || ports.some((p) => !known.includes(p.id) && !p.hole)) throw new PackError(`${what} has other ports than the ${type.name.toLowerCase()} symbol (${known.sort().join()}).`)
   const box = list(v.box, `${what}'s box`)
   if (box.length !== 4) throw new PackError(`${what}'s box needs four numbers.`)
   const art = isObj(v.art) ? v.art : {}

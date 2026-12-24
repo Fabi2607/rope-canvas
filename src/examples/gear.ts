@@ -93,6 +93,27 @@ function pulleys(): Design {
       const car = gear('trolley', 'trolley', 0, 0), hold = holds(car, 'one', 'eye', 'carabiner-lock')
       return [car, hold, seat('load', 'load', 'eye', portOf(hold, 'bottom')), rope('line', [at(-150, -12), on(car, 'left'), on(car, 'right'), at(150, -12)])]
     })(), 'The wheels of the trolley run on top of the line. The load hangs from the eye below them.'),
+    step('Ropes to both sides', (() => {
+      const car = gear('trolley', 'trolley', 0, 0), hold = holds(car, 'one', 'eye', 'carabiner-lock')
+      const side = (s: 1 | -1, name: string) => {
+        const bolt = seat(`${name}-bolt`, 'hanger', 'eye', v(210 * s, -26)), clip = seat(`${name}-clip`, 'carabiner-lock', 'top', v(210 * s, -26), { rot: 82 * s, scale: 0.8 })
+        const pull = seat(`${name}-pull`, 'carabiner-lock', 'top', portOf(car, `eye-${name}`), { rot: -72 * s, scale: 0.8 })
+        return { bolt, clip, items: [bolt, clip, pull, rope(`${name}-rope`, [on(pull, 'bottom'), at(210 * s, 74)], { start: 'eight-loop', color: BLUE })] }
+      }
+      const [left, right] = [side(-1, 'left'), side(1, 'right')]
+      return [car, hold, seat('load', 'load', 'eye', portOf(hold, 'bottom')), ...left.items, ...right.items,
+        rope('line', [on(left.clip, 'bottom'), on(car, 'left'), on(car, 'right'), on(right.clip, 'bottom')], { start: 'eight-loop', end: 'eight-loop' })]
+    })(), 'The lower opening has room for three carabiners: the load hangs in the middle, and the ropes that pull the trolley to either side lie in the corners.'),
+    step('Control rope at the upper hole', (() => {
+      const [high, low, top] = [v(-210, -74), v(210, 50), v(-210, -134)], slope = (Math.atan2(low.y - high.y, low.x - high.x) * 180) / Math.PI
+      const car = gear('trolley', 'trolley', 10, 2, { rot: slope }), hold = seat('one', 'carabiner-lock', 'top', portOf(car, 'eye'))
+      const back = seat('back', 'carabiner-lock', 'bottom', portOf(car, 'top'), { rot: -58, scale: 0.8 })
+      const bolts = [seat('line-bolt', 'hanger', 'eye', high), seat('far-bolt', 'hanger', 'eye', low), seat('control-bolt', 'hanger', 'eye', top)]
+      const [a, b, c] = [seat('line-clip', 'carabiner-lock', 'top', high, { rot: slope - 90, scale: 0.8 }), seat('far-clip', 'carabiner-lock', 'top', low, { rot: slope + 90, scale: 0.8 }), seat('control-clip', 'carabiner-lock', 'top', top, { rot: slope - 80, scale: 0.8 })]
+      return [...bolts, a, b, c, car, hold, back, seat('load', 'load', 'eye', portOf(hold, 'bottom')),
+        rope('line', [on(a, 'bottom'), on(car, 'left'), on(car, 'right'), on(b, 'bottom')], { start: 'eight-loop', end: 'eight-loop' }),
+        rope('control', [on(back, 'top'), on(c, 'bottom')], { start: 'eight-loop', end: 'eight-loop', color: BLUE })]
+    })(), 'On a sloping line, a control rope holds the trolley back. It is clipped into the upper hole, between the wheels, and stays clear of the load.'),
   ])
 }
 

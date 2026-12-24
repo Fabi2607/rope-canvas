@@ -405,9 +405,8 @@ export const ART: Record<string, Art> = {
     back: <><Sheave x={-19} y={-6} r={9} /><Sheave x={19} y={-6} r={9} /></>,
     front: (
       <>
-        <path d="M-24 -13Q0 -20 24 -13Q29 -8 25 -2L8 20a9 9 0 0 1 -16 0L-25 -2Q-29 -8 -24 -13Z" fill={ORANGE} {...line} />
-        <path d="M-9 -5H9L4 7H-4Z" fill="#fff" {...line} />
-        <Axle x={-19} y={-6} r={3} /><Axle x={19} y={-6} r={3} /><Hole y={18} r={4} />
+        <path fillRule="evenodd" d="M-24 -13Q0 -20 24 -13Q30 -8 27 1Q22 14 7 24Q0 28 -7 24Q-22 14 -27 1Q-30 -8 -24 -13ZM-11 4.5Q-16 5 -14 10L-3.5 21Q0 24 3.5 21L14 10Q16 5 11 4.5Z" fill={ORANGE} {...line} />
+        <Axle x={-19} y={-6} r={3} /><Axle x={19} y={-6} r={3} /><Hole y={-7} r={4.5} />
       </>
     ),
   },

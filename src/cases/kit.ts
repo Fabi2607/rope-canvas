@@ -14,6 +14,7 @@ export const PX_PER_M = 26
  * A reference figure as a test case. Cases show the same technique with our own symbols
  * and our own layout; the reference artwork is not reproduced.
  */
+export interface Strands { moving: string[]; count: number }
 export interface Case {
   id: string
   /** The publication, short; `credit` names it in full. */
@@ -26,8 +27,8 @@ export interface Case {
   design: Design
   /** Words and values from the figure that have to appear in the drawing. */
   shows: string[]
-  /** Haul systems: strands that pull on the moving gear in the first step. */
-  strands?: { moving: string[]; count: number }
+  /** Haul systems: strands that pull on the moving gear in the first step, or in each step (null: not counted). */
+  strands?: Strands | (Strands | null)[]
   /** Tyroleans: sag in metres per step (null: not measured) at `PX_PER_M`. */
   sag?: (number | null)[]
   /** What our drawing simplifies. */
