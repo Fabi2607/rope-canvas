@@ -50,7 +50,7 @@ const GEAR: Partial<Record<Lang, Record<string, string>>> = {
     'Rescuer, hauling': 'Einsatzkraft, ziehend',
     'Rescuer, on rope': 'Einsatzkraft am Seil',
     'Stretcher with bridle': 'Trage mit Anschlagspinne',
-    Stretcher: 'Trage', 'Stretcher with two hangers': 'Trage mit zwei Aufhängungen', 'Stretcher, from above': 'Trage, von oben', 'Rescue sled with handles': 'Akja',
+    Stretcher: 'Trage', 'Stretcher with two hangers': 'Trage mit zwei Aufhängungen', 'Stretcher, from above': 'Trage, von oben', 'Rescue sled with handles': 'Akja', 'Pulka with handles': 'Pulka mit Handgestänge', 'Pulka with drawbar': 'Pulka mit Zuggestänge',
     'Patient in a rescue bag': 'Patient im Bergesack', 'Patient in a rescue triangle': 'Patient im Bergedreieck', 'Patient in a rescue sling': 'Patient in der Rettungsschlinge',
     'Person, sitting': 'Person, sitzend', 'Person, lying': 'Person, liegend', 'Person, crawling': 'Person, kriechend',
     'Via ferrata carabiner': 'Klettersteigkarabiner', 'Figure-eight descender with horns': 'Abseilachter mit Hörnern', 'Assisted-braking belay device': 'Halbautomatisches Sicherungsgerät', 'Scaffold hook': 'Rohrhaken',
