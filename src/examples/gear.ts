@@ -227,6 +227,7 @@ function loads(): Design {
       ...row(310, 60, [['Lashed patient', lying('stretcher-top', [['head', 'carabiner-lock', 'bottom', -90], ['foot', 'carabiner', 'bottom', 90]])], ['Rescue sled', lying('sled', [['head', 'carabiner-lock', 'bottom', -90], ['foot', 'carabiner', 'bottom', 90]])]], null),
       ...row(190, 170, [['Spineboard', lying('spineboard', [], 120)], ['Scoop stretcher', lying('scoop-stretcher', [], 120)], ['Vacuum mattress', lying('vacuum-mattress', [], 120)]], null).map((i) => ({ ...i, id: `low-${i.id}` })),
     ], 'The lashing runs across the patient from side to side of the stretcher.'),
+    step('Pulka', row(300, 60, [['With handles', lying('pulka', [['foot', 'carabiner-lock', 'top', 0]])], ['With drawbar', lying('pulka-drawbar', [['tow', 'carabiner-lock', 'bottom', 90]])]], null), 'The handles are for work on foot or on skis, and the brake claws are always at the back. The drawbar goes to a snowmobile.'),
     step('Sitting, lying and crawling', row(170, 60, [['Sitting', lying('person-sitting', [['harness', 'carabiner-lock', 'bottom', 60]])], ['Lying', lying('person-lying', [['harness', 'carabiner-lock', 'bottom', 0]])], ['Crawling', lying('person-crawling', [['harness', 'carabiner-lock', 'bottom', 0]])]], null), 'Each has a ring at the harness to clip into.'),
     step('Under a helicopter', (() => {
       const machine = gear('helicopter', 'helicopter', 0, 0), top = holds(machine, 'top', 'hook'), person = gear('person', 'rescuer-hanging', -10, 330), low = seat('low', 'carabiner-lock', 'bottom', portOf(person, 'harness'))

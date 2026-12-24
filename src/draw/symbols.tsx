@@ -144,6 +144,17 @@ export function loopedArt(g: Gear, on?: Tied): Art | undefined {
 const hitch = (t: Tied): Art => ({ back: <Runs runs={t.behind} />, front: <Runs runs={t.runs} /> })
 const cordHitch = (t: Tied): Art => ({ back: <CordRuns runs={t.behind} />, front: <CordRuns runs={t.runs} /> })
 
+/** A plastic shell on runners, with a hood at the head and a cover over the patient, whose face shows in its window. */
+const Pulka = () => (
+  <>
+    <path d="M-77 -22Q-73 -31 -60 -31Q-44 -32 -34 -22Q-20 -15 6 -16L44 -15Q68 -14 78 -5L-58 -4Q-70 -10 -77 -22Z" fill={RED} {...line} />
+    <path d="M-66 -26.5Q-52 -30 -42 -23L-47 -12Q-58 -12 -65 -18Z" fill="#dfe8ef" {...line} /><path d="M-60 -24.5L-63 -19.5M-54 -25L-58 -16.5" stroke="#fff" strokeWidth={1.6} strokeLinecap="round" />
+    <path d="M-82 -26Q-80 -30 -75.5 -27Q-69 -8 -54 -5H80Q79 6 66 11Q60 14 50 14H-38Q-52 14 -63 5Q-79 -8 -82 -26Z" fill="#eef1f3" {...line} />
+    <path d="M-44 9.5H56" stroke={STEEL_DARK} strokeWidth={1.8} strokeLinecap="round" />
+    {[-30, 38].map((x) => <g key={x} fill="none"><path d={`M${x} ${x < 0 ? -19 : -15}V-4`} stroke={INK} strokeWidth={4} /><path d={`M${x - 5} -4V2Q${x} 7 ${x + 5} 2V-4`} stroke={INK} strokeWidth={2} /></g>)}
+  </>
+)
+
 export const ART: Record<string, Art> = {
   hanger: {
     back: (
@@ -633,6 +644,18 @@ export const ART: Record<string, Art> = {
       </>
     ),
   },
+  // The brake claws are at the back, where the head is.
+  pulka: {
+    back: (
+      <>
+        <Tube d="M-60 1L-100 -28" w={3.4} /><Tube d="M-100 -28L-113 -37.5Q-119 -38 -119 -33Q-118 -28 -112 -27L-104 -26" w={2.8} />
+        <Tube d="M64 1L102 -14" w={3.4} /><Tube d="M102 -14L114 -19Q119.5 -18 119 -13Q117 -9 112 -9L104 -10" w={2.8} />
+        <Pulka /><path d="M-58 1L-68 12L-76 19L-73 9Z" fill={INK} {...line} /><circle cx={-59} cy={1} r={3} fill={STEEL_DARK} {...line} />
+        <Ring x={-68} y={-4} /><Ring x={74} y={1} />
+      </>
+    ),
+  },
+  'pulka-drawbar': { back: <><Tube d="M58 1L92 10H121" w={3.8} /><Pulka /><circle cx={59} cy={1} r={3} fill={STEEL_DARK} {...line} /><Ring x={-68} y={-4} /><Ring x={126} y={10} /></> },
   sled: {
     back: (
       <>
