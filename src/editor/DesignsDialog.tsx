@@ -13,7 +13,7 @@ import { MyDesigns, findableDesign, when } from './MyDesigns'
 import { MyDocuments, findableDoc } from './MyDocuments'
 import { byHandbook, byName, docTitle, topicsOf } from './shelves'
 import type { Design } from '../model/types'
-import { importLibrary, listDesigns, listDocs, listVersions, loadDesign, loadKnown, loadLibrary, storeImport, type Version } from '../storage/db'
+import { importLibrary, listDesigns, listDocs, listVersions, loadDesign, loadKnown, loadLibrary, saveDesign, saveDoc, storeImport, type Version } from '../storage/db'
 import { getState, openDesign, say } from './store'
 
 const ExamplesList = lazy(() => import('./ExamplesList'))
@@ -84,11 +84,12 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, currentDoc, tab: fir
       const r = resolveImport(plan, chosen)
       await storeImport(r)
       setPending(null)
-      // Where the import replaced the open drawing or document, the editors must not save the old one over it.
+      // Where the import replaced the open drawing or document, the editors must not save the old one over it. They may
+      // have done so while the import was stored: once they are off the old one, what the import brought is saved again.
       const drawing = r.designs.find((x) => x.id === getState().history.now.id)
-      if (drawing) openDesign(drawing)
-      const shown = getDocState()?.history.now.id
-      if (shown && r.docs.some((x) => x.id === shown)) closeDoc()
+      if (drawing) { openDesign(drawing); await saveDesign(drawing) }
+      const shown = getDocState()?.history.now.id, replaced = r.docs.find((x) => x.id === shown)
+      if (replaced) { closeDoc(); await saveDoc(replaced) }
       say(importReport(r))
       const first = plan.file.docs[0] ?? plan.file.designs[0]
       const id = r.idOf.get(first.id) ?? first.id
