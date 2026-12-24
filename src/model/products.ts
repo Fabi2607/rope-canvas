@@ -1,5 +1,5 @@
 import { CATALOG, gearType, loopedShape, searchCatalog, type Discipline, type GearType, type Port } from './catalog'
-import type { Way } from './reeve'
+import type { DeviceWay } from './reeve'
 import { fromLabel } from './stretch'
 import type { Rope, Vec } from './types'
 
@@ -18,11 +18,8 @@ export interface Product {
   box: [number, number, number, number]
   ports: Port[]
   spec: string
-  /**
-   * The way of a rope that runs over any of these ports, from the strand to the anchor to the brake strand: once through
-   * the device, whichever of the ports it is attached to. `spur` is the way with a braking carabiner in its eye.
-   */
-  way?: { ports: string[]; line: Way; spur?: Way }
+  /** The one way of a rope through it, if it has one. */
+  way?: DeviceWay
 }
 
 /**
@@ -63,15 +60,19 @@ export function asRope(r: Rope, id?: string): Pick<Rope, 'model' | 'load'> {
 }
 
 interface Versioned { kind: string; model?: string; loops?: Record<string, Vec> }
+/** The symbol that this one is a form of, or itself. */
+const formRoot = (kind: string) => gearType(kind)?.formOf ?? kind
 /** The product of an item, or undefined for generic and unknown ones. */
 export const productOf = (g: Versioned): Product | undefined => {
   const p = g.model ? byId.get(g.model) : undefined
-  return p && (p.kind === g.kind || gearType(p.kind)?.formOf === g.kind) ? p : undefined
+  return p && formRoot(p.kind) === formRoot(g.kind) ? p : undefined
 }
+/** The way of a rope through an item that has one for all its ports. */
+export const wayOf = (g: Versioned): DeviceWay | undefined => { const p = productOf(g); return p ? p.way : gearType(g.kind)?.way }
 export const productsFor = (kind: string): Product[] => PRODUCTS.filter((p) => p.kind === kind)
 /** All that a placed item can change into without losing a rope: each form of its symbol, and then the products of all of them. */
 export const versionsOf = (g: Versioned): { key: string; name: string }[] => {
-  const root = gearType(g.kind)?.formOf ?? g.kind, forms = CATALOG.filter((t) => t.kind === root || t.formOf === root)
+  const root = formRoot(g.kind), forms = CATALOG.filter((t) => t.kind === root || t.formOf === root)
   return [...forms.map((t) => ({ key: t.kind, name: `Generic ${t.name.toLowerCase()}` })), ...forms.flatMap((t) => productsFor(t.kind)).map((p) => ({ key: p.id, name: `${p.brand} ${p.name}` }))]
 }
 /** Size and ports of an item in its chosen version. */
@@ -84,7 +85,7 @@ export const gearName = (g: Versioned): string => {
 /** What to bring: a product that is tied off is the same one. */
 export const listedName = (g: Versioned): string => {
   const p = productOf(g)
-  return p?.listed ? `${p.brand} ${p.listed}` : gearName(g)
+  return p?.listed ? `${p.brand} ${p.listed}` : (!p && gearType(g.kind)?.listed) || gearName(g)
 }
 
 /** What the library offers: a generic symbol or one product. */

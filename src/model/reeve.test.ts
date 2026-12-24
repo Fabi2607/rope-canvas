@@ -171,3 +171,23 @@ describe('a product with a way of its own', () => {
     expect(equipment(d).gear.map((r) => r.name)).toContain('Acme T1')
   })
 })
+
+describe.each(['bobbin-tied', 'bobbin-braking-tied'])('%s', (kind) => {
+  const rig = (connector: string, ports: string[]) => {
+    const g = newGear(kind, { x: 0, y: 0 }, { id: 'g' }), c = newGear(connector, { x: 0, y: 26 + 23.5 }, { id: 'c' })
+    const rope = newRope([{ x: -4, y: -120 }, ...ports.map((port) => ({ x: 0, y: 0, attach: { gear: 'g', port } })), { x: 24, y: 150 }], { id: 'r' })
+    return { rope, items: [g, c, rope] }
+  }
+  it.each([['carabiner-lock', 1], ['carabiner-pear', 1], ['carabiner-braking', 2]])('leads the rope behind the %s twice and behind itself, whichever pulley it is on', (connector, turns) => {
+    for (const ports of [['upper'], ['lower'], ['lower', 'upper'], ['upper', 'lower']]) {
+      const { rope, items } = rig(connector, ports), hidden = new Map(passesOf(rope, items).map((p) => [p.hidden, p.gear.id]))
+      expect([...hidden.values()].filter((id) => id === 'c'), ports.join()).toHaveLength(2)
+      expect([...hidden.values()].filter((id) => id === 'g'), ports.join()).toHaveLength(turns)
+    }
+  })
+  it('is the plain device in the equipment list', () => {
+    const d = newDesign('x')
+    d.steps[0].items = rig('carabiner-lock', ['lower', 'upper']).items
+    expect(equipment(d).gear.map((r) => r.name)).toContain(gearType(kind.replace('-tied', ''))!.name)
+  })
+})

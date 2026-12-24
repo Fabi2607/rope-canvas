@@ -61,6 +61,12 @@ export interface Led {
   slot?: { first: boolean; upper: Vec[]; behind: boolean; turn: Vec[] }
 }
 
+/**
+ * The way of a rope that runs over any of these ports, from the strand to the anchor to the brake strand: once through the
+ * device, whichever of the ports it is attached to. `spur` is the way with a braking carabiner in its eye.
+ */
+export interface DeviceWay { ports: string[]; line: Way; spur?: Way }
+
 /** The way as a smooth line. */
 export function leadThrough(way: Way): Led {
   const at = (i: number) => way[Math.min(way.length - 1, Math.max(0, i))], points: Vec[] = [], layers: Layer[] = []

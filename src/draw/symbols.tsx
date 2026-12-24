@@ -890,3 +890,5 @@ export const ART: Record<string, Art> = {
   avoid: { front: <path d="M-9 -9L9 9M9 -9L-9 9" stroke={RED} strokeWidth={6.5} strokeLinecap="round" /> },
   caution: { front: <><path d="M0 -12L13 11H-13Z" fill={AMBER} stroke={INK} strokeWidth={2.4} strokeLinejoin="round" /><path d="M0 -4V3" stroke={INK} strokeWidth={2.8} strokeLinecap="round" /><circle cy={7.2} r={1.6} fill={INK} /></> },
 }
+/** A tied-off bobbin is the same one: only its rope runs on. */
+for (const kind of ['bobbin', 'bobbin-braking']) ART[`${kind}-tied`] = ART[kind]

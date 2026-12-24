@@ -1,7 +1,7 @@
 import { gearType } from './catalog'
 import { LOOPS, knotLength, longerRange, loopEnd, withReach } from './knots'
-import { productOf, shapeOf, type Product } from './products'
-import { REEVES, SLOTS, leadThrough, type Layer, type Led, type Slot, type Way } from './reeve'
+import { productOf, shapeOf, wayOf } from './products'
+import { REEVES, SLOTS, leadThrough, type Layer, type Led, type Slot, type DeviceWay, type Way } from './reeve'
 import type { Arrow, Attach, Gear, Item, Rope, Vec } from './types'
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -110,10 +110,10 @@ export const sectionEnds = (nodes: PathNode[], i: number): [Vec, Vec] => [outOf(
 
 const devices = Object.fromEntries(Object.entries(REEVES).map(([k, r]) => [k, { led: leadThrough(r.way), edge: r.edge }]))
 const own = new WeakMap<Way, Led>()
-/** The way through a real product, if a rope takes one at this port. */
-const wayOf = (p: Product, port: string, spur: boolean) => {
-  if (!p.way?.ports.includes(port)) return undefined
-  const line = (spur && p.way.spur) || p.way.line
+/** The way through a device that has one of its own, if a rope takes it at this port. */
+const ledBy = (way: DeviceWay | undefined, port: string, spur: boolean) => {
+  if (!way?.ports.includes(port)) return undefined
+  const line = (spur && way.spur) || way.line
   if (!own.has(line)) own.set(line, leadThrough(line))
   return { led: own.get(line)!, edge: undefined }
 }
@@ -131,7 +131,7 @@ const MOST = 4
 function wayThrough(g: Gear, port: string, from: Vec, to: Vec, flip: boolean, items: Item[]): Led | undefined {
   const product = productOf(g), slot = product ? undefined : SLOTS[`${g.kind}/${port}`]
   if (slot) return throughSlot(g, slot, from, to, flip)
-  const device = product ? wayOf(product, port, onSpur(g, items)) : devices[`${g.kind}/${port}`]
+  const device = product || wayOf(g) ? ledBy(wayOf(g), port, onSpur(g, items)) : devices[`${g.kind}/${port}`]
   if (!device) return undefined
   const [ex, ey, er] = device.edge ?? [0, 0, 0], r = er * g.scale
   const fits = (device.edge ? [1, -1] : [1]).flatMap((side) => [false, true].map((back) => {
@@ -213,7 +213,7 @@ export function resolveNodes(rope: Rope, items: Item[]): PathNode[] {
   const sling = isSling(rope)
   const found = rope.nodes.map((n) => (n.attach && findPort(items, n.attach)) ?? n)
   /** A way takes in all ports of the product that come one after the other: up to which node, from node i. */
-  const last = (g: Gear, i: number) => { let k = i; while (k + 2 < rope.nodes.length && rope.nodes[k + 1].attach?.gear === g.id && productOf(g)?.way?.ports.includes(rope.nodes[k + 1].attach!.port)) k++; return k }
+  const last = (g: Gear, i: number) => { let k = i; while (k + 2 < rope.nodes.length && rope.nodes[k + 1].attach?.gear === g.id && wayOf(g)?.ports.includes(rope.nodes[k + 1].attach!.port)) k++; return k }
   let done: { to: number; way: Led } | undefined
   return rope.nodes.map((n, i) => {
     const port = n.attach && findPort(items, n.attach)
