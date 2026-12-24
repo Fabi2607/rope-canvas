@@ -14,7 +14,9 @@ it('gives larger rigging plates the holes of smaller ones, so a plate can be swa
 })
 
 it('offers every rope-end knot as a symbol too, with an eye where the knot has one', () => {
-  for (const end of Object.keys(KNOTS)) {
+  // An eye that is sewn is no knot.
+  expect(gearType('sewn-loop')).toBeUndefined()
+  for (const end of Object.keys(KNOTS).filter((k) => !KNOTS[k as RopeEnd]!.stitches)) {
     const ports = gearType(end)?.ports.map((p) => p.id)
     expect(ports, end).toEqual(LOOPS.has(end as RopeEnd) ? ['eye', 'line', 'tail'] : ['line', 'tail'])
   }

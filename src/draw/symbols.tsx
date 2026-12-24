@@ -348,6 +348,45 @@ export const ART: Record<string, Art> = {
     ),
   },
   // The lever comes out of the shell, and the pull on its ring presses the rope against the back.
+  // A short band, sewn together between its two eyes.
+  'quickdraw-sling': {
+    back: (
+      <>
+        <path fillRule="evenodd" d="M-6.5 -23a6.5 7 0 0 1 13 0V23a6.5 7 0 0 1 -13 0ZM0 -28A3.6 5 0 0 0 0 -18A3.6 5 0 0 0 0 -28ZM0 18A3.6 5 0 0 0 0 28A3.6 5 0 0 0 0 18Z" fill={ORANGE} {...line} />
+        <path d="M-3.4 -12V12M3.4 -12V12" stroke="#fff" strokeWidth={1} opacity={0.6} />
+        <path d="M-4.5 -13H4.5M-4.5 -10H4.5M-4.5 10H4.5M-4.5 13H4.5" stroke={INK} strokeWidth={1.2} />
+      </>
+    ),
+  },
+  // The rope runs through under a cam. The connector in the eye turns it, which lets the rope slip.
+  'lanyard-adjuster': {
+    front: (
+      <>
+        <path fillRule="evenodd" d="M-8 -11Q-8 -15 -4 -15H4Q8 -15 9.5 -10L18 -7.5a7.6 7.6 0 0 1 0 15L9.5 10Q8 15 4 15H-4Q-8 15 -8 11ZM20.6 0a4.6 4.6 0 1 0 -9.2 0a4.6 4.6 0 1 0 9.2 0Z" fill={AMBER} {...line} />
+        <path d="M-4.5 -9Q3 -10 6 -3Q7 4 0 9H-4.5Z" fill={STEEL_DARK} {...line} /><circle cx={0.5} cy={-1} r={2} fill={INK} />
+      </>
+    ),
+  },
+  'foot-loop': {
+    back: (
+      <>
+        <Tube d="M-2 -20L-14 14M2 -20L14 14" w={4.4} color={ORANGE} />
+        <Tube d="M0 -37a5 5.6 0 0 1 4 9L1 -22H-1L-4 -28a5 5.6 0 0 1 4 -9Z" w={2.6} color={ORANGE} />
+        <path d="M-4.5 -24H4.5L5.5 -14H-5.5Z" fill={ORANGE} {...line} /><path d="M-3 -21.5H3M-3.4 -17H3.4" stroke={INK} strokeWidth={1.2} />
+        <path d="M-17.5 13H17.5V18Q17.5 21 14 21H-14Q-17.5 21 -17.5 18Z" fill={STEEL_DARK} {...line} />
+      </>
+    ),
+  },
+  // Cloth round the rope, closed along its length.
+  'rope-protector': {
+    front: (
+      <>
+        <path d="M-7 -33Q0 -35.5 7 -33V33Q0 35.5 -7 33Z" fill={HARNESS} {...line} />
+        <path d="M2.5 -34V34" stroke={INK} strokeWidth={1.2} /><path d="M4.8 -30V31" stroke="#fff" strokeWidth={0.9} strokeDasharray="2.5 2.5" opacity={0.7} />
+        <path d="M-7 -28.5Q0 -31 7 -28.5M-7 28.5Q0 31 7 28.5" fill="none" stroke={INK} strokeWidth={1.1} />
+      </>
+    ),
+  },
   'lever-grab': {
     front: (
       <>

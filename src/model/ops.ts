@@ -261,7 +261,7 @@ export function equipment(d: Design): { gear: PartRow[]; people: PartRow[] } {
   for (const i of unique.values()) {
     if (i.type === 'rope') {
       const p = ropeProductOf(i)
-      count(gear, p ? `${p.brand} ${p.name}` : i.weight === 'cord' ? 'Cord or sling' : 'Rope', i.label || (p?.spec ?? ''))
+      count(gear, p ? `${p.brand} ${p.name}` : i.weight === 'tape' ? 'Webbing sling or lanyard' : i.weight === 'cord' ? 'Cord or sling' : 'Rope', i.label || (p?.spec ?? ''))
     }
     if (i.type !== 'gear') continue
     const t = gearType(i.kind)

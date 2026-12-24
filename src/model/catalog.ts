@@ -111,6 +111,7 @@ export const CATALOG: GearType[] = [
   { kind: 'maillon', name: 'Maillon', category: 'Connectors', box: [-13, -23, 13, 23], ports: [bar('top', -20, 5.5), bar('bottom', 20, 5.5)], also: 'quick link' },
   { kind: 'maillon-half', name: 'Semicircular maillon', category: 'Connectors', box: [-22, -17, 22, 18], ports: [bar('top', -13, 5.5), bar('bottom', 13, 5.5)], also: 'quick link half round d harness central' },
   { kind: 'swivel', name: 'Swivel', category: 'Connectors', box: [-11, -25, 11, 25], ports: [eye('top', 0, -16, 5), eye('bottom', 0, 16, 5)] },
+  { kind: 'quickdraw-sling', name: 'Quickdraw sling', category: 'Connectors', box: [-8, -31, 8, 31], ports: [eye('top', 0, -23, 5), eye('bottom', 0, 23, 5)], also: 'express dogbone webbing sewn short' },
   { kind: 'carabiner-pear', name: 'Pear-shaped locking carabiner', category: 'Connectors', ...body('carabiner-pear'), also: 'screwgate hms' },
   { kind: 'carabiner-d', name: 'D-shaped locking carabiner', category: 'Connectors', ...body('carabiner-d'), also: 'screwgate asymmetric' },
   { kind: 'carabiner-braking', name: 'Braking carabiner', category: 'Connectors', only: 'cave', ...body('carabiner-braking'), also: 'friction spur' },
@@ -155,6 +156,7 @@ export const CATALOG: GearType[] = [
   { kind: 'rope-clamp', name: 'Rope clamp', category: 'Rope grabs', box: [-9, -26, 24, 20], ports: [p('rope', 0, -5), eye('eye', 15, 10)], also: 'rope grab cam' },
   { kind: 'lever-grab', name: 'Rope grab with lever', category: 'Rope grabs', box: [-11, -31, 25, 27], ports: [p('rope', 0, -4), eye('eye', 17, 3)], also: 'cam self-belay backup second rope sliding abseil' },
   { kind: 'foot-ascender', name: 'Foot ascender', category: 'Rope grabs', only: 'cave', box: [-10, -18, 42, 29], ports: [p('rope', 0, -1)], also: 'jammer boot' },
+  { kind: 'lanyard-adjuster', name: 'Lanyard adjuster', category: 'Rope grabs', box: [-10, -17, 25, 17], ports: [p('rope', 0, 0), eye('eye', 16, 0, 4.6)], also: 'adjustable work positioning cowstail length' },
   { kind: 'friction-hitch', name: 'Friction hitch', category: 'Rope grabs', rope: true, box: around(prusik), ports: [p('rope', 0, 0), legsOf(prusik)], also: 'prusik knot cord' },
   { kind: 'autoblock', name: 'Autoblock', category: 'Rope grabs', rope: true, box: around(autoblock), ports: [p('rope', 0, 0), legsOf(autoblock)], also: 'friction hitch machard french prusik cord' },
 
@@ -169,6 +171,8 @@ export const CATALOG: GearType[] = [
   { kind: 'bag', name: 'Rope bag', category: 'People & loads', box: [-15, -42, 15, 30], ports: [eye('eye', 0, -32, 5)], also: 'tackle sack' },
 
   { kind: 'hand', name: 'Gripping hand', category: 'Site & tools', box: [-15, -13, 15, 13], ports: [p('rope', 0, 0)], also: 'fist hold' },
+  { kind: 'foot-loop', name: 'Foot loop', category: 'Site & tools', box: [-20, -40, 20, 24], ports: [eye('eye', 0, -32, 4.6)], also: 'etrier stirrup step webbing climbing aid' },
+  { kind: 'rope-protector', name: 'Rope protector', category: 'Site & tools', box: [-9, -36, 9, 36], ports: [], also: 'sleeve edge abrasion cover padding' },
   { kind: 'rock', name: 'Loose rock', category: 'Site & tools', box: [-17, -14, 17, 14], ports: [], also: 'rubble stone rockfall' },
   { kind: 'drill', name: 'Drill', category: 'Site & tools', box: [-62, -20, 40, 48], ports: [p('tip', -60, 0)], also: 'bolting hammer' },
   { kind: 'radio-node', name: 'Radio node', category: 'Site & tools', box: [-13, -13, 13, 13], ports: [p('line', 0, 0)], also: 'communication repeater' },

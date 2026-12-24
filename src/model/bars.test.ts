@@ -14,9 +14,9 @@ const CONNECTORS = CATALOG.filter((c) => c.category === 'Connectors' && lineOf(c
 const turns = (t: Tied): Vec[] => t.strands.flatMap((s) => s.slice(1).flatMap((b, i) => (s[i][2] > 0 !== b[2] > 0 ? [{ x: (s[i][0] + b[0]) / 2, y: (s[i][1] + b[1]) / 2 }] : [])))
 const inside = (p: Vec, ring: Vec[]) => ring.reduce((odd, a, i) => { const b = ring[(i + 1) % ring.length]; return a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x ? !odd : odd }, false)
 
-it('knows the hitches, and the bars of all connectors but the swivel', () => {
+it('knows the hitches, and the bars of all connectors but the swivel and the quickdraw sling, which have eyes', () => {
   expect(HITCHES.sort()).toEqual(['clove-hitch', 'double-munter', 'girth-hitch', 'halterbund', 'munter-hitch', 'munter-mule-overhand', 'munter-tied-off'])
-  expect(CONNECTORS).toHaveLength(CATALOG.filter((c) => c.category === 'Connectors').length - 1)
+  expect(CONNECTORS).toHaveLength(CATALOG.filter((c) => c.category === 'Connectors').length - 2)
 })
 
 describe.each(CONNECTORS)('on a %s', (kind) => {
@@ -79,7 +79,7 @@ describe('connectors in eyes', () => {
   it('knows an eye on all gear that is clipped to something', () => {
     // Nothing is clipped into these: they only touch rope, or have no port at all.
     const without = CATALOG.filter((c) => !['Knots', 'Marks'].includes(c.category) && !c.rope && !c.ports.some((p) => p.hole || p.bar)).map((c) => c.kind)
-    expect(without).toEqual(['edge-roller', 'foot-ascender', 'hand', 'rock', 'drill', 'radio-node'])
+    expect(without).toEqual(['edge-roller', 'foot-ascender', 'hand', 'rope-protector', 'rock', 'drill', 'radio-node'])
   })
   it.each(EYES)('every connector goes through the %s at its %s, in either order', (kind, id) => {
     const g = newGear(kind, { x: 40, y: 30 }, { id: 'g', rot: 20 }), p = port(g, id)

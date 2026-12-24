@@ -78,7 +78,7 @@ const resolving = new Set<string>()
  */
 export function knotTail(rope: Rope, items: Item[], tip: 'start' | 'end'): WorldPort | undefined {
   const knot = withReach(rope[tip], null, rope[LOOP_KEY[tip]])
-  if (!knot || rope.nodes.length < 2 || resolving.has(rope.id)) return undefined
+  if (!knot || knot.stitches || rope.nodes.length < 2 || resolving.has(rope.id)) return undefined
   resolving.add(rope.id)
   try {
     const nodes = resolveNodes(rope, items)
@@ -171,7 +171,7 @@ export function stretches(way: Led, layer: Layer): Vec[][] {
 }
 
 /** Width of a strand as drawn, with its outline. */
-export const strandWidth = (r: Rope) => (r.weight === 'cord' ? 4.4 : 6)
+export const strandWidth = (r: Rope) => (r.weight === 'cord' ? 4.4 : r.weight === 'tape' ? 7 : 6)
 /** Knots with an eye that a connector goes through. */
 export { LOOPS }
 /**
@@ -189,7 +189,8 @@ export function onBar(rope: Rope, items: Item[], at: Attach, port: WorldPort): n
   }
   return port.r - 2.5 * scale + w / 2 + first
 }
-const isSling = (r: Rope) => {
+/** A rope that comes back to where it starts, without ends. */
+export const isSling = (r: Rope) => {
   const [a, b] = [r.nodes[0]?.attach, r.nodes[r.nodes.length - 1]?.attach]
   return r.nodes.length > 2 && r.start === 'none' && r.end === 'none' && !!a && a.gear === b?.gear && a.port === b.port
 }

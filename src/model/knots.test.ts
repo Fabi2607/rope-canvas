@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { KNOT_PATHS } from './knot-paths'
+import { ropePorts } from './geometry'
+import type { Item } from './types'
 import { KNOTS, TIED, crossings, crossingsOf, defaultEnd, loopAt, loopsOf, loopLength, loopOfLength, withLoops, withReach } from './knots'
 
 type Path = Parameters<typeof crossings>[0]
@@ -222,6 +224,17 @@ describe('tightened knots are still the knots they claim to be', () => {
   it('leaves every knot on the axis, where the rope continues', () => {
     for (const k of Object.values(KNOTS)) expect(k.path.at(-1)![1]).toBeCloseTo(0)
   })
+})
+
+it('sews an eye that goes round a bar, gets longer and has no tail to tie on to', () => {
+  const eye = KNOTS['sewn-loop']!, long = withReach('sewn-loop', null, 40)!
+  expect(crossings(eye.path)).toHaveLength(0)
+  expect(eye.path.some((p) => p[0] < -5)).toBe(true)
+  expect(long.length).toBeCloseTo(eye.length + 40)
+  expect(long.stitches).toEqual(eye.stitches!.map((x) => x + 40))
+  expect(Math.min(...withReach('sewn-loop', 8)!.path.map((p) => p[0]))).toBeCloseTo(-8, 1)
+  const sling: Item = { id: 'a', type: 'rope', nodes: [{ x: 0, y: 0 }, { x: 200, y: 0 }], color: '#f0932b', weight: 'tape', start: 'sewn-loop', end: 'bowline', label: '' }
+  expect(ropePorts(sling, [sling]).map((p) => p.id)).toEqual(['end-tail'])
 })
 
 it('ties a figure-eight by default, but not in a hand, a clamp or around a sheave', () => {

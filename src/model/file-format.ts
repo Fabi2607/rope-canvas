@@ -20,8 +20,9 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 15: gear and ropes may say what the load view reckons with.
  * 17: ropes may name a product and say that they are dynamic.
  * 18: a progress capture may say which way it lets the rope run.
+ * 19: ropes may be webbing, and their ends may be sewn.
  */
-export const FILE_VERSION = 18
+export const FILE_VERSION = 19
 
 /**
  * Of each design and document, by `design:<id>` or `doc:<id>`: the fingerprints of the states it has been exchanged in,
@@ -152,10 +153,10 @@ function parseItem(v: unknown): Item {
         ...(n.flip === true ? { flip: true } : {}),
         ...(n.over === true ? { over: true } : n.under === true ? { under: true } : {}),
       }))
-      const ends = ['none', 'eight-loop', 'eight-loop-marked', 'eight-loop-marked-twice', 'bowline', 'overhand-loop', 'slip-loop', 'eight-stopper', 'barrel-stopper', 'arrow'] as const
+      const ends = ['none', 'eight-loop', 'eight-loop-marked', 'eight-loop-marked-twice', 'bowline', 'overhand-loop', 'slip-loop', 'sewn-loop', 'eight-stopper', 'barrel-stopper', 'arrow'] as const
       return {
         ...base, type: 'rope', nodes, color: /^#[0-9a-f]{6}$/i.test(str(v.color)) ? str(v.color) : '#a9afb5',
-        weight: oneOf(v.weight, ['rope', 'cord'] as const, 'rope'), start: oneOf(currentEnd(v.start), ends, 'none'), end: oneOf(currentEnd(v.end), ends, 'none'), ...longer('startLoop', v.startLoop), ...longer('endLoop', v.endLoop), label: str(v.label), ...(typeof v.model === 'string' && v.model ? { model: v.model } : {}), ...loadOf(v.load, ['stretch', 'tension', 'length', 'start', 'end'], ['dynamic']),
+        weight: oneOf(v.weight, ['rope', 'cord', 'tape'] as const, 'rope'), start: oneOf(currentEnd(v.start), ends, 'none'), end: oneOf(currentEnd(v.end), ends, 'none'), ...longer('startLoop', v.startLoop), ...longer('endLoop', v.endLoop), label: str(v.label), ...(typeof v.model === 'string' && v.model ? { model: v.model } : {}), ...loadOf(v.load, ['stretch', 'tension', 'length', 'start', 'end'], ['dynamic']),
       }
     }
     case 'terrain': return { ...base, type: 'terrain', points: vecs(v.points, 3), fill: oneOf(v.fill, ['rock', 'cave', 'water', 'open'] as const, 'rock') }
