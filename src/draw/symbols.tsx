@@ -45,6 +45,13 @@ const plate = (kind: string): Art => {
 }
 /** A small ring to clip into, where the thing itself has no opening. */
 const Ring = ({ x = 0, y = 0, color = STEEL }) => <Tube d={`M${x} ${y - 5}a5 5 0 1 1 -0.1 0Z`} w={1.8} color={color} />
+/** The bolt of a hanger, from the side: its thread lies in the rock, or in the sleeve that is there. */
+const Screw = () => (
+  <>
+    <path d="M-22 -3.2H0V3.2H-22Z" fill={STEEL} {...line} strokeWidth={1.2} /><path d="M-18.5 -3.2V3.2M-15 -3.2V3.2M-11.5 -3.2V3.2M-8 -3.2V3.2M-4.5 -3.2V3.2" stroke={STEEL_DARK} strokeWidth={1.2} />
+    <path d="M4.5 -7H6.5V7H4.5ZM6.5 -6H12V6H6.5ZM6.5 0H12" fill={STEEL_DARK} {...line} />
+  </>
+)
 const Axle = ({ x = 0, y = 0, r = 4 }) => (
   <g><circle cx={x} cy={y} r={r} fill={STEEL_DARK} {...line} /><circle cx={x} cy={y} r={r * 0.35} fill={INK} /></g>
 )
@@ -168,13 +175,23 @@ export const ART: Record<string, Art> = {
       </>
     ),
   },
+  // Round bar bent into an eye that hangs below its rough shank. The face of the rock is at x = 0.
+  'glue-in-drop': {
+    back: (
+      <>
+        <Tube d="M-6 0H0C6 0 10 3 11 8L13 15C14.5 21 18 24 23 24C29 24 32.5 19 32 12C31.5 5 27 1.5 21 1.5H8" w={4.4} />
+        <path d="M-3 -3.5H-54L-48 3.5H-3Z" fill={STEEL} {...line} />
+        <path d={[-46, -41, -36, -31, -26, -21, -16, -11].map((x) => `M${x} 3L${x + 5} -3M${x} -3L${x + 5} 3`).join('')} stroke={STEEL_DARK} strokeWidth={1.1} />
+      </>
+    ),
+  },
+  // The end of the shank, smooth and round, with the ring through it: there is no screw to see.
   'ring-bolt': {
     back: (
       <>
-        <path d="M-10 -15a10 10 0 0 1 20 0Q9 -6 5 0H-5Q-9 -6 -10 -15Z" fill={STEEL} {...line} />
-        <path d="M0 -21.5l5.6 3.25v6.5L0 -8.5l-5.6 -3.25v-6.5Z" fill={STEEL_DARK} {...line} /><circle cy={-15} r={2.2} fill={INK} />
+        <circle cy={-6} r={9} fill={STEEL} {...line} /><path d="M-5.2 -8.5a6 6 0 0 1 5.2 -3.5" fill="none" stroke="#fff" strokeWidth={1.6} strokeLinecap="round" />
         <Tube d="M0 1.5a9.5 9.5 0 1 1 -0.1 0Z" w={3.6} />
-        <path d="M-4 -4H4V3.5Q0 6 -4 3.5Z" fill={STEEL} {...line} />
+        <path d="M-4.5 -4.5a4.5 4.5 0 0 1 9 0V3Q0 6 -4.5 3Z" fill={STEEL} {...line} />
       </>
     ),
   },
@@ -201,6 +218,10 @@ export const ART: Record<string, Art> = {
       </>
     ),
   },
+  'hanger-angled-side': { back: <><path d="M0 -12H4.5V6Q14 4 20.5 9.5a10 10 0 0 1 -8 17.4Q2 25 0 15Z" fill={STEEL} {...line} /><Hole x={14} y={17} r={4.6} /></>, front: <Screw /> },
+  'hanger-twisted-side': { back: <><path d="M0 -12H4.5V9Q5 13 11 15a10 10 0 1 1 -9.6 12.6Q0 24 0 16Z" fill={STEEL} {...line} /><path d="M4.5 9Q4 13 1 16" fill="none" stroke={STEEL_DARK} strokeWidth={1.3} /><Hole x={11} y={25} r={4.6} /></>, front: <Screw /> },
+  // Round bar bent into a D: the bolt goes through its straight side, which is pressed flat there.
+  'hanger-ring-side': { back: <><Tube d="M2.6 -11V11C2.6 15 5 17.5 9 17.5H14C22 17.5 28 9.5 28 0C28 -9.5 22 -17.5 14 -17.5H9C5 -17 2.6 -15.5 2.6 -11Z" w={3.4} /><path d="M0.4 -10.5L0 -8.5V8.5L0.4 10.5H4.8L4.5 8.5V-8.5L4.8 -10.5Z" fill={STEEL} {...line} /></>, front: <Screw /> },
   'removable-bolt': {
     back: (
       <>
@@ -279,6 +300,16 @@ export const ART: Record<string, Art> = {
       </>
     ),
   },
+  // It opens wide enough for a tube or the rung of a ladder.
+  'scaffold-hook': {
+    back: (
+      <>
+        <Tube d="M0 15C-3 6 -18 4 -18 -14V-30A18 17 0 0 1 18 -30V-24" w={6} />
+        <path d="M18 -26L10 5" stroke={INK} strokeWidth={7} strokeLinecap="round" /><path d="M18 -26L10 5" stroke={AMBER} strokeWidth={4.4} strokeLinecap="round" />
+        <path fillRule="evenodd" d="M-9 8Q0 2 13 4Q14 12 9 20A11.5 11.5 0 1 1 -9 21.5Q-11 14 -9 8ZM5 29a5 5 0 1 0 -10 0a5 5 0 1 0 10 0Z" fill={STEEL} {...line} />
+      </>
+    ),
+  },
   'ice-screw': {
     back: (
       <>
@@ -315,6 +346,8 @@ export const ART: Record<string, Art> = {
 
   'carabiner-pear': { back: <CarabinerArt shape={CARABINERS['carabiner-pear']} looks={LOCKING} /> },
   'carabiner-d': { back: <CarabinerArt shape={CARABINERS['carabiner-d']} looks={LOCKING} /> },
+  // A plate for the palm lies along the spine: pressed, it unlocks the gate.
+  'carabiner-ferrata': { back: <><CarabinerArt shape={CARABINERS['carabiner-ferrata']} looks={{ body: ORANGE, gate: 'snap', barrel: STEEL }} /><path d="M-13.6 -8L-10.4 12" fill="none" stroke={INK} strokeWidth={7} strokeLinecap="round" /><path d="M-13.6 -8L-10.4 12" fill="none" stroke={STEEL_DARK} strokeWidth={4.4} strokeLinecap="round" /></> },
   'carabiner-braking': { back: <CarabinerArt shape={CARABINERS['carabiner-braking']} looks={{ ...LOCKING, body: AMBER }} /> },
   ...Object.fromEntries(Object.entries(END_TIED).map(([end, t]) => [end, tied(t)])),
   'double-eight': tied(TIED['double-eight']),
@@ -379,6 +412,25 @@ export const ART: Record<string, Art> = {
       <>
         <path fillRule="evenodd" d="M4.5 9.5Q4 6 6.5 1.7A17.5 17.5 0 1 0 -6.5 1.7Q-4 6 -4.5 9.5A11 11 0 1 0 4.5 9.5ZM0 -26a11.3 11.3 0 1 1 -0.1 0ZM0 14.2a5.6 5.6 0 1 1 -0.1 0Z" fill={ORANGE} {...line} />
         <path d="M-13.5 -20A15 15 0 0 1 -3 -29.2" fill="none" stroke="#fff" strokeWidth={1.6} strokeLinecap="round" opacity={0.6} />
+      </>
+    ),
+  },
+  'figure-eight-horns': {
+    back: (
+      <>
+        <path d="M-13 -4L-20 -8Q-25 -8 -24 -3L-9 8ZM13 -4L20 -8Q25 -8 24 -3L9 8Z" fill={ORANGE} {...line} />
+        <path fillRule="evenodd" d="M4.5 9.5Q4 6 6.5 1.7A17.5 17.5 0 1 0 -6.5 1.7Q-4 6 -4.5 9.5A11 11 0 1 0 4.5 9.5ZM0 -26a11.3 11.3 0 1 1 -0.1 0ZM0 14.2a5.6 5.6 0 1 1 -0.1 0Z" fill={ORANGE} {...line} />
+        <path d="M-13.5 -20A15 15 0 0 1 -3 -29.2" fill="none" stroke="#fff" strokeWidth={1.6} strokeLinecap="round" opacity={0.6} />
+      </>
+    ),
+  },
+  'assisted-braking': {
+    back: <path d="M-17 -6Q-16 -22 0 -22Q17 -22 18 -7Q18 6 9 15A10 10 0 1 1 -10 17Q-17 6 -17 -6Z" fill={STEEL_DARK} {...line} />,
+    front: (
+      <>
+        <path fillRule="evenodd" d="M-17 -6Q-16 -13 -9 -14H8Q18 -12 18 -5Q17 6 9 15A10 10 0 1 1 -10 17Q-17 6 -17 -6ZM4.5 20a4.5 4.5 0 1 0 -9 0a4.5 4.5 0 1 0 9 0Z" fill={HARNESS} {...line} />
+        <circle cx={0} cy={-3} r={6.5} fill={STEEL} {...line} /><Axle x={0} y={-3} r={3} />
+        <path d="M11 -9L22 -4Q26 -1 24 4L20 15Q17 18 15 14L17 5L9 0Z" fill={INK} {...line} />
       </>
     ),
   },
@@ -693,6 +745,69 @@ export const ART: Record<string, Art> = {
         <path d="M-14 -13H26Q36 -13 36 -3V5Q36 11 28 11H27L33 30H17L12 11H-14Z" fill={HARNESS} {...line} />
         <path d="M10 30H38V44H10Z" fill={INK} {...line} /><path d="M11 13L6 15L10 22L14 21Z" fill={RED} {...line} />
         <path d="M-9 11H-2V32Q-5.5 36 -9 32Z" fill={INK} {...line} />
+      </>
+    ),
+  },
+  hammer: {
+    back: (
+      <>
+        <path d="M-3 -18H4L5 34Q1 39 -4 34Z" fill="#9a7a5a" {...line} /><path d="M-3.4 14H4.6L5 34Q1 39 -4 34Z" fill={INK} {...line} />
+        <path d="M-18 -31H-8L-5 -29H8Q17 -29 22 -19Q13 -23 7 -19H-5L-8 -16H-18Z" fill={STEEL_DARK} {...line} />
+      </>
+    ),
+  },
+  wedge: { back: <><path d="M-9 -20H9L2 24H-2Z" fill={STEEL} {...line} /><path d="M-10.5 -24H10.5V-18H-10.5Z" fill={STEEL_DARK} {...line} /><path d="M2 -18L0.4 20" stroke={STEEL_DARK} strokeWidth={1.4} /></> },
+  // A grip with a guard for the hand, a head to hit, and a thread that holds the anchor.
+  'bolt-setter': {
+    back: (
+      <>
+        <path d="M-44 -4.5H-30V4.5H-44Z" fill={STEEL} {...line} /><path d="M-40 -4.5V4.5M-36.5 -4.5V4.5M-33 -4.5V4.5" stroke={STEEL_DARK} strokeWidth={1.2} />
+        <path d="M-30 -6H-22V6H-30Z" fill={STEEL_DARK} {...line} /><path d="M-22 -10Q-18 -11 -17 -7H26Q28 -10 31 -10V10Q28 10 26 7H-17Q-18 11 -22 10Z" fill={RED} {...line} />
+        <path d="M31 -6H40Q44 -6 44 -2V2Q44 6 40 6H31Z" fill={STEEL} {...line} />
+      </>
+    ),
+  },
+  helicopter: {
+    back: (
+      <>
+        <path d="M-30 -30L-122 -33L-136 -52H-146L-138 -24L-36 6Z" fill={RED} {...line} />
+        <circle cx={-134} cy={-33} r={12} fill="#fff" {...line} /><path d="M-142 -41L-126 -25M-126 -41L-142 -25" {...line} strokeWidth={2} />
+        <path d="M-44 -18Q-30 -36 10 -36H48Q84 -34 104 -4Q110 8 98 16Q88 22 60 22H-14Q-34 20 -48 -8Z" fill={RED} {...line} />
+        <path d="M58 -28Q80 -24 97 -3H62Q57 -3 57 -9Z" fill="#cfe6f5" {...line} /><path d="M6 -14H44V14H6Z" fill="#cfe6f5" {...line} /><path d="M25 -14V14" {...line} />
+        <path d="M-40 4Q-10 12 104 8" fill="none" stroke="#fff" strokeWidth={3} opacity={0.8} />
+        <path d="M-6 -36L0 -46H24L32 -36Z" fill={STEEL_DARK} {...line} /><path d="M12 -46V-53" {...line} strokeWidth={4} />
+        <path d="M-92 -54Q12 -57 110 -54Q12 -50 -92 -54Z" fill={INK} {...line} />
+        <path d="M-2 22L-8 40M58 22L64 40" {...line} strokeWidth={3} /><path d="M-32 42H78Q86 42 90 36" fill="none" {...line} strokeWidth={3.6} />
+        <path d="M0 22V32" {...line} strokeWidth={3} /><Ring x={0} y={38} />
+        <path d="M14 -32H30V-26H14Z" fill={STEEL_DARK} {...line} /><Ring x={22} y={-22} />
+      </>
+    ),
+  },
+  'landing-site': { back: <><circle r={18} fill="#fff" stroke={INK} strokeWidth={2.6} /><path d="M-7 -10V10M7 -10V10M-7 0H7" fill="none" stroke={INK} strokeWidth={4} /></> },
+  telephone: {
+    back: (
+      <>
+        <path d="M-13 -10H13L16 18Q16 20 14 20H-14Q-16 20 -16 18Z" fill={AMBER} {...line} />
+        <path d="M-16 -13Q-16 -23 0 -23Q16 -23 16 -13Q16 -9 12 -9H9Q6 -9 6 -14H-6Q-6 -9 -9 -9H-12Q-16 -9 -16 -13Z" fill={INK} {...line} />
+        <circle cy={5} r={7.5} fill="#fff" {...line} /><path d="M0 5L4 1M0 5H-3" {...line} />
+      </>
+    ),
+  },
+  'cable-reel': {
+    back: (
+      <>
+        <path d="M-14 22L0 -4L14 22M-18 22H18" fill="none" {...line} strokeWidth={3.4} />
+        <circle r={19} fill={STEEL} {...line} /><circle r={14} fill={INK} /><path d="M-13 0a13 13 0 0 1 26 0M-10 0a10 10 0 0 0 20 0M-7 0a7 7 0 0 1 14 0" fill="none" stroke={ORANGE} strokeWidth={1.6} />
+        <circle r={5} fill={STEEL} {...line} /><path d="M0 0L9 -21" {...line} strokeWidth={3} /><circle cx={10} cy={-24} r={3.4} fill={RED} {...line} />
+      </>
+    ),
+  },
+  'heated-shelter': {
+    back: (
+      <>
+        <path d="M-44 24L-34 -28Q0 -44 34 -28L44 24Z" fill={AMBER} {...line} /><path d="M-15 24V-10Q0 -20 15 -10V24Z" fill="#fff" {...line} />
+        <path d="M-44 24L-34 -28L-15 -10M44 24L34 -28L15 -10" fill="none" stroke={INK} strokeWidth={1} />
+        <path d="M-7 18Q-11 12 -7 7T-7 -4M0 18Q-4 12 0 7T0 -4M7 18Q3 12 7 7T7 -4" fill="none" stroke={RED} strokeWidth={2.2} strokeLinecap="round" />
       </>
     ),
   },

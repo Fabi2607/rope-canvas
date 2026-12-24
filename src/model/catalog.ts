@@ -14,6 +14,8 @@ export interface Port extends Vec {
   bar?: true
   /** The middle of a hitch: it goes onto the bar of a connector, and no rope is attached to it. */
   hitch?: true
+  /** The mouth of a sleeve in the rock, or the bolt that is screwed into it: they go onto each other, and take nothing else. */
+  screw?: true
   /** An eye that connectors are clipped into: the radius of its opening. */
   hole?: number
   /** The eye is in the back part of a symbol whose body is a front part. */
@@ -63,6 +65,8 @@ const eyesIn = (t: Tied): Port[] => t.loops.map((l) => p(l.id, l.at.x, l.at.y))
 const sharingTop = around(sharing)[1]
 /** Box and ports of a carabiner, from its frame. */
 const body = (kind: CarabinerKind): Pick<GearType, 'box' | 'ports'> => ({ box: CARABINERS[kind].box, ports: CARABINERS[kind].ports })
+/** The bolt of a hanger seen from the side, where it leaves the rock. */
+const bolt: Port = { id: 'bolt', x: 0, y: 0, screw: true }
 const bar = (id: string, y: number, r: number): Port => ({ id, x: 0, y, r, bar: true })
 
 /** Spacing of a rigging plate's holes. */
@@ -97,9 +101,13 @@ export const CATALOG: GearType[] = [
   { kind: 'hanger', name: 'Bolt hanger', category: 'Anchors', box: [-14, -22, 14, 22], ports: [eye('eye', 0, 12, 4.6)], also: 'plate anchor' },
   { kind: 'glue-in', name: 'Glue-in ring', category: 'Anchors', box: [-12, -24, 12, 22], ports: [eye('eye', 0, 12, 5.5)], also: 'bolt resin' },
   { kind: 'glue-in-side', name: 'Glue-in anchor, side view', category: 'Anchors', box: [-13, -62, 13, 25], ports: [eye('eye', 0, 12, 6)], also: 'bolt resin shank' },
-  { kind: 'ring-bolt', name: 'Bolt with fixed ring', category: 'Anchors', box: [-14, -27, 14, 25], ports: [eye('eye', 0, 11, 6.5)], also: 'abseil lower-off' },
+  { kind: 'glue-in-drop', name: 'Glue-in anchor with drop eye, side view', category: 'Anchors', box: [-56, -5, 37, 29], ports: [eye('eye', 22.5, 16, 4.4)], also: 'bolt resin bent bar shank' },
+  { kind: 'ring-bolt', name: 'Bolt with fixed ring', category: 'Anchors', box: [-14, -16, 14, 25], ports: [eye('eye', 0, 11, 6.5)], also: 'abseil lower-off' },
   { kind: 'expansion-bolt-side', name: 'Expansion bolt and hanger, side view', category: 'Anchors', box: [-56, -17, 27, 26], ports: [eye('eye', 14, 13, 4.6)], also: 'wedge anchor stud angled' },
-  { kind: 'self-drilling-anchor', name: 'Self-drilling anchor with cone, side view', category: 'Anchors', box: [-60, -11, 4, 11], ports: [], also: 'spit sleeve hand drilled' },
+  { kind: 'self-drilling-anchor', name: 'Self-drilling anchor with cone, side view', category: 'Anchors', box: [-60, -11, 4, 11], ports: [{ id: 'thread', x: 0, y: 0, screw: true }], also: 'spit sleeve hand drilled' },
+  { kind: 'hanger-angled-side', name: 'Angled hanger with bolt, side view', category: 'Anchors', box: [-24, -14, 27, 30], ports: [eye('eye', 14, 17, 4.6), bolt], also: 'spit plate bent' },
+  { kind: 'hanger-twisted-side', name: 'Twisted hanger with bolt, side view', category: 'Anchors', box: [-24, -14, 22, 37], ports: [eye('eye', 11, 25, 4.6), bolt], also: 'spit plate' },
+  { kind: 'hanger-ring-side', name: 'Ring hanger with bolt, side view', category: 'Anchors', box: [-24, -21, 32, 21], ports: [eye('eye', 15, 10.4, 4.4), bolt], also: 'spit d-ring bent bar' },
   { kind: 'removable-bolt', name: 'Removable bolt, side view', category: 'Anchors', box: [-56, -13, 30, 13], ports: [eye('eye', 18, 0, 5.4)], also: 'reusable temporary' },
   { kind: 'rigging-plate', name: 'Rigging plate, 4 holes', category: 'Anchors', box: [-32, -22, 32, 22], ports: plateHoles(1, 3), also: 'small' },
   { kind: 'rigging-plate-8', name: 'Rigging plate, 8 holes', category: 'Anchors', box: [-53, -22, 53, 22], ports: plateHoles(3, 5), also: 'medium' },
@@ -111,6 +119,7 @@ export const CATALOG: GearType[] = [
   { kind: 'stalagmite', name: 'Stalagmite', category: 'Anchors', only: 'cave', box: [-29, -66, 43, 22], ports: [eye('sling', 34, 2, 5)], also: 'natural anchor dripstone flowstone sling' },
   { kind: 'nut', name: 'Nut', category: 'Anchors', box: [-12, -33, 12, 31], ports: [eye('eye', 0, 21, 4)], also: 'chock wedge wire clean protection' },
   { kind: 'cam', name: 'Camming device', category: 'Anchors', box: [-20, -33, 20, 31], ports: [eye('eye', 0, 21, 4.6)], also: 'spring loaded crack clean protection' },
+  { kind: 'scaffold-hook', name: 'Scaffold hook', category: 'Anchors', box: [-24, -52, 24, 38], ports: [eye('eye', 0, 29, 5)], also: 'rebar ladder rung tube large connector' },
   { kind: 'ice-screw', name: 'Ice screw', category: 'Anchors', only: 'mountain', box: [-12, -24, 12, 34], ports: [eye('eye', 0, -14)] },
   { kind: 'tripod', name: 'Tripod', category: 'Anchors', box: [-72, -92, 72, 84], ports: [eye('head', 0, -76)] },
 
@@ -123,6 +132,7 @@ export const CATALOG: GearType[] = [
   { kind: 'quickdraw-sling', name: 'Quickdraw sling', category: 'Connectors', box: [-8, -31, 8, 31], ports: [eye('top', 0, -23, 5), eye('bottom', 0, 23, 5)], also: 'express dogbone webbing sewn short' },
   { kind: 'carabiner-pear', name: 'Pear-shaped locking carabiner', category: 'Connectors', ...body('carabiner-pear'), also: 'screwgate hms' },
   { kind: 'carabiner-d', name: 'D-shaped locking carabiner', category: 'Connectors', ...body('carabiner-d'), also: 'screwgate asymmetric' },
+  { kind: 'carabiner-ferrata', name: 'Via ferrata carabiner', category: 'Connectors', only: 'mountain', ...body('carabiner-ferrata'), also: 'klettersteig cable palm large automatic' },
   { kind: 'carabiner-braking', name: 'Braking carabiner', category: 'Connectors', only: 'cave', ...body('carabiner-braking'), also: 'friction spur' },
 
   { kind: 'load-sharing-knot', name: 'Load-sharing knot', category: 'Knots', rope: true, box: around(sharing), ports: [p('eye', 0, SHARING.eye), ...[1, 2, 3].map((n) => p(`leg${n}`, (n - 2) * 9, sharingTop + 14))], also: 'anchor three-point equalized master sling figure eight' },
@@ -156,6 +166,8 @@ export const CATALOG: GearType[] = [
   { kind: 'descender', name: 'Self-braking descender', category: 'Descenders', box: [-20, -32, 24, 32], ports: [eye('eye', 0, -24), p('cam', 0, 2, 9)], also: 'lowering device' },
   { kind: 'bobbin', name: 'Bobbin descender', category: 'Descenders', only: 'cave', box: [-15, -30, 18, 34], ports: [p('upper', 0, -14, 8), p('lower', 0, 8, 8), eye('eye', 0, 26)], also: 'abseil rappel' },
   { kind: 'figure-eight', name: 'Figure-eight descender', category: 'Descenders', box: [-19, -34, 19, 32], ports: [p('ring', 0, -14, 16), eye('eye', 0, 20, 5.5)] },
+  { kind: 'figure-eight-horns', name: 'Figure-eight descender with horns', category: 'Descenders', box: [-26, -34, 26, 32], ports: [p('ring', 0, -14, 16), eye('eye', 0, 20, 5.5)], also: 'rescue eight ears' },
+  { kind: 'assisted-braking', name: 'Assisted-braking belay device', category: 'Descenders', box: [-20, -24, 27, 28], ports: [p('cam', 0, -4, 9), eye('eye', 0, 20, 4.5)], also: 'half automatic cam locking lead' },
   { kind: 'belay-plate', name: 'Belay plate', category: 'Descenders', only: 'mountain', box: [-17, -14, 17, 26], ports: [p('slot', 0, 0, 12), { ...eye('eye', 0, 18, 4.5), behind: true }], also: 'tube atc abseil rappel' },
   { kind: 'guide-plate', name: 'Belay plate, guide mode', category: 'Descenders', only: 'mountain', box: [-17, -25, 17, 25], ports: [p('left', -6, 3, 5), p('right', 6, 3, 5), eye('eye', 0, -16, 5), p('release', 0, 20.5), { id: 'lock', x: 0, y: 3, lock: 'behind' }], also: 'tube self-locking belay second seconds' },
   { kind: 'belay-rigging-plate', name: 'Belay and rigging plate', category: 'Descenders', box: [-22, -36, 22, 32], ports: [p('left', -6, 0, 5), p('right', 6, 0, 5), eye('eye', 0, -24, 6), eye('low-left', -13, 17.5, 4.8), eye('low', 0, 22.5, 4.8), eye('low-right', 13, 17.5, 4.8), { id: 'lock', x: 0, y: 0, lock: 'over' }], also: 'multi anchor brake abseil rappel' },
@@ -196,6 +208,14 @@ export const CATALOG: GearType[] = [
   { kind: 'rope-protector', name: 'Rope protector', category: 'Site & tools', box: [-9, -36, 9, 36], ports: [], also: 'sleeve edge abrasion cover padding' },
   { kind: 'rock', name: 'Loose rock', category: 'Site & tools', box: [-17, -14, 17, 14], ports: [], also: 'rubble stone rockfall' },
   { kind: 'drill', name: 'Drill', category: 'Site & tools', box: [-62, -20, 40, 48], ports: [p('tip', -60, 0)], also: 'bolting hammer' },
+  { kind: 'hammer', name: 'Hammer', category: 'Site & tools', box: [-20, -34, 24, 40], ports: [], also: 'bolting piton' },
+  { kind: 'wedge', name: 'Wedge', category: 'Site & tools', box: [-12, -26, 12, 26], ports: [], also: 'splitting rock timber' },
+  { kind: 'bolt-setter', name: 'Setting tool for self-drilling anchors', category: 'Site & tools', box: [-46, -12, 46, 12], ports: [], also: 'spit driver hand drilling' },
+  { kind: 'helicopter', name: 'Helicopter', category: 'Site & tools', only: 'mountain', box: [-150, -58, 112, 50], ports: [eye('winch', 22, -22, 4.2), eye('hook', 0, 38, 4.2)], also: 'hoist longline air rescue' },
+  { kind: 'landing-site', name: 'Landing site', category: 'Site & tools', only: 'mountain', box: [-20, -20, 20, 20], ports: [], also: 'helicopter pad h' },
+  { kind: 'telephone', name: 'Cave telephone', category: 'Site & tools', only: 'cave', box: [-18, -25, 18, 22], ports: [p('line', 0, 19)], also: 'communication intercom wire' },
+  { kind: 'cable-reel', name: 'Cable reel', category: 'Site & tools', only: 'cave', box: [-22, -30, 22, 24], ports: [p('line', 16, 8)], also: 'telephone wire drum' },
+  { kind: 'heated-shelter', name: 'Heated shelter', category: 'Site & tools', box: [-46, -44, 46, 26], ports: [], also: 'warm point tent bivouac patient hypothermia' },
   { kind: 'radio-node', name: 'Radio node', category: 'Site & tools', box: [-13, -13, 13, 13], ports: [p('line', 0, 0)], also: 'communication repeater' },
 
   { kind: 'number', name: 'Step number', category: 'Marks', box: [-13, -13, 13, 13], ports: [], also: 'callout' },

@@ -24,9 +24,10 @@ export interface Slot {
 }
 
 /** How a rope runs through a device it is attached to, from the strand to the anchor to the brake strand. */
+const EIGHT: Reeve = { way: [[-4, -20], [-4.6, -14.5, 'behind'], [-6.8, -6, 'behind'], [-8.6, 1.8], [-6.4, 6], [0, 7.4], [6.4, 6], [8.6, 1.8, 'behind'], [6.8, -6, 'behind'], [5.4, -13]], edge: [12.4, -13, 7] }
 export const REEVES: Record<string, Reeve> = {
   // Through the ring from the front, behind its lower edge, round the neck, and out over the side of the ring.
-  'figure-eight/ring': { way: [[-4, -20], [-4.6, -14.5, 'behind'], [-6.8, -6, 'behind'], [-8.6, 1.8], [-6.4, 6], [0, 7.4], [6.4, 6], [8.6, 1.8, 'behind'], [6.8, -6, 'behind'], [5.4, -13]], edge: [12.4, -13, 7] },
+  'figure-eight/ring': EIGHT, 'figure-eight-horns/ring': EIGHT,
   // Down through the slot, round the carabiner, up again, and over the edge.
   'belay-plate/slot': { way: [[-3.6, -13], [-3.6, 4], [-3.6, 17], [-2.8, 22.6], [0, 24.4, 'clip'], [2.8, 22.6, 'clip'], [3.6, 17, 'clip'], [3.6, 4], [4, -12]], edge: [10.5, -12, 6.5] },
 }

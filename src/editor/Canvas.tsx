@@ -437,7 +437,7 @@ export function Canvas() {
         <g pointerEvents="none">
           {picked.length > 0 && (!single || loading) && picked.map((i) => { const b = itemBox(i, items); return b && <rect key={i.id} {...rect(b)} className="outline" strokeWidth={px} /> })}
           {picked.length > 1 && (() => { const b = itemsBox(picked, items); return b && <rect {...rect(b, 6 * px)} className="outline strong" strokeWidth={1.5 * px} /> })()}
-          {showPorts && items.map((i) => i.type === 'gear' && layers.gear.visible && gearPorts(i).filter((p) => !p.hitch).map((p) => <circle key={i.id + p.id} cx={p.x} cy={p.y} r={p.r || 5 * px} className="port" strokeWidth={1.5 * px} />))}
+          {showPorts && items.map((i) => i.type === 'gear' && layers.gear.visible && gearPorts(i).filter((p) => !p.hitch && !p.screw).map((p) => <circle key={i.id + p.id} cx={p.x} cy={p.y} r={p.r || 5 * px} className="port" strokeWidth={1.5 * px} />))}
           {showPorts && items.map((i) => i.type === 'rope' && ropePorts(i, items).map((p) => <circle key={i.id + p.id} cx={p.x} cy={p.y} r={5 * px} className="port tail" data-tail={p.id} strokeWidth={1.5 * px} />))}
           {tool === 'rope' && cursor && <circle cx={cursor.x} cy={cursor.y} r={4 * px} className={(cursor as RopeNode).attach ? 'cursor on' : 'cursor'} />}
           {pending && <path d={pending} className="pending" strokeWidth={2.5 * px} />}

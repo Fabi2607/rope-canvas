@@ -195,7 +195,8 @@ None of these changed any situation between rest and motion. Longer steps are to
 
 These come from the inputs, and no solver can remove them. The simulation has not been compared with load cell measurements on whole systems.
 
-- **Webbing** is taken to stretch 2 % at 1 kN, along the same curve. That is an assumption for nylon, not a measurement; slings of high-modulus fibre stretch less.
+- **Webbing** is taken to stretch 2 % at 1 kN, along the same curve. That is an assumption for nylon, not a measurement. Dyneema webbing is taken at half of it, as one maker's pull test of sewn slings showed about that ratio.
+- **Dyneema and aramid cord** are estimates too, as makers give no stretch for them: about 1 % (Dyneema) and 1.2 % (aramid) at 30 % of the breaking strength are usual for these fibres. For a 5 mm Dyneema cord that breaks at about 11 kN and a 5.5 mm aramid cord at 15 to 20 kN, that makes 0.4 % and 0.35 % at 1 kN. New cord stretches more at first, until its braid has settled.
 - **Friction** is usually the largest unknown. The usual values are estimates, and real ones change with rope, diameter, dirt, water and load. In the 3:1 above, 0.05 more or less in $\eta$ changes the pull needed by about 5 %. At carabiners and rock edges the uncertainty is greater.
 - **Friction at rest has no single answer.** Any ratio of tensions between $\eta$ and $1/\eta$ is a balance, and which one a real system has depends on how it was loaded. The app assumes that it was rigged as drawn and then loaded once. For a carabiner with $\eta = 0.55$ the real tension on the holding side may be anywhere from 0.55 to 1.8 times that of the other.
 - **Rope stretch.** Measured ropes were up to about a quarter off the common curve. This matters little where balance alone fixes the forces, and directly where ropes or anchors share a load, or a line is tensioned.

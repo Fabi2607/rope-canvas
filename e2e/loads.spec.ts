@@ -142,6 +142,13 @@ test('takes the stretch of a rope as its label gives it', async ({ page }) => {
   await page.getByRole('button', { name: 'Draw', exact: true }).click()
   const drawn = page.getByRole('complementary', { name: 'Properties' }).getByLabel('Kind of rope')
   await expect(drawn).toHaveValue('')
+  // Cord and webbing are drawn as such, too.
+  const thickness = page.getByRole('complementary', { name: 'Properties' }).getByLabel('Thickness')
+  for (const [name, weight] of [['Dyneema cord, 5 mm', 'cord'], ['Webbing, Dyneema', 'tape'], ['Aramid cord, 5.5 mm', 'cord']]) {
+    await drawn.selectOption(name)
+    await expect(drawn).toHaveValue(name)
+    await expect(thickness).toHaveValue(weight)
+  }
   await drawn.selectOption('Accessory cord')
   await page.getByRole('button', { name: 'Simulation', exact: true }).click()
   await expect(kind).toHaveValue('Accessory cord')

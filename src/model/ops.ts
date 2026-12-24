@@ -149,7 +149,7 @@ export function nearestPort(items: Item[], p: Vec, reach: number, skip?: Readonl
   for (const i of items) {
     if ((i.type !== 'gear' && i.type !== 'rope') || skip?.has(i.id)) continue
     for (const port of i.type === 'gear' ? gearPorts(i) : ropePorts(i, items)) {
-      if (('hitch' in port && port.hitch) || ('lock' in port && port.lock)) continue
+      if (('hitch' in port && port.hitch) || ('screw' in port && port.screw) || ('lock' in port && port.lock)) continue
       const d = dist(port, p)
       if (d <= Math.max(reach, port.r) && d < bestD) {
         bestD = d
@@ -181,6 +181,7 @@ export function snapMove(items: Item[], ids: ReadonlySet<string>, delta: Vec, re
     for (const b of targets) {
       // A hitch goes onto a bar, and onto nothing else.
       if (((a.hitch || a.lock) && !b.bar) || ((b.hitch || b.lock) && !a.bar)) continue
+      if (!a.screw !== !b.screw) continue
       // Two connectors go through each other, like the links of a chain.
       const to = a.bar && b.bar ? linkPoint(gearById(still, b.gear), b, barHalf(gearById(moving, a.gear), a)) : { x: b.x, y: b.y }
       const d = Math.min(dist(at, b), dist(at, to))
