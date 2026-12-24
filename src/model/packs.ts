@@ -1,6 +1,7 @@
 import { gearType, type Port } from './catalog'
 import { FileError, parseDesign } from './file-format'
 import type { Product, RopeProduct } from './products'
+import { LAYERS, type Layer, type Way } from './reeve'
 import type { BlockType } from './documents'
 import type { Design } from './types'
 
@@ -228,9 +229,25 @@ function device(v: unknown, i: number): PackDevice {
   const box = list(v.box, `${what}'s box`)
   if (box.length !== 4) throw new PackError(`${what}'s box needs four numbers.`)
   const art = isObj(v.art) ? v.art : {}
+  let way: PackDevice['way']
+  if (v.way !== undefined) {
+    if (!isObj(v.way)) throw new PackError(`${what}'s way for the rope cannot be read.`)
+    const at = list(v.way.ports, `${what}'s way`).map((p) => text(p, `${what}'s way`, 40))
+    const read = (from: unknown) => {
+      const line = list(from, `${what}'s way`).map((p): Way[number] => {
+        if (!Array.isArray(p) || (p[2] !== undefined && !LAYERS.includes(p[2] as Layer))) throw new PackError(`${what}'s way for the rope has a point that cannot be read.`)
+        const [x, y] = [0, 1].map((k) => number(p[k], -1000, 1000, `${what}'s way`))
+        return p[2] === undefined ? [x, y] : [x, y, p[2] as Layer]
+      })
+      if (line.length < 2 || line.length > 100) throw new PackError(`${what}'s way for the rope needs 2 to 100 points.`)
+      return line
+    }
+    if (!at.length || at.some((p) => !ports.some((q) => q.id === p))) throw new PackError(`${what}'s way for the rope names a port that it does not have.`)
+    way = { ports: at, line: read(v.way.line), ...(v.way.spur !== undefined ? { spur: read(v.way.spur) } : {}) }
+  }
   return {
-    id: id(v.id, what), kind: type.kind, brand: text(v.brand, `${what}'s brand`, 60), name, spec: typeof v.spec === 'string' ? text(v.spec, `${what}'s figures`) : '',
-    box: box.map((n) => number(n, -1000, 1000, `${what}'s box`)) as PackDevice['box'], ports,
+    id: id(v.id, what), kind: type.kind, brand: text(v.brand, `${what}'s brand`, 60), name, ...(v.listed !== undefined ? { listed: text(v.listed, `${what}'s name in lists`, 80) } : {}), spec: typeof v.spec === 'string' ? text(v.spec, `${what}'s figures`) : '',
+    box: box.map((n) => number(n, -1000, 1000, `${what}'s box`)) as PackDevice['box'], ports, ...(way ? { way } : {}),
     art: {
       ...(art.back !== undefined ? { back: cleanArt(text(art.back, `${what}'s drawing`, 200_000), what) } : {}),
       ...(art.front !== undefined ? { front: cleanArt(text(art.front, `${what}'s drawing`, 200_000), what) } : {}),

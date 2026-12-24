@@ -139,10 +139,16 @@ export function passesOf(rope: Rope, items: Item[]): Pass[] {
     }
     // Turns that lie side by side: the gear is drawn again over a strand behind it, and those in front once more over that.
     const w = strandWidth(rope), first = passes.length, own = shape.samples.findIndex((_, j) => shape.segmentOf[j] === i - 0.5)
-    const beside = stretches(way, 'over').filter((s) => behind.some((b) => dist(b[0], s.at(-1)!) > 0.01 && dist(b.at(-1)!, s[0]) > 0.01 && b.some((p) => s.some((q) => dist(p, q) < w))))
+    const over = stretches(way, 'over'), beside = over.filter((s) => behind.some((b) => dist(b[0], s.at(-1)!) > 0.01 && dist(b.at(-1)!, s[0]) > 0.01 && b.some((p) => s.some((q) => dist(p, q) < w))))
     for (const hidden of behind) passes.push({ gear: g, hidden, raised: false })
-    beside.slice(0, behind.length).forEach((points, k) => {
+    const raised = beside.slice(0, behind.length)
+    // A strand that is led across one of these later on, on its way behind the device, still lies over it.
+    const after = (a: Vec[], b: Vec[]) => way.points.indexOf(a[0]) > way.points.indexOf(b[0]) !== !!way.back
+    const crossing = over.filter((s) => !beside.includes(s) && raised.some((r) => after(s, r) && r.some((p) => s.some((q) => dist(p, q) < w))))
+    if (way.back) crossing.reverse()
+    ;[...raised, ...crossing].forEach((points, k) => {
       const start = shape.samples.findIndex((p, j) => j >= own && dist(p, points[0]) < 0.01)
+      if (k >= behind.length) passes.push({ gear: g, hidden: behind[behind.length - 1], raised: false })
       passes[first + k].front = { points, from: shape.samples.slice(1, start + 1).reduce((l, p, j) => l + dist(shape.samples[j], p), 0) }
     })
     const eyes = gearPorts(g).filter((p) => p.id === 'eye'), clipped = gear.filter((o) => !o.ghost === !g.ghost && gearPorts(o).some((p) => p.bar && eyes.some((e) => dist(e, p) < 6 * g.scale)))

@@ -1,4 +1,5 @@
 import { gearType, loopedShape, searchCatalog, type Discipline, type GearType, type Port } from './catalog'
+import type { Way } from './reeve'
 import { fromLabel } from './stretch'
 import type { Rope, Vec } from './types'
 
@@ -12,9 +13,16 @@ export interface Product {
   kind: string
   brand: string
   name: string
+  /** Its name in the equipment list, where this is the same thing in another state, such as a descender tied off. */
+  listed?: string
   box: [number, number, number, number]
   ports: Port[]
   spec: string
+  /**
+   * The way of a rope that runs over any of these ports, from the strand to the anchor to the brake strand: once through
+   * the device, whichever of the ports it is attached to. `spur` is the way with a braking carabiner in its eye.
+   */
+  way?: { ports: string[]; line: Way; spur?: Way }
 }
 
 /**
@@ -66,6 +74,12 @@ export const shapeOf = (g: Versioned): Pick<GearType, 'box' | 'ports'> | undefin
 export const gearName = (g: Versioned): string => {
   const p = productOf(g)
   return p ? `${p.brand} ${p.name}` : (gearType(g.kind)?.name ?? g.kind)
+}
+
+/** What to bring: a product that is tied off is the same one. */
+export const listedName = (g: Versioned): string => {
+  const p = productOf(g)
+  return p?.listed ? `${p.brand} ${p.listed}` : gearName(g)
 }
 
 /** What the library offers: a generic symbol or one product. */

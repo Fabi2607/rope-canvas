@@ -1,8 +1,9 @@
 import { Fragment, memo, useId, type ReactNode } from 'react'
+import type { Led } from '../model/reeve'
 import { backOrder, clipsOf, knotOn, locksOf, type Clip } from '../model/bars'
 import { gearType } from '../model/catalog'
 import {
-  ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, boxOf, dist, gearBox, gearLabelAnchor, gearPoint, isSling, knotRooms, labelInside, mid, mul, resolveNodes, ropeShape, sub, textWidth, unit, gearPorts,
+  ARROW_LABEL_SIZE, GEAR_LABEL_SIZE, add, arrowCtrl, arrowLabelAt, boxOf, dist, gearBox, gearLabelAnchor, gearPoint, isSling, knotRooms, labelInside, mid, mul, resolveNodes, ropeShape, stretches, sub, textWidth, unit, gearPorts,
 } from '../model/geometry'
 import type { Knot } from '../model/knots'
 import { layerOf } from '../model/ops'
@@ -195,9 +196,12 @@ function RopeView({ rope, items, labels }: { rope: Rope; items: Item[]; labels: 
   )
 }
 
+/** The stretches in front of a device, the one tied last on top. */
+const inOrder = (way: Led) => { const all = stretches(way, 'front'); return way.back ? all.reverse() : all }
+
 /** The parts of a rope that pass in front of gear, drawn once more over it. */
 function RopeInFront({ rope, items }: { rope: Rope; items: Item[] }) {
-  const { samples, segmentOf } = ropeShape(resolveNodes(rope, items))
+  const nodes = resolveNodes(rope, items), { samples, segmentOf } = ropeShape(nodes)
   const lengthTo = samples.reduce<number[]>((l, p, i) => [...l, i ? l[i - 1] + dist(samples[i - 1], p) : 0], [])
   return (
     <g fill="none" strokeLinejoin="round">
@@ -207,6 +211,11 @@ function RopeInFront({ rope, items }: { rope: Rope; items: Item[] }) {
         const part = samples.slice(from, to + 1)
         return part.length > 1 && <Strand key={s} d={polyline(part)} core={polyline(longer(part))} rope={rope} from={lengthTo[from]} />
       })}
+      {/* Inside a device, some stretches lie in front of it and of what is clipped into it. */}
+      {nodes.flatMap(({ way }, i) => (way ? inOrder(way).map((part, k) => {
+        const from = segmentOf.indexOf(i - 0.5) + way.points.indexOf(part[0])
+        return <Strand key={`${i}-${k}`} d={polyline(part)} core={polyline(longer(part))} rope={rope} from={lengthTo[from]} />
+      }) : []))}
     </g>
   )
 }
@@ -355,7 +364,7 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
       {solid.map((g) => front(g, labels))}
       {clipped(true, `${uid}${labels ? '' : 'i'}`)}
       {locksOf(solid).map((l, i) => !l.behind && <Across key={i} {...l} art={art} id={`${uid}${labels ? '' : 'i'}across${i}`} />)}
-      {ropes.filter((r) => r.nodes.some((n) => n.over)).map((r) => <Faded key={r.id} item={r}><RopeInFront rope={r} items={items} /></Faded>)}
+      {ropes.filter((r) => r.nodes.some((n) => n.over) || resolveNodes(r, items).some((n) => n.way?.layers.includes('front'))).map((r) => <Faded key={r.id} item={r}><RopeInFront rope={r} items={items} /></Faded>)}
       <Crossings all={crossings.filter((c) => c.pass.raised && !c.rope.ghost)} id={`${uid}${labels ? '' : 'i'}top-`} />
     </>
   )

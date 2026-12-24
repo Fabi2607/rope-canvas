@@ -1,7 +1,7 @@
 import { gearType } from './catalog'
 import { LOOPS, knotLength, longerRange, loopEnd, withReach } from './knots'
-import { productOf, shapeOf } from './products'
-import { REEVES, SLOTS, leadThrough, type Layer, type Led, type Slot } from './reeve'
+import { productOf, shapeOf, type Product } from './products'
+import { REEVES, SLOTS, leadThrough, type Layer, type Led, type Slot, type Way } from './reeve'
 import type { Arrow, Attach, Gear, Item, Rope, Vec } from './types'
 
 export interface Box { x: number; y: number; w: number; h: number }
@@ -109,16 +109,29 @@ const outOf = (n: PathNode): Vec => n.way?.points.at(-1) ?? n
 export const sectionEnds = (nodes: PathNode[], i: number): [Vec, Vec] => [outOf(nodes[i]), into(nodes[i + 1])]
 
 const devices = Object.fromEntries(Object.entries(REEVES).map(([k, r]) => [k, { led: leadThrough(r.way), edge: r.edge }]))
+const own = new WeakMap<Way, Led>()
+/** The way through a real product, if a rope takes one at this port. */
+const wayOf = (p: Product, port: string, spur: boolean) => {
+  if (!p.way?.ports.includes(port)) return undefined
+  const line = (spur && p.way.spur) || p.way.line
+  if (!own.has(line)) own.set(line, leadThrough(line))
+  return { led: own.get(line)!, edge: undefined }
+}
+/** Whether a braking carabiner is clipped into its eye. */
+const onSpur = (g: Gear, items: Item[]) => {
+  const eye = gearPorts(g).find((p) => p.id === 'eye')
+  return !!eye && items.some((c) => c.type === 'gear' && c.id !== g.id && gearType(c.kind)?.ports.some((p) => p.id === 'spur') && gearPorts(c).some((p) => p.bar && dist(p, eye) < 6 * g.scale))
+}
 /** More than this, a strand does not turn over an edge: it leaves straight away. */
 const MOST = 4
 /**
  * The way of a rope through a device. Either strand can be the one to the anchor, and the brake strand can leave on
  * either side: whatever turns the rope least. `flip` takes the other side, or the other strand where there is one side only.
  */
-function wayThrough(g: Gear, port: string, from: Vec, to: Vec, flip: boolean): Led | undefined {
-  const slot = productOf(g) ? undefined : SLOTS[`${g.kind}/${port}`]
+function wayThrough(g: Gear, port: string, from: Vec, to: Vec, flip: boolean, items: Item[]): Led | undefined {
+  const product = productOf(g), slot = product ? undefined : SLOTS[`${g.kind}/${port}`]
   if (slot) return throughSlot(g, slot, from, to, flip)
-  const device = productOf(g) ? undefined : devices[`${g.kind}/${port}`]
+  const device = product ? wayOf(product, port, onSpur(g, items)) : devices[`${g.kind}/${port}`]
   if (!device) return undefined
   const [ex, ey, er] = device.edge ?? [0, 0, 0], r = er * g.scale
   const fits = (device.edge ? [1, -1] : [1]).flatMap((side) => [false, true].map((back) => {
@@ -133,7 +146,7 @@ function wayThrough(g: Gear, port: string, from: Vec, to: Vec, flip: boolean): L
     const bent = Math.acos(Math.max(-1, Math.min(1, dot(unit(sub(anchor, points[0])), unit(sub(points[0], points[1]))))))
     // A layer belongs to the stretch after its point.
     if (back) { points.reverse(); layers.reverse(); layers.push(layers.shift()!) }
-    return { side, way: { points, layers }, cost: bent * 2 + (round > MOST ? 2 * Math.PI : sweep) + (back ? 0.02 : 0) + (side < 0 ? 0.01 : 0) }
+    return { side, way: { points, layers, ...(back ? { back } : {}) }, cost: bent * 2 + (round > MOST ? 2 * Math.PI : sweep) + (back ? 0.02 : 0) + (side < 0 ? 0.01 : 0) }
   })).sort((a, b) => a.cost - b.cost)
   return (flip ? (fits.find((f) => f.side !== fits[0].side) ?? fits[1]) : fits[0]).way
 }
@@ -199,6 +212,9 @@ export const isSling = (r: Rope) => {
 export function resolveNodes(rope: Rope, items: Item[]): PathNode[] {
   const sling = isSling(rope)
   const found = rope.nodes.map((n) => (n.attach && findPort(items, n.attach)) ?? n)
+  /** A way takes in all ports of the product that come one after the other: up to which node, from node i. */
+  const last = (g: Gear, i: number) => { let k = i; while (k + 2 < rope.nodes.length && rope.nodes[k + 1].attach?.gear === g.id && productOf(g)?.way?.ports.includes(rope.nodes[k + 1].attach!.port)) k++; return k }
+  let done: { to: number; way: Led } | undefined
   return rope.nodes.map((n, i) => {
     const port = n.attach && findPort(items, n.attach)
     const inner = sling || (i > 0 && i < rope.nodes.length - 1)
@@ -208,7 +224,14 @@ export function resolveNodes(rope: Rope, items: Item[]): PathNode[] {
       // A bent section comes from where its bend is.
       const by = (a: Vec, b: Vec, bend?: Vec) => (bend && len(bend) > 0.5 ? add(mid(a, b), mul(bend, 2)) : undefined)
       const g = items.find((o): o is Gear => o.type === 'gear' && o.id === port.gear)
-      const way = g && wayThrough(g, port.id, by(found[i - 1], port, rope.nodes[i - 1].bend) ?? found[i - 1], by(port, found[i + 1], n.bend) ?? found[i + 1], !!n.flip)
+      if (done && i <= done.to) {
+        // Its way is behind it already: it goes on from the end.
+        const [a, b] = done.way.points.slice(-2)
+        return { x, y, r: 0, way: { points: [b, add(b, mul(unit(sub(b, a)), 0.5))], layers: ['over', 'over'] } }
+      }
+      const k = g ? last(g, i) : i, out = rope.nodes[k].bend
+      const way = g && wayThrough(g, port.id, by(found[i - 1], port, rope.nodes[i - 1].bend) ?? found[i - 1], by(found[k], found[k + 1], out) ?? found[k + 1], !!n.flip, items)
+      if (way && k > i) { done = { to: k, way }; return { x, y, r: 0, flip: n.flip, way } }
       if (way) return { x, y, r: 0, bend: n.bend, flip: n.flip, way }
     }
     return { x, y, r: inner ? r : 0, bend: n.bend, flip: n.flip, lead: inner ? undefined : port?.lead }
