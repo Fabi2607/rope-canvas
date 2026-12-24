@@ -19,12 +19,18 @@ const stored = (page: Page) => page.evaluate(async () => {
   db.close()
   return out
 })
+/** Opens the app and waits until its first drawing is stored: it says "saved" before that, too. */
+async function start(page: Page) {
+  await page.goto('/')
+  await expect(page.getByRole('textbox', { name: 'Design title' })).toBeVisible()
+  await expect.poll(async () => (await stored(page))[0]).toBe(1)
+  await expect(saved(page)).toBeVisible()
+}
 const viewed = (page: Page) => page.getByRole('banner').getByRole('heading')
 const COUNTERWEIGHT = /Opening steps of a counterweight haul/
 
 test('shows an example drawing without storing or changing it', async ({ page }) => {
-  await page.goto('/')
-  await expect(saved(page)).toBeVisible()
+  await start(page)
   const mine = await page.getByRole('textbox', { name: 'Design title' }).inputValue()
   const before = await stored(page)
   await openExample(page, 'counterweight', COUNTERWEIGHT)
@@ -67,8 +73,7 @@ test('shows an example drawing without storing or changing it', async ({ page })
 })
 
 test('makes the example shown the user’s own where they are in it', async ({ page }) => {
-  await page.goto('/')
-  await expect(saved(page)).toBeVisible()
+  await start(page)
   const [designs] = await stored(page)
   await openExample(page, 'counterweight', COUNTERWEIGHT)
   await page.getByRole('navigation', { name: 'Method steps' }).getByRole('button').nth(1).click()
@@ -83,8 +88,7 @@ test('makes the example shown the user’s own where they are in it', async ({ p
 })
 
 test('shows an example handbook, and stores it with its drawings once it is to be edited', async ({ page }) => {
-  await page.goto('/')
-  await expect(saved(page)).toBeVisible()
+  await start(page)
   const before = await stored(page)
   await openExample(page, 'hauling and lowering', /^Hauling and lowering\s*Handbook/)
   await expect(viewed(page)).toHaveText('Hauling and lowering')
@@ -114,8 +118,7 @@ test('shows an example handbook, and stores it with its drawings once it is to b
 
 test('opens an example from a link, at its step and view, and gives the link to share', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-  await page.goto('/')
-  await expect(saved(page)).toBeVisible()
+  await start(page)
   const mine = await page.getByRole('textbox', { name: 'Design title' }).inputValue(), before = await stored(page)
   const steps = page.getByRole('navigation', { name: 'Method steps' }).getByRole('button')
 

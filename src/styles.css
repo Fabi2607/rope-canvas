@@ -429,6 +429,9 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .pack-list > li { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .pack-head { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
 .pack-list p.hint { margin: 0; }
+.pack-head .check { margin: 0 0 0 auto; }
+.pack-list > .off { background: transparent; }
+.pack-list > .off b { color: var(--soft); }
 .pack-style { display: grid; gap: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
 .logo-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .logo-row img { height: 36px; max-width: 160px; object-fit: contain; border: 1px solid var(--line); border-radius: 4px; padding: 2px; background: #fff; }

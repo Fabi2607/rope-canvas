@@ -167,7 +167,7 @@ export function App() {
       await saveNow()
       openDoc(lib.docs.find((d) => d.id === root)!, { ...lib, docs: lib.docs.filter((d) => d.id !== root) }, id)
       setDrawing(false)
-    } else say('This link leads to an example that is not here. It may belong to a content pack that is not installed.')
+    } else say('This link leads to an example that is not here. It may belong to a content pack that is not installed or is turned off.')
     return !!(e || x)
   }, [open])
   /** Shows what a link leads to. An example that is open already stays open. */

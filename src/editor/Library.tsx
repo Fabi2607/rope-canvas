@@ -25,7 +25,9 @@ export function Library() {
   const { tool, placing } = useStore()
   const [query, setQuery] = useState('')
   const [discipline, setDiscipline] = useState<Discipline | 'all'>('all')
-  const [brand, setBrand] = useState('')
+  const [chosen, setBrand] = useState('')
+  // The pack with these products may have been removed or turned off since.
+  const brand = brands().includes(chosen) ? chosen : ''
   const found = library(query, discipline, brand)
   return (
     <aside className="library" aria-label="Symbol library">

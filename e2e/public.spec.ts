@@ -97,6 +97,34 @@ test('imports a pack of devices, styles and examples into the public build, and 
   await page.getByRole('complementary', { name: 'Properties' }).getByLabel('Style').selectOption('Team')
   await expect(page.locator('article.document .doc-logo-row img.doc-logo')).toBeVisible()
 
+  // Turned off, it stays on the device but nothing of it is in use, also after a reload.
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await dialog.getByRole('button', { name: 'Content', exact: true }).click()
+  await style.getByLabel('In use').uncheck()
+  await expect(style.getByLabel('Height')).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Examples' }).click()
+  await expect(dialog.getByRole('region', { name: 'Notices and handbooks' })).toBeVisible()
+  await expect(dialog.getByRole('region', { name: 'Test: lowering' })).toHaveCount(0)
+  await dialog.getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('article.document')).toHaveClass(/style-ropecanvas/)
+  await expect(page.getByText('Saved on this device')).toBeVisible()
+  await page.reload()
+  await expect(page.locator('article.document')).toHaveClass(/style-ropecanvas/)
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await dialog.getByRole('button', { name: 'My designs' }).click()
+  await dialog.locator('.design').first().click()
+  await expect(library).toBeVisible()
+  await expect(library.getByLabel('Version')).toHaveCount(0)
+
+  // Turned on again, the notice has its style and logo back.
+  await page.getByRole('button', { name: 'Designs' }).click()
+  await dialog.getByRole('button', { name: 'Content', exact: true }).click()
+  await style.getByLabel('In use').check()
+  await expect(style.getByRole('img', { name: 'Logo of Team' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Documents' }).click()
+  await dialog.locator('.doc-row .design').first().click()
+  await expect(page.locator('article.document .doc-logo-row img.doc-logo')).toBeVisible()
+
   // Removed, the devices go and the notice falls back to the default style.
   await page.getByRole('button', { name: 'Designs' }).click()
   await dialog.getByRole('button', { name: 'Content', exact: true }).click()
