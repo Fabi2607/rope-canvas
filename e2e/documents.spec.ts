@@ -528,6 +528,8 @@ test('outlines the picked chapter on all its pages without drawing the document 
   await page.getByRole('button', { name: 'Edit a copy' }).click()
   await expect(paper(page).locator('h2.chapter').first()).toBeVisible()
   await saved(page)
+  // The copy can be edited a moment after it opens: that draws its pages once more, late on a slow machine.
+  await expect(paper(page).locator('.piece.pickable').first()).toBeVisible()
   await page.evaluate(() => {
     const w = window as unknown as { changes: number }
     w.changes = 0
