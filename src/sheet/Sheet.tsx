@@ -25,6 +25,7 @@ export function Sheet() {
     <main className="sheet-view">
       <aside className="sheet-options" aria-label="Sheet options">
         <h2>Sheet</h2>
+        <fieldset className="plain" disabled={!!s.viewing}>
         <label className="field"><span>Author or team</span><input value={d.author} onChange={(e) => edit((x) => ({ ...x, author: e.target.value }), 'author')} /></label>
         <label className="field"><span>Notes</span><textarea rows={6} value={d.notes} onChange={(e) => edit((x) => ({ ...x, notes: e.target.value }), 'notes')} /></label>
         <label className="field"><span>Figures per row</span>
@@ -35,11 +36,12 @@ export function Sheet() {
         </label>
         <label className="check"><input type="checkbox" checked={d.sheet.equipment} onChange={(e) => put({ equipment: e.target.checked })} />Equipment list</label>
         <label className="check"><input type="checkbox" checked={d.sheet.branding} onChange={(e) => put({ branding: e.target.checked })} />RopeCanvas mark</label>
+        </fieldset>
         <button className="primary wide" onClick={() => window.print()}>Print or save as PDF</button>
         <button className="wide" onClick={() => void saveHtml()}>Save as a web page</button>
       </aside>
       <div className="desk" ref={desk}>
-        <DocumentView doc={sheetOf(d)} lib={{ designs: [d], docs: [], releases: [], pictures: [] }} lang={lang} options={{ branding: d.sheet.branding, date: d.updated, markUntranslated: translating(s) }} style={fit < 1 ? { zoom: fit } : undefined} />
+        <DocumentView doc={sheetOf(d)} lib={{ designs: [d], docs: [], releases: [], pictures: [] }} lang={lang} options={{ branding: d.sheet.branding, date: d.updated, markUntranslated: !s.viewing && translating(s) }} style={fit < 1 ? { zoom: fit } : undefined} />
       </div>
     </main>
   )

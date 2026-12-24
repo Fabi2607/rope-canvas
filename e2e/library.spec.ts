@@ -8,6 +8,8 @@ test('finds and groups designs, documents and examples', async ({ page }) => {
   // A handbook of three chapters, with their drawings.
   await show('Examples')
   await dialog.getByRole('region', { name: 'Notices and handbooks' }).getByRole('button', { name: /^Hauling and lowering Handbook/ }).click()
+  await page.getByRole('button', { name: 'Edit a copy' }).click()
+  await expect(page.getByText('Saved on this device')).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Hauling and lowering')
 
   // Its chapters are under it, numbered and in order.
@@ -54,6 +56,8 @@ test('files designs and documents under topics', async ({ page }) => {
   await page.getByRole('button', { name: 'Designs', exact: true }).click()
   await tab('Examples').click()
   await dialog.getByRole('region', { name: 'Notices and handbooks' }).getByRole('button', { name: /^Hauling and lowering Handbook/ }).click()
+  await page.getByRole('button', { name: 'Edit a copy' }).click()
+  await expect(page.getByText('Saved on this device')).toBeVisible()
   await page.getByRole('button', { name: 'Designs', exact: true }).click()
 
   // Copies of examples keep their topic.
@@ -101,6 +105,8 @@ test('finds a drawing for a figure', async ({ page }) => {
   await page.getByRole('button', { name: 'Designs', exact: true }).click()
   await dialog.getByRole('button', { name: 'Examples' }).click()
   await dialog.getByRole('region', { name: 'Notices and handbooks' }).getByRole('button', { name: /^Hauling and lowering Handbook/ }).click()
+  await page.getByRole('button', { name: 'Edit a copy' }).click()
+  await expect(page.getByText('Saved on this device')).toBeVisible()
   await page.getByRole('button', { name: 'Designs', exact: true }).click()
   await dialog.getByRole('button', { name: 'Documents' }).click()
   await dialog.getByRole('button', { name: 'New notice' }).click()

@@ -35,8 +35,8 @@ export function onKey(e: KeyboardEvent): boolean {
   const s = getState()
   const key = e.key.toLowerCase()
   const run = (fn: () => void) => { fn(); return true }
-  // The load view leaves the drawing as it is.
-  if (s.mode === 'loads' && !(key === 'escape' || ((e.ctrlKey || e.metaKey) && 'zy'.includes(key)))) return false
+  // The load view leaves the drawing as it is, and so does looking at an example.
+  if ((s.mode === 'loads' || s.viewing) && !(key === 'escape' || ((e.ctrlKey || e.metaKey) && 'zy'.includes(key)))) return false
   if (e.ctrlKey || e.metaKey) {
     switch (key) {
       case 'z': return run(e.shiftKey ? redoEdit : undoEdit)

@@ -10,7 +10,7 @@ RopeCanvas is a drawing tool. Its simulation estimates the forces in a system at
 - **Ropes run around sheaves.** Click a pulley while drawing a rope and it wraps the wheel. Ropes follow the gear they are attached to. A section can also be set to pass in front of gear.
 - **Knots:** rope ends take a figure-eight by default, or another knot such as a slip knot. Knots in the middle of a system (butterfly, clove hitch, load-sharing knot and others) are in the library under Knots.
 - The **Sheet** view turns the steps into an A4 instruction sheet with an equipment list, ready to print or save as PDF.
-- **Examples:** Designs → Examples holds ready-made drawings and example notices and handbooks; content packs add their own. Opening one makes your own copy.
+- **Examples:** Designs → Examples holds ready-made drawings and example notices and handbooks; content packs add their own. They open to look at; “Edit a copy” makes one your own. While an example is open, the address of the page is a link to it.
 - Figures export as SVG and PNG. Project files (`.ropecanvas.json`) move designs between devices.
 
 - Symbols come as **generic** or as a **specific product** from a content pack. Choose the set at the top of the library, search by product name, or switch a placed item under "Version"; its ropes stay attached.

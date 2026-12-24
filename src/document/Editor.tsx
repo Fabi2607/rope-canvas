@@ -5,7 +5,8 @@ import { findableDesign } from '../editor/MyDesigns'
 import { findableDoc } from '../editor/MyDocuments'
 import { byName, designTitle, docTitle, type Shelf } from '../editor/shelves'
 import { find, wordsOf } from '../model/search'
-import { Label, Menu } from '../editor/TopBar'
+import { copyLink } from '../editor/links'
+import { Label, Menu, ViewedTitle } from '../editor/TopBar'
 import { download } from '../export/files'
 import { documentHtml } from '../export/html'
 import { plainText, toggleEmphasis, type Emphasis } from '../model/markup'
@@ -17,7 +18,7 @@ import { usePacks } from '../packs/content'
 import { LANGS, type Design, type Lang, type Words } from '../model/types'
 import { LANG_NAMES } from '../editor/Translate'
 import { useFit } from '../sheet/Sheet'
-import { DocumentView } from './DocumentView'
+import { DocumentView, anchor } from './DocumentView'
 import { styleOf, styles } from './styles'
 import { readPicture } from './pictures'
 import { wordsIn } from './words'
@@ -48,6 +49,8 @@ export interface EditorProps {
   onEditDrawing: (design: string, step?: string, lang?: Lang) => void
   /** Opens the list of designs and documents. */
   onDesigns: () => void
+  /** Makes the example that is looked at the user's own. */
+  onKeep: () => Promise<void>
   /** Opens another document, such as a chapter's notice. */
   onOpenDoc: (id: string) => void
 }
@@ -79,7 +82,7 @@ export function DocumentEditor(props: EditorProps) {
   )
   return (
     <>
-      <DocBar s={s} onDesigns={props.onDesigns} />
+      <DocBar s={s} onDesigns={props.onDesigns} onKeep={props.onKeep} />
       {compact ? (
         <main className="doc-studio compact">
           <div className="doc-stage">
@@ -94,14 +97,14 @@ export function DocumentEditor(props: EditorProps) {
           <nav className="dock" aria-label="Panels">
             <button aria-pressed={s.panel === 'outline'} onClick={() => setDocState({ panel: s.panel === 'outline' ? null : 'outline' })}>Outline</button>
             <span className="dock-fill" />
-            <button aria-pressed={s.panel === 'block'} onClick={() => setDocState({ panel: s.panel === 'block' ? null : 'block' })}>{s.selected ? 'Edit block' : 'Document'}</button>
+            {!s.viewing && <button aria-pressed={s.panel === 'block'} onClick={() => setDocState({ panel: s.panel === 'block' ? null : 'block' })}>{s.selected ? 'Edit block' : 'Document'}</button>}
           </nav>
         </main>
       ) : (
-        <main className="doc-studio">
+        <main className={`doc-studio${s.viewing ? ' viewing' : ''}`}>
           <Outline s={s} />
           {page}
-          <aside className="doc-panel" aria-label="Properties"><Panel s={s} {...props} /></aside>
+          {!s.viewing && <aside className="doc-panel" aria-label="Properties"><Panel s={s} {...props} /></aside>}
         </main>
       )}
       {s.picking && <FigurePicker s={s} />}
@@ -109,7 +112,7 @@ export function DocumentEditor(props: EditorProps) {
   )
 }
 
-function DocBar({ s, onDesigns }: { s: DocState; onDesigns: () => void }) {
+function DocBar({ s, onDesigns, onKeep }: { s: DocState } & Pick<EditorProps, 'onDesigns' | 'onKeep'>) {
   const doc = s.history.now, lang = s.lang, original = doc.languages[0]
   const title = doc.title[lang] ?? ''
   const shown = textIn(doc.title, lang, original)
@@ -128,19 +131,24 @@ function DocBar({ s, onDesigns }: { s: DocState; onDesigns: () => void }) {
     <header className="topbar">
       <svg className="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M19 58V28a13 13 0 0 1 26 0v30" fill="none" stroke="#fff" strokeWidth="6" /><circle cx="32" cy="28" r="8" fill="#e5383d" /></svg>
       <button onClick={onDesigns} aria-label="Designs"><Label icon="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" text="Designs" /></button>
+      {s.viewing ? <ViewedTitle title={shown} onKeep={() => void onKeep()} /> : <>
       <input className="title" aria-label="Document title" placeholder={lang === original ? 'Untitled notice' : textIn(doc.title, original, original) || 'Untitled notice'} value={title} onChange={(e) => editDoc((d) => ({ ...d, title: withText(d.title, lang, e.target.value) }), 'doc title')} />
       <span className={`saved ${s.saving}`} role="status">{s.saving === 'failed' ? 'Not saved. Export the document file to keep your work.' : s.saving === 'saving' ? 'Saving…' : 'Saved on this device'}</span>
+      </>}
       <div className="segments dark lang" role="group" aria-label="Language">
-        {LANGS.map((l) => (
+        {LANGS.filter((l) => !s.viewing || doc.languages.includes(l)).map((l) => (
           <button
             key={l} aria-pressed={lang === l} onClick={() => showLanguage(l)} aria-label={LANG_NAMES[l]}
             title={l === original ? `${LANG_NAMES[l]}, the original` : doc.languages.includes(l) ? `The ${LANG_NAMES[l]} translation` : `Add a ${LANG_NAMES[l]} translation`}
           >{l.toUpperCase()}</button>
         ))}
       </div>
+      {!s.viewing && <>
       <button onClick={undoDoc} disabled={!s.history.past.length} title="Undo (Ctrl+Z)" aria-label="Undo"><Label icon="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" text="Undo" /></button>
       <button onClick={redoDoc} disabled={!s.history.future.length} title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><Label icon="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" text="Redo" /></button>
+      </>}
       <Menu label={<Label icon="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7" text="Export" />}>
+        {s.viewing && <button onClick={() => void copyLink()}>Copy a link to this example</button>}
         <button onClick={() => window.print()}>Print or save as PDF</button>
         <button onClick={() => void exportHtml()}>Web page (HTML), to read anywhere</button>
         <button onClick={() => void exportBundle()}>Document file, with its drawings</button>
@@ -185,27 +193,27 @@ function Outline({ s }: { s: DocState }) {
       <ol>
         {doc.blocks.map((b) => (
           <li key={b.id}>
-            <button className="outline-item" aria-current={b.id === s.selected || undefined} onClick={() => { selectBlock(b.id); document.querySelector(`[data-block="${b.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }}>
+            <button className="outline-item" aria-current={b.id === s.selected || undefined} onClick={() => { selectBlock(b.id); (s.viewing ? document.getElementById(anchor(b.id)) : document.querySelector(`[data-block="${b.id}"]`))?.scrollIntoView({ block: s.viewing ? 'start' : 'nearest', behavior: 'smooth' }); if (s.viewing) setDocState({ panel: null }) }}>
               <b>{NAMES[b.type]}{changed.has(b.id) && <em className="flag changed-flag">Changed</em>}{missing.has(b.id) && <em className="flag missing-flag">No drawing</em>}{toTranslate.has(b.id) && <em className="flag translate-flag">To translate</em>}</b><span>{summary(b, doc, s)}</span>
             </button>
           </li>
         ))}
       </ol>
-      {i >= 0 && (
+      {i >= 0 && !s.viewing && (
         <div className="buttons outline-tools">
           <button onClick={() => shiftBlock(doc.blocks[i].id, -1)} disabled={i === 0} aria-label="Move block up">↑ Up</button>
           <button onClick={() => shiftBlock(doc.blocks[i].id, 1)} disabled={i === doc.blocks.length - 1} aria-label="Move block down">↓ Down</button>
           <button className="danger" onClick={() => deleteBlock(doc.blocks[i].id)}>Delete</button>
         </div>
       )}
-      <div className="add-block">
+      {!s.viewing && <div className="add-block">
         <button className="primary wide" aria-expanded={adding} onClick={() => setAdding(!adding)}>{i >= 0 ? 'Add block after this' : 'Add block'}</button>
         {adding && (
           <div className="add-list" role="group" aria-label="Block types">
             {ADDABLE[doc.kind].map((t) => <button key={t} onClick={() => { insertBlock(t); setAdding(false) }}>{NAMES[t]}</button>)}
           </div>
         )}
-      </div>
+      </div>}
     </nav>
   )
 }
@@ -220,10 +228,10 @@ function Pages({ s: now, fit, compact }: { s: DocState; fit: number; compact: bo
   const doc = s.history.now
   const lib = useMemo(() => libraryNow(s), [s.lib, s.history.now]) // eslint-disable-line react-hooks/exhaustive-deps
   const onPick = useCallback((id: string) => { selectBlock(id); if (compact) setDocState({ panel: 'block' }) }, [compact])
-  const untranslated = s.lang !== doc.languages[0]
+  const untranslated = !s.viewing && s.lang !== doc.languages[0], { viewing } = s
   const packs = usePacks()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const options = useMemo(() => ({ screen: true, runningHeader: true, markUntranslated: untranslated, pick: { onPick } }), [untranslated, onPick, packs])
+  const options = useMemo(() => ({ screen: true, runningHeader: true, markUntranslated: untranslated, ...(!viewing && { pick: { onPick } }) }), [untranslated, viewing, onPick, packs])
   const style = useMemo(() => (fit < 1 ? { zoom: fit } : undefined), [fit])
   return (
     <>

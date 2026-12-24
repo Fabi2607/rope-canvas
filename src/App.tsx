@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { DocumentEditor } from './document/Editor'
-import { closeDoc, getDocState, openDoc, refreshLibrary, setDocState, useDocStore } from './document/store'
+import { closeDoc, getDocState, libraryNow, openDoc, refreshLibrary, setDocState, showLanguage, useDocStore } from './document/store'
 import { Canvas } from './editor/Canvas'
 import { DesignsDialog } from './editor/DesignsDialog'
 import { Dock, Drawer } from './editor/Dock'
@@ -12,38 +12,62 @@ import { LoadPanel } from './editor/LoadPanel'
 import { Steps } from './editor/Steps'
 import { Toolbar } from './editor/Toolbar'
 import { TopBar } from './editor/TopBar'
-import { getState, goToStep, openDesign, set, translating, useStore } from './editor/store'
+import { ViewPanel } from './editor/ViewPanel'
+import { getState, goToStep, openDesign, say, set, setMode, translating, useStore } from './editor/store'
+import { currentHash, parseHash, syncAddress, type ExampleLink } from './editor/links'
 import { fitView } from './editor/view'
 import { zRigExample } from './examples/z-rig'
-import type { Doc } from './model/documents'
+import { copyOfBundle, type Doc } from './model/documents'
 import type { Design, Lang } from './model/types'
 import { Sheet } from './sheet/Sheet'
-import { listDesigns, loadDesign, loadDoc, loadLibrary, saveDesign, saveDoc, saveVersion } from './storage/db'
-import { usePacks } from './packs/content'
+import { importLibrary, listDesigns, loadDesign, loadDoc, loadLibrary, saveDesign, saveDoc, saveVersion } from './storage/db'
+import { packsLoaded, usePacks } from './packs/content'
 
 const LAST = 'rope-canvas-last-design'
 /** Set while a document is open, so the app opens it again. */
 const LAST_DOC = 'rope-canvas-last-document'
 const VERSION_EVERY = 3 * 60_000
 
+/** Stores the open drawing. An example that is only looked at is not the user's, and is not stored. */
 async function saveNow(): Promise<void> {
+  if (getState().viewing) return
   const d = getState().history.now
   try {
     await saveDesign(d)
     localStorage.setItem(LAST, d.id)
+    if (!getDocState()) localStorage.removeItem(LAST_DOC)
     if (getState().history.now === d) set({ saving: 'saved' })
   } catch { set({ saving: 'failed' }) }
 }
 
+/** Leaves the open drawing, stored with a version to go back to. */
+async function leaveDrawing(): Promise<boolean> {
+  const { history: { now: before }, viewing: only } = getState()
+  if (only) return true
+  try { await saveDesign(before); await saveVersion(before); return true } catch { set({ saving: 'failed' }); return false }
+}
+
 async function saveDocNow(): Promise<void> {
   const s = getDocState()
-  if (!s) return
+  if (!s || s.viewing) return
   const d = s.history.now
   try {
     await saveDoc(d)
     localStorage.setItem(LAST_DOC, d.id)
     if (getDocState()?.history.now === d) setDocState({ saving: 'saved' })
   } catch { setDocState({ saving: 'failed' }) }
+}
+
+/** Stores the document that is looked at, with its chapters and drawings, and lets the user change it. */
+async function keepDoc(): Promise<void> {
+  const s = getDocState()
+  if (!s?.viewing) return
+  try {
+    await importLibrary(libraryNow(s))
+    const lib = await loadLibrary()
+    setDocState({ viewing: null, lib: { ...lib, docs: lib.docs.filter((x) => x.id !== s.history.now.id) } })
+    say('This copy is yours to change. It is in Documents, and its drawings in My designs.')
+  } catch { say('The copy could not be stored on this device.') }
 }
 
 /** Opens a document with everything it can refer to, as stored now. */
@@ -72,21 +96,15 @@ export function App() {
   // Installing or removing a content pack changes what devices and styles look like: everything renders again.
   usePacks()
   const store = useStore()
-  const { history, mode, message, stepId } = store
+  const { history, mode, message, stepId, viewing } = store
   const compact = useCompact()
   const [ready, setReady] = useState(false)
-  const [designs, setDesigns] = useState<false | 'mine' | 'docs'>(false)
+  const [designs, setDesigns] = useState<false | 'mine' | 'docs' | 'examples'>(false)
   const doc = useDocStore()
   // Drawing for the open document: the drawing editor shows, with a way back.
   const [drawing, setDrawing] = useState(false)
   const now = history.now
-  const docNow = doc?.history.now
-
-  useEffect(() => {
-    let live = true
-    void start().then(async (d) => { if (!live) return; openDesign(d); await startDoc(); if (live) setReady(true) })
-    return () => { live = false }
-  }, [])
+  const docNow = doc?.history.now, viewingDoc = !!doc?.viewing
 
   // The canvas changes size when the layout does.
   const drawn = !doc || drawing
@@ -95,45 +113,92 @@ export function App() {
   useEffect(() => { if (getState().panel === 'steps') set({ panel: null }) }, [stepId])
 
   useEffect(() => {
-    if (!ready) return
+    if (!ready || viewing) return
     set({ saving: 'saving' })
     const t = setTimeout(saveNow, 300)
     return () => clearTimeout(t)
-  }, [now, ready])
+  }, [now, ready, viewing])
 
   useEffect(() => {
-    if (!ready || !docNow) return
+    if (!ready || !docNow || viewingDoc) return
     setDocState({ saving: 'saving' })
     const t = setTimeout(saveDocNow, 300)
     return () => clearTimeout(t)
-  }, [docNow, ready])
+  }, [docNow, ready, viewingDoc])
 
   useEffect(() => {
     if (!ready) return
     const leave = () => { if (document.visibilityState === 'hidden') { void saveNow(); void saveDocNow() } }
     const hide = () => { void saveNow(); void saveDocNow() }
-    const tick = setInterval(() => { saveVersion(getState().history.now).catch(() => undefined) }, VERSION_EVERY)
+    const tick = setInterval(() => { if (!getState().viewing) saveVersion(getState().history.now).catch(() => undefined) }, VERSION_EVERY)
     document.addEventListener('visibilitychange', leave)
     window.addEventListener('pagehide', hide)
     return () => { clearInterval(tick); document.removeEventListener('visibilitychange', leave); window.removeEventListener('pagehide', hide) }
   }, [ready])
 
-  const open = useCallback(async (d: Design) => {
-    const before = getState().history.now
-    try { await saveDesign(before); await saveVersion(before) } catch { set({ saving: 'failed' }); return }
+  const open = useCallback(async (d: Design, view: string | null = null) => {
+    if (!(await leaveDrawing())) return
     await saveDocNow()
     closeDoc()
-    localStorage.removeItem(LAST_DOC)
+    // After an example that was only looked at, the app opens again with what was open before it.
+    if (!view) localStorage.removeItem(LAST_DOC)
     setDrawing(false)
-    openDesign(d)
+    openDesign(d, view)
     requestAnimationFrame(fitView)
   }, [])
   const openDocument = useCallback(async (d: Doc) => {
     await saveDocNow()
-    try { await saveDesign(getState().history.now) } catch { set({ saving: 'failed' }) }
+    await saveNow()
     await showDoc(d)
     setDrawing(false)
   }, [])
+  /**
+   * Shows an example, a drawing or a document, without storing it. It has ids of its own already, so the user can make
+   * what is shown their own as it is. The examples are loaded on demand, so they do not slow down starting the app.
+   */
+  const viewExample = useCallback(async (id: string): Promise<boolean> => {
+    await packsLoaded().catch(() => undefined)
+    const { copyOfExample, docExamples, examples } = await import('./cases/examples')
+    const e = examples().find((x) => x.id === id), x = docExamples().find((y) => y.id === id)
+    if (e) await open(copyOfExample(e), id)
+    else if (x) {
+      const { lib, root } = copyOfBundle(x.lib, x.root)
+      await saveDocNow()
+      await saveNow()
+      openDoc(lib.docs.find((d) => d.id === root)!, { ...lib, docs: lib.docs.filter((d) => d.id !== root) }, id)
+      setDrawing(false)
+    } else say('This link leads to an example that is not here. It may belong to a content pack that is not installed.')
+    return !!(e || x)
+  }, [open])
+  /** Shows what a link leads to. An example that is open already stays open. */
+  const follow = useCallback(async (link: ExampleLink) => {
+    if ((getDocState() ?? getState()).viewing !== link.id && !(await viewExample(link.id))) return
+    setDesigns(false)
+    const doc = getDocState()
+    if (doc) { const { languages } = doc.history.now; showLanguage(link.lang && languages.includes(link.lang) ? link.lang : languages[0]); return }
+    const d = getState().history.now
+    goToStep((d.steps[(link.step ?? 1) - 1] ?? d.steps[0]).id)
+    setMode(link.mode ?? 'draw')
+    set({ lang: link.lang && d.translations?.[link.lang] ? link.lang : null })
+  }, [viewExample])
+
+  // The user's last work opens first, and what a link leads to over it, so that closing the link leads back there.
+  const started = useRef(false)
+  useEffect(() => {
+    if (started.current) return
+    started.current = true
+    const link = parseHash(location.hash)
+    void start().then(async (d) => { openDesign(d); if (link) await follow(link); if (!link || !currentHash()) await startDoc(); setReady(true) })
+  }, [follow])
+  useEffect(() => {
+    if (!ready) return
+    // A link entered while the app is open. Links within a document change the address too: the example's comes back.
+    const onHash = () => { const link = parseHash(location.hash); if (link && location.hash !== currentHash()) void follow(link).finally(syncAddress); else syncAddress() }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [ready, follow])
+  useEffect(() => { if (ready) syncAddress() })
+
   /** From a handbook to one of its chapters. */
   const openDocById = useCallback(async (id: string) => {
     const d = await loadDoc(id)
@@ -159,12 +224,12 @@ export function App() {
     setDrawing(false)
   }, [])
   const close = useCallback(() => setDesigns(false), [])
-  const showDesigns = async () => { await saveNow(); await saveDocNow(); setDesigns(doc && !drawing ? 'docs' : 'mine') }
+  const showDesigns = async () => { await saveNow(); await saveDocNow(); setDesigns((doc && !drawing ? doc.viewing : viewing) ? 'examples' : doc && !drawing ? 'docs' : 'mine') }
 
   if (!ready) return <p className="loading">Opening your last design…</p>
   return (
     <div className="app">
-      {doc && !drawing ? <DocumentEditor onDesigns={showDesigns} onEditDrawing={editDrawing} onOpenDoc={openDocById} /> : <>
+      {doc && !drawing ? <DocumentEditor onKeep={keepDoc} onDesigns={showDesigns} onEditDrawing={editDrawing} onOpenDoc={openDocById} /> : <>
       <TopBar onDesigns={showDesigns} onBack={doc ? back : undefined} />
       {mode === 'sheet' ? <Sheet /> : (
         compact ? (
@@ -173,16 +238,16 @@ export function App() {
             <Dock />
           </main>
         ) : (
-          <main className={`studio ${mode}`}>
-            {mode !== 'loads' && <Library />}
+          <main className={`studio ${mode}${viewing ? ' viewing' : ''}`}>
+            {mode !== 'loads' && !viewing && <Library />}
             <div className="stage"><Canvas /><Toolbar /></div>
-            {mode === 'loads' ? <LoadPanel /> : translating(store) ? <TranslatePanel /> : <Inspector />}
+            {mode === 'loads' ? <LoadPanel /> : viewing ? <ViewPanel /> : translating(store) ? <TranslatePanel /> : <Inspector />}
             <Steps />
           </main>
         )
       )}
       </>}
-      {designs && <DesignsDialog onClose={close} onOpen={open} onOpenDoc={openDocument} currentDoc={doc && !drawing ? doc.history.now.id : undefined} tab={designs} />}
+      {designs && <DesignsDialog onClose={close} onOpen={open} onOpenDoc={openDocument} onView={async (id) => { await viewExample(id) }} currentDoc={doc && !drawing ? doc.history.now.id : undefined} tab={designs} />}
       {message && <p className="toast" role="status">{message}</p>}
     </div>
   )

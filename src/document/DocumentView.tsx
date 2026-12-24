@@ -76,7 +76,8 @@ function refLabel(c: Ctx, id: string): string | null {
   }
 }
 /** The id a placed block has on the page, for the contents and cross-references to lead to. */
-const anchor = (key: string) => `at-${key.replace(/[^\w-]/g, '.')}`
+/** The id of a block's first piece on the page. */
+export const anchor = (key: string) => `at-${key.replace(/[^\w-]/g, '.')}`
 /** While editing, a click picks the block a link is in; with Ctrl or Cmd it opens the link all the same. */
 const unlessPicking = (c: Ctx) => (c.options.pick
   ? { tabIndex: -1, onClick: (e: MouseEvent) => { if (!e.ctrlKey && !e.metaKey) e.preventDefault() } }

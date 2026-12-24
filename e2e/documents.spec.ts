@@ -381,6 +381,7 @@ test('opens the example handbook as a copy of its own, in either language', asyn
   await page.getByRole('button', { name: 'Examples' }).click()
   const docs = page.getByRole('region', { name: 'Notices and handbooks' })
   await docs.getByRole('button', { name: /^Hauling and lowering\s*Handbook, 3 chapters/ }).click()
+  await page.getByRole('button', { name: 'Edit a copy' }).click()
 
   await expect(page.getByRole('textbox', { name: 'Document title' })).toHaveValue('Hauling and lowering')
   await expect(paper(page).locator('h2.chapter')).toHaveText(['13:1 haul over an edge', '22:1 haul with a dropped loop', '3Lowering from a tripod'])
@@ -421,6 +422,7 @@ test('saves a document and a sheet as web pages that stand alone', async ({ page
   await page.getByRole('button', { name: 'Designs' }).click()
   await page.getByRole('button', { name: 'Examples' }).click()
   await page.getByRole('region', { name: 'Notices and handbooks' }).getByRole('button', { name: /^Hauling and lowering\s*Handbook/ }).click()
+  await page.getByRole('button', { name: 'Edit a copy' }).click()
   await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'German' }).click()
   const pages = await paper(page).locator('.paper').count()
 
@@ -523,6 +525,7 @@ test('outlines the picked chapter on all its pages without drawing the document 
   await page.getByRole('button', { name: 'Designs' }).click()
   await page.getByRole('button', { name: 'Examples' }).click()
   await page.getByRole('region', { name: 'Notices and handbooks' }).getByRole('button', { name: /^Hauling and lowering\s*Handbook/ }).click()
+  await page.getByRole('button', { name: 'Edit a copy' }).click()
   await expect(paper(page).locator('h2.chapter').first()).toBeVisible()
   await saved(page)
   await page.evaluate(() => {
@@ -672,6 +675,7 @@ test('lays a handbook out in another style, one from a content pack among them',
   await expect(page.getByRole('listitem', { name: 'Test content' })).toBeVisible()
   await page.getByRole('button', { name: 'Examples' }).click()
   await page.getByRole('region', { name: 'Notices and handbooks' }).getByRole('button', { name: /^Hauling and lowering\s*Handbook/ }).click()
+  await page.getByRole('button', { name: 'Edit a copy' }).click()
   const style = panel(page).getByLabel('Style')
   await expect(style.locator('option')).toContainText(['RopeCanvas', 'Classic', 'Team'])
 

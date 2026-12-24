@@ -19,8 +19,13 @@ export const isStored = (id: string) => stored.some((p) => p.id === id)
 /** Installs the built-in packs at once, so the first drawing already has its devices. */
 export const installBuiltIn = () => installPacks(BUILT_IN)
 
+let loading: Promise<void> = Promise.resolve()
+/** Settles once the packs stored on this device are installed. */
+export const packsLoaded = () => loading
+export const loadPacks = () => (loading = readPacks())
+
 /** Adds the stored packs. One that no longer passes the checks is left out, not lost: it stays stored. */
-export async function loadPacks(): Promise<void> {
+async function readPacks(): Promise<void> {
   const all = await listPacks()
   stored = all.flatMap((p) => { try { return [parsePack(toPackFile(p))] } catch { return [] } })
   installPacks([...BUILT_IN, ...stored])
