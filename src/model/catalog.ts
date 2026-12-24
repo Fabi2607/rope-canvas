@@ -173,7 +173,7 @@ export const CATALOG: GearType[] = [
   { kind: 'pulley', name: 'Pulley', category: 'Pulleys', box: [-19, -32, 19, 26], ports: [eye('eye', 0, -24), p('wheel', 0, 6, 14)] },
   { kind: 'pulley-double', name: 'Double pulley', category: 'Pulleys', box: [-21, -36, 21, 40], ports: [eye('eye', 0, -28), p('outer', 0, 2, 17), p('inner', 0, 2, 10), eye('becket', 0, 32)] },
   { kind: 'pulley-capture', name: 'Progress-capture pulley', category: 'Pulleys', box: [-21, -32, 21, 28], ports: [eye('eye', 0, -24), p('wheel', 0, 6, 14)], also: 'ratchet self-jamming' },
-  { kind: 'trolley', name: 'Tyrolean trolley', category: 'Pulleys', box: [-34, -20, 34, 26], ports: [p('left', -19, -6, 10), p('right', 19, -6, 10), eye('eye', 0, 18)], also: 'carriage' },
+  { kind: 'trolley', name: 'Tyrolean trolley', category: 'Pulleys', box: [-34, -20, 34, 27], ports: [p('left', -19, -6, 10), p('right', 19, -6, 10), eye('eye', 0, 18), eye('eye-left', -10, 9), eye('eye-right', 10, 9), eye('top', 0, -7, 4.5)], also: 'carriage' },
   { kind: 'edge-roller', name: 'Edge roller', category: 'Pulleys', box: [-26, -16, 26, 20], ports: [p('roller', 0, -2, 12)], also: 'protection' },
 
   { kind: 'descender', name: 'Self-braking descender', category: 'Descenders', box: [-20, -32, 24, 32], ports: [eye('eye', 0, -24), p('cam', 0, 2, 9)], also: 'lowering device' },

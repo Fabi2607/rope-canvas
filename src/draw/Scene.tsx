@@ -7,7 +7,7 @@ import {
 } from '../model/geometry'
 import type { Knot } from '../model/knots'
 import { layerOf } from '../model/ops'
-import { productOf } from '../model/products'
+import { productOf, shapeOf } from '../model/products'
 import { knotAt, passesOf, type Pass } from '../model/through'
 import type { Arrow, Design, Gear, Inset, Item, Rope, Terrain, Vec } from '../model/types'
 import { productArt, useProductArt } from './products'
@@ -122,7 +122,10 @@ function Clipped({ clip: { connector: c, gear: g, side, at, hole, ring, rim }, a
   const box = (r: number) => ({ x: at.x - r, y: at.y - r, width: 2 * r, height: 2 * r }), up = { x: -side.y, y: side.x }
   const corner = (a: number, b: number) => `${(at.x + side.x * a + up.x * b).toFixed(2)} ${(at.y + side.y * a + up.y * b).toFixed(2)}`
   // A rope that runs past stays behind the front side all the way. What is tied to the other end stays on top of it, and an eye at the other end (`other`) keeps its rim.
-  const on = up.x * (c.x - at.x) + up.y * (c.y - at.y) < 0 ? -1 : 1, start = 17 * c.scale, end = held ? Math.max(start, dist(at, c)) : other ? Math.max(start, dist(at, other) - start) : far, more = 8 * c.scale
+  const on = up.x * (c.x - at.x) + up.y * (c.y - at.y) < 0 ? -1 : 1, start = 17 * c.scale
+  // As far as the gear itself reaches that way: a tilted connector lies over a wide plate up to its edge.
+  const [x0, y0, x1, y1] = shapeOf(g)?.box ?? [0, 0, 0, 0], reach = Math.max(...[[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => { const p = gearPoint(g, { x, y }); return on * (up.x * (p.x - at.x) + up.y * (p.y - at.y)) }))
+  const end = held ? Math.max(start, dist(at, c), Math.min(reach, 2 * dist(at, c) - 12 * c.scale)) : other ? Math.max(start, dist(at, other) - start) : far, more = 8 * c.scale
   const over = <path d={`M${corner(-far, -on * start)}L${corner(0, -on * start)}L${corner(0, on * start)}${held ? '' : `L${corner(more, on * start)}L${corner(more, on * end)}`}L${corner(held ? 0 : more, on * end)}L${corner(-far, on * end)}Z`} fill="#fff" />
   const half = (s: 1 | -1) => <path d={`M${corner(0, -2 * far)}L${corner(s * 2 * far, -2 * far)}L${corner(s * 2 * far, 2 * far)}L${corner(0, 2 * far)}Z`} fill="#fff" />
   const again = (o: Gear) => <g transform={gearTransform(o)} color={o.color ?? ROPE_GREY}>{art(o)?.back}{(high || o === c) && art(o)?.front}</g>

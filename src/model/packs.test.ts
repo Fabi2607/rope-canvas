@@ -49,6 +49,14 @@ describe('reading a pack', () => {
     expect(() => parsePack(pack({ devices: [{ ...device, ports: [{ id: 'eye', x: 0, y: 0 }] } as Pack['devices'][number]] }))).toThrow(/other ports/)
     expect(() => parsePack(pack({ devices: [{ ...device, kind: 'warp-drive' } as Pack['devices'][number]] }))).toThrow(/does not have/)
   })
+  it('takes eyes of a product’s own besides the ports of its symbol', () => {
+    const port = (id: string) => ({ id, x: 0, y: 0 }), trolley = (...ports: object[]) => pack({ devices: [{ ...device, kind: 'trolley', ports } as unknown as Pack['devices'][number]] })
+    const own = ['left', 'right', 'eye', 'eye-left', 'eye-right', 'top'].map(port)
+    expect(parsePack(trolley(...own, { ...port('outer'), hole: 4 })).devices[0].ports.at(-1)).toMatchObject({ id: 'outer', hole: 4 })
+    expect(() => parsePack(trolley(...own, port('outer')))).toThrow(/other ports/)
+    expect(() => parsePack(trolley(...own, port('top')))).toThrow(/other ports/)
+    expect(() => parsePack(trolley(...own.slice(1), { ...port('outer'), hole: 4 }))).toThrow(/other ports/)
+  })
   it('reads the way of a rope through a device, and refuses one that names no port of it', () => {
     const way = { ports: ['wheel'], line: [[0, -20], [3, 4, 'front'], [0, 20, 'clip']], spur: [[0, -20], [0, 20]] }
     const read = (over: object) => parsePack(pack({ devices: [{ ...device, listed: 'T1', way: { ...way, ...over } } as unknown as Pack['devices'][number]] })).devices[0]

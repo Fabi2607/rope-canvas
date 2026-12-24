@@ -2,7 +2,7 @@ import { lineOf } from './carabiners'
 import { gearType } from './catalog'
 import { barHalf, dist, gearLocal, gearPoint, gearPorts, mid, sub, unit } from './geometry'
 import { isHitch, onConnectors, withLoops, type BarIn, type Tied } from './knots'
-import { productOf } from './products'
+import { productOf, shapeOf } from './products'
 import type { Gear, Vec } from './types'
 
 /** So close to the middle of a bar, a hitch is on it. */
@@ -37,7 +37,7 @@ export interface Clip {
   low?: true
 }
 const BIG = new Set(['boulder', 'tree', 'rock-spike', 'rock-thread', 'stalagmite', 'helicopter'])
-/** So wide is an eye whose size is not known, such as an own hole of a product. */
+/** At most so wide is the eye of a product, whose rim may lie elsewhere than that of its symbol. */
 const HOLE = 3.5
 
 /** Finds every connector that goes through an eye or through another connector. Pale and solid gear do not touch. */
@@ -46,7 +46,7 @@ export function clipsOf(gear: Gear[]): Clip[] {
   const eyes = solid.flatMap((g) => {
     const known = gearType(g.kind)!
     if (!known || known.category === 'Knots' || known.category === 'Marks') return []
-    return gearPorts(g).flatMap((p) => { const rim = known.category === 'People & loads' || BIG.has(g.kind); const own = known.ports.find((q) => q.id === p.id); return own?.hole ? [{ g, p, hole: (productOf(g) ? Math.min(own.hole, HOLE) : own.hole) * g.scale, ...(rim && { rim: (own.hole + (BIG.has(g.kind) ? 4 : 2.8)) * g.scale }), ...(own.behind && { low: true as const }) }] : [] })
+    return gearPorts(g).flatMap((p) => { const rim = known.category === 'People & loads' || BIG.has(g.kind); const own = known.ports.find((q) => q.id === p.id) ?? shapeOf(g)!.ports.find((q) => q.id === p.id); return own?.hole ? [{ g, p, hole: (productOf(g) ? Math.min(own.hole, HOLE) : own.hole) * g.scale, ...(rim && { rim: (own.hole + (BIG.has(g.kind) ? 4 : 2.8)) * g.scale }), ...(own.behind && { low: true as const }) }] : [] })
   })
   connectors.forEach((c, k) => {
     const right = gearPoint(c, { x: 1, y: 0 }), side = unit(sub(right, c)), bars = gearPorts(c).filter((p) => p.bar)
