@@ -8,6 +8,7 @@ references/
 
 test-results
 cases-out
+.vitest
 playwright-report
 .DS_Store
 *.swp
