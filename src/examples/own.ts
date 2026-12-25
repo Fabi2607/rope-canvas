@@ -1,6 +1,6 @@
 import { add, mul, sub, unit } from '../model/geometry'
 import type { Design, Gear, Item, Vec } from '../model/types'
-import { aim, arrow, at, cord, design, gear, on, portOf, rope, seat, step, terrain, text, v, type Group } from '../cases/kit'
+import { aim, arrow, at, cord, design, gear, on, portOf, rope, seat, slung, step, terrain, text, v, type Group } from '../cases/kit'
 import { CAVING_EXAMPLES, stagedHaul } from './caving'
 import { GEAR_EXAMPLES } from './gear'
 import { KNOT_EXAMPLES } from './knots'
@@ -29,10 +29,10 @@ function tripodLower(): Design {
   const side = (s: -1 | 1) => {
     const n = s < 0 ? 'main' : 'belay'
     const pulley = seat(`${n}-pulley`, 'pulley', 'eye', portOf(plate, s < 0 ? 'left' : 'right'), { scale: 0.9 })
-    const boulder = gear(`${n}-boulder`, 'boulder', s * 300, GROUND - 28, { flip: s > 0 })
-    const [clip, device] = braked(n, portOf(boulder, 'sling'), portOf(pulley, 'wheel'))
-    const operator = seat(`${n}-operator`, 'rescuer-standing', 'hand', v(s * 372, GROUND - 96), { flip: s > 0 })
-    return { n, s, gear: [pulley, boulder, clip, device, operator], pulley, device, operator }
+    const boulder = gear(`${n}-boulder`, 'boulder', s * 322, GROUND - 28, { flip: s > 0 })
+    const [clip, device] = braked(n, v(s * 262, GROUND - 26), portOf(pulley, 'wheel'))
+    const operator = seat(`${n}-operator`, 'rescuer-standing', 'hand', v(s * 392, GROUND - 96), { flip: s > 0 })
+    return { n, s, gear: [pulley, boulder, clip, slung(`${n}-sling`, clip, boulder), device, operator], pulley, device, operator }
   }
   const sides = [side(-1), side(1)]
   const lowered = (y: number): Item[] => {
@@ -40,7 +40,7 @@ function tripodLower(): Design {
     // Upside down: both ropes end at its two outer holes, and the rescuer hangs from the single one, with the plate overhead.
     const meet = seat('meet', 'rigging-plate', 'top', v(0, y - 92), { rot: 180 })
     return [...ground, tripod, plate, ...sides.flatMap((q) => q.gear), person, meet, cord('sling', [on(meet, 'top'), on(person, 'harness')]), ...sides.map(({ n, s, pulley, device, operator }) =>
-      rope(n, [on(meet, s < 0 ? 'right' : 'left'), on(pulley, 'wheel'), on(device, 'cam'), on(operator, 'hand', v(s * 6, 34)), at(s * 452, GROUND - 4)], { start: 'eight-loop', color: s < 0 ? BLUE : GREEN }))]
+      rope(n, [on(meet, s < 0 ? 'right' : 'left'), on(pulley, 'wheel'), on(device, 'cam'), on(operator, 'hand', v(s * 6, 34)), at(s * 462, GROUND - 4)], { start: 'eight-loop', color: s < 0 ? BLUE : GREEN }))]
   }
   const names = [text('main-name', -330, GROUND + 40, 'Main rope', { size: 20, bold: true }), text('belay-name', 230, GROUND + 40, 'Second rope', { size: 20, bold: true })]
   return design('Lowering from a tripod on two ropes', [
@@ -102,13 +102,13 @@ function guidedLower(): Design {
     terrain('cliff', 'rock', [[-470, -380], [-322, -380], [-310, -240], [-316, -90], [-312, 0], [-184, 0], [-172, 40], [-186, 240], [-166, 420], [-176, 540], [-470, 540]]),
     terrain('bank', 'rock', [[400, 540], [420, 470], [446, 424], [740, 420], [740, 540]]),
   ]
-  const high = v(-296, -302), boulder = gear('boulder', 'boulder', 600, 394, { flip: true }), far = portOf(boulder, 'sling')
+  const high = v(-296, -302), boulder = gear('boulder', 'boulder', 632, 394, { flip: true }), far = v(566, 396)
   const slope = aim(high, far)
   const top = [seat('line-bolt', 'hanger', 'eye', high), seat('control-bolt', 'hanger', 'eye', v(-296, -236))]
   const a = seat('line-clip', 'carabiner-lock', 'top', high, { rot: slope, scale: 0.8 })
   const b = seat('far-clip', 'carabiner-lock', 'top', far, { rot: aim(far, high), scale: 0.8 })
   const operator = seat('operator', 'rescuer-standing', 'hand', v(-222, -92), { scale: 0.9, flip: true })
-  const receiver = gear('receiver', 'rescuer-standing', 694, 346, { flip: true })
+  const receiver = gear('receiver', 'rescuer-standing', 706, 346, { flip: true })
   const [from, to] = [portOf(a, 'bottom'), portOf(b, 'bottom')]
   const ride = (t: number): Item[] => {
     const trolley = gear('trolley', 'trolley', 0, 0, { rot: slope + 90 })
@@ -117,7 +117,7 @@ function guidedLower(): Design {
     const car: Gear = { ...trolley, x: c.x, y: c.y }
     const load = seat('stretcher', 'stretcher', 'master', add(portOf(car, 'eye'), v(0, 26)), { scale: 0.85 })
     const [clip, device] = braked('control', v(-296, -236), portOf(car, 'eye'))
-    return [...land, ...top, a, b, boulder, operator, receiver, clip, device, car, load,
+    return [...land, ...top, a, b, boulder, slung('far-sling', b, boulder), operator, receiver, clip, device, car, load,
       rope('line', [on(a, 'bottom'), { ...on(car, 'left'), flip: true }, { ...on(car, 'right'), flip: true }, on(b, 'bottom')], { start: 'eight-loop', end: 'eight-loop' }),
       rope('control', [on(car, 'eye'), on(device, 'cam'), on(operator, 'hand', v(-8, 30)), at(-204, -4)], { start: 'eight-loop', color: BLUE }),
       cord('hang', [on(car, 'eye'), on(load, 'master')])]

@@ -1,7 +1,7 @@
 import { locksOf } from './bars'
 import { gearType } from './catalog'
-import { LOOPS, LOOP_KEY, add, boxOf, dist, gearBox, gearPorts, knotRooms, len, mul, onBar, overlaps, resolveNodes, ropeShape, stretches, strandWidth, sub, unit, type Box, type WorldPort } from './geometry'
-import { crossings, withReach, type Knot } from './knots'
+import { LOOPS, LOOP_KEY, add, boxOf, dist, gearBox, gearPorts, knotRooms, len, mul, onBar, overlaps, resolveNodes, ropeShape, rotate, stretches, strandWidth, sub, unit, type Box, type WorldPort } from './geometry'
+import { KNOTS, crossings, withPost, withReach, type Knot } from './knots'
 import type { Gear, Item, Rope, Vec } from './types'
 
 /** Where a rope goes through gear: over one side, and behind the other. */
@@ -37,11 +37,37 @@ function holds(rope: Rope, i: number, at: Vec, items: Item[]): { gear: Gear; por
   const port = gear && attach && gearPorts(gear).find((p) => p.id === attach.port)
   return gear && (!attach || port?.bar) ? { gear, port } : null
 }
+/** The post that a rope is tied or led round at node i. */
+function postAt(rope: Rope, i: number, items: Item[]): { gear: Gear; port: WorldPort } | undefined {
+  const { attach } = rope.nodes[i], gear = attach && items.find((o): o is Gear => o.type === 'gear' && o.id === attach.gear), port = gear && gearPorts(gear).find((p) => p.id === attach!.port)
+  return port?.post ? { gear: gear!, port } : undefined
+}
+/** The line of a knot at a rope's end that is tied at `c`, where the rope goes on at `cut`. */
+function eyeOf({ path, length }: Pick<Knot, 'path' | 'length'>, c: Vec, cut: Vec): Vec[] {
+  const x = unit(sub(cut, c)), scale = dist(cut, c) / length
+  return path.map(([px, py]) => add(c, mul({ x: x.x * px - x.y * py, y: x.y * px + x.x * py }, scale)))
+}
+/** A line that lies behind a post from point `a` to `b`. Where it comes out on either side, it lies over the post again. */
+function behindPost(gear: Gear, port: WorldPort, line: Vec[], a: number, b: number): Pass[] {
+  const lengthTo = (j: number) => line.slice(1, j + 1).reduce((l, p, k) => l + dist(line[k], p), 0), reach = Math.max(16 * gear.scale, port.r), hidden = line.slice(a, b + 1)
+  const back = leg(line, a, -1, line[a], reach, 0).reverse(), on = leg(line, b, 1, line[b], reach, line.length - 1)
+  const fronts = [{ points: back, from: Math.max(0, lengthTo(a) - back.slice(1).reduce((l, p, k) => l + dist(back[k], p), 0)) }, { points: on, from: lengthTo(b) }]
+  return fronts.filter((f) => f.points.length > 1).map((front) => ({ gear, hidden, front, raised: false }))
+}
+/** The knot at one end of a rope whose loop lies round a post. */
+function postKnot(rope: Rope, tip: 'start' | 'end', items: Item[], { gear, port }: { gear: Gear; port: WorldPort }) {
+  const nodes = resolveNodes(rope, items), shape = ropeShape(nodes, knotRooms(rope)), c = tip === 'start' ? nodes[0] : nodes[nodes.length - 1], cut = tip === 'start' ? shape.startCut : shape.endCut
+  const x = unit(sub(cut, c)), scale = dist(cut, c) / (KNOTS[rope[tip]]!.length + (rope[LOOP_KEY[tip]] ?? 0)) || 1, r = port.r - gear.scale
+  const into = (p: Vec): Vec => ({ x: (p.x * x.x + p.y * x.y) / scale, y: (p.y * x.x - p.x * x.y) / scale })
+  const side = (s: number) => into(sub(add(port, rotate({ x: s * r, y: 0 }, gear.rot)), c))
+  return withPost(rope[tip], [side(-1), side(1)], unit(into(rotate({ x: 0, y: -1 }, gear.rot))), rope[LOOP_KEY[tip]])
+}
 /** The knot at one end of a rope. The eye of a loop reaches round the bar it is tied to. */
 export function knotAt(rope: Rope, tip: 'start' | 'end', items: Item[]): Knot | undefined {
   const i = tip === 'start' ? 0 : rope.nodes.length - 1, n = rope.nodes[i]
-  const on = LOOPS.has(rope[tip]) ? holds(rope, i, n, items) : null
+  const on = LOOPS.has(rope[tip]) ? holds(rope, i, n, items) : null, post = LOOPS.has(rope[tip]) ? postAt(rope, i, items) : undefined
   const w = strandWidth(rope)
+  if (post) return postKnot(rope, tip, items, post)
   const reach = !on ? 0 : on.port && n.attach ? onBar(rope, items, n.attach, on.port) : (gearPorts(on.gear).find((p) => p.bar)?.r ?? 6.5 * on.gear.scale) - 2.5 * on.gear.scale + w / 2
   return withReach(rope[tip], on ? (reach * 6) / w : null, rope[LOOP_KEY[tip]])
 }
@@ -63,7 +89,12 @@ export function passesOf(rope: Rope, items: Item[]): Pass[] {
     const tip = !i || i === end
     const knot = !tip ? 'none' : i ? rope.end : rope.start
     if (closed ? i === end : tip && !LOOPS.has(knot)) return
-    const c = nodes[i], on = holds(rope, i, c, items)
+    const c = nodes[i], on = holds(rope, i, c, items), post = LOOPS.has(knot) ? postAt(rope, i, items) : undefined
+    if (post) {
+      const made = postKnot(rope, i ? 'end' : 'start', items, post)
+      if (made) passes.push(...behindPost(post.gear, post.port, eyeOf(made, c, i ? shape.endCut : shape.startCut), ...made.hide))
+      return
+    }
     if (!on) return
     const g = on.gear
     // Beyond the rope's own turn, far enough to cross the curve of the bar.
@@ -76,7 +107,7 @@ export function passesOf(rope: Rope, items: Item[]): Pass[] {
       const x = unit(sub(cut, c)), scale = dist(cut, c) / length
       if (scale < 0.05) return
       way = x
-      line = path.map(([px, py]) => add(c, mul({ x: x.x * px - x.y * py, y: x.y * px + x.x * py }, scale)))
+      line = eyeOf({ path, length }, c, cut)
       path.forEach((p, j) => { if (p[0] < path[k][0]) k = j })
       // The eye ends where the knot begins.
       high = line.length - 1
@@ -118,6 +149,12 @@ export function passesOf(rope: Rope, items: Item[]): Pass[] {
   nodes.forEach(({ way }, i) => {
     const g = way && gear.find((o) => o.id === rope.nodes[i].attach?.gear)
     if (!g) return
+    const post = postAt(rope, i, items)
+    if (post) {
+      const [hidden] = stretches(way, 'behind'), own = shape.samples.findIndex((_, j) => shape.segmentOf[j] === i - 0.5), nearest = (p: Vec) => shape.samples.reduce((b, q, j) => (j >= own && dist(q, p) < dist(shape.samples[b], p) ? j : b), Math.max(0, own))
+      passes.push(...behindPost(g, post.port, shape.samples, nearest(hidden[0]), nearest(hidden.at(-1)!)))
+      return
+    }
     const behind = stretches(way, 'behind'), turned = shape.samples.findIndex((_, j) => shape.segmentOf[j] === i - 0.5) + Math.floor(way.points.length / 2)
     /** The marks on the rope go on where they are: so far along the rope this piece begins. */
     const front = (points: Vec[], first: boolean) => {

@@ -1,6 +1,6 @@
 import type { Design, Gear, Item, Rope, Vec } from '../model/types'
 import { add, mul, sub, unit } from '../model/geometry'
-import { aim, arrow, at, cord, design, gear, inset, leave, on, portOf, rope, seat, step, terrain, text, v } from '../cases/kit'
+import { aim, arrow, at, cord, design, gear, inset, leave, on, portOf, rope, seat, slung, step, terrain, text, v } from '../cases/kit'
 
 /*
  * How a pitch is rigged in a cave: the way to it, its head, and the places where the rope is led away from the rock.
@@ -98,8 +98,8 @@ function natural(): Design {
     terrain('ledge', 'rock', [[-420, 220], [-66, 220], [-52, 262], [-68, 420], [-56, 600], [-420, 600]]),
   ]
   const spike = gear('stalagmite', 'stalagmite', -300, 186, { scale: 1.6 }), thread = gear('thread', 'rock-thread', 60, -78, { scale: 1.3 })
-  const back = seat('back-clip', 'carabiner-lock', 'top', portOf(spike, 'sling'), { rot: -112, scale: 0.85 }), main = seat('main-clip', 'carabiner-lock', 'top', portOf(thread, 'sling'), { scale: 0.85 })
-  const fly = knotIn('knot', 'butterfly', main), base = [...rock, spike, thread, back, main, fly]
+  const back = seat('back-clip', 'carabiner-lock', 'top', v(-246, 189), { rot: -112, scale: 0.85 }), main = seat('main-clip', 'carabiner-lock', 'top', v(60, -38), { scale: 0.85 })
+  const fly = knotIn('knot', 'butterfly', main), base = [...rock, spike, thread, back, main, slung('back-sling', back, spike), slung('main-sling', main, thread), fly]
   const link = rope('link', [on(back, 'bottom', v(0, 14)), on(fly, 'line1')], { start: 'eight-loop', color: BLUE })
   const out = portOf(fly, 'line2'), x = out.x + 12, down = goingDown(x, 300)
   return design('Pitch rigged on natural anchors', [
@@ -179,16 +179,21 @@ export function stagedHaul(): Design {
   const s5 = stretcherAt(two.inner, 810), a5 = hook(2, s5), b5 = hook(3, s5, -34), r5 = two.riding(1010)
   const s6 = stretcherAt(three.inner, 690), a6 = hook(2, s6, 40), b6 = hook(3, s6), r6 = three.riding(386)
   const hung1 = attached(2, two, one, v(2, 1130)), d2 = bobbin(2, two, hung1.person)
-  const s7 = stretcherAt(three.inner, 190), h7 = hook(3, s7), r7 = three.riding(560)
-  const s8 = stretcherAt(-420, 182, { rot: -90, load: { fixed: true } }), h8 = hook(3, s8, 50), hung2 = attached(3, three, two, v(-2, 650)), d3 = bobbin(3, three, hung2.person)
+  const s7 = stretcherAt(three.inner, 112), h7 = hook(3, s7), r7 = three.riding(640)
+  const s8 = stretcherAt(-368, 182, { rot: -90, load: { fixed: true } }), h8 = hook(3, s8, 50), hung2 = attached(3, three, two, v(-2, 650)), d3 = bobbin(3, three, hung2.person)
 
-  // The 3:1 haul in the passage: the rope runs from the stretcher round a pulley at the boulder, back round one at the stretcher, and to the hand.
-  const boulder = gear('boulder', 'boulder', -790, 171), link = seat('pull-anchor', 'carabiner-lock', 'top', portOf(boulder, 'sling'), { rot: -90, scale: 0.8 })
-  const fixed = seat('pull-fixed', 'pulley', 'eye', portOf(link, 'bottom'), { rot: -90 }), pullBase = [link, fixed]
-  const pull = (load: Gear, x: number) => {
-    const tied = seat('pull-tied', 'carabiner-lock', 'bottom', portOf(load, 'head'), { rot: -97, scale: 0.7 }), held = seat('pull-held', 'carabiner-lock', 'bottom', portOf(load, 'head'), { rot: -58, scale: 0.7 })
-    const moving = seat('pull-moving', 'pulley', 'eye', portOf(held, 'top'), { rot: 90 }), hauler = seat('hauler', 'rescuer-hauling', 'hand', v(x, 96))
-    return [...pullBase, tied, held, moving, hauler, rope('pull', [on(tied, 'top'), on(fixed, 'wheel'), on(moving, 'wheel'), on(hauler, 'hand', v(-20, 14)), at(x - 110, 194)], { start: 'eight-loop', color: GREEN })] as Item[]
+  // The 3:1 haul in the passage: the rope runs from the stretcher round a progress capture at the boulder, back round a pulley on a rope clamp, and to the hand.
+  const boulder = gear('boulder', 'boulder', -816, 171), link = seat('pull-anchor', 'carabiner-lock', 'top', v(-752, 173), { rot: -90, scale: 0.8 })
+  const fixed = seat('pull-fixed', 'pulley-capture', 'eye', portOf(link, 'bottom'), { rot: -90 }), pullBase = [link, slung('pull-sling', link, boulder), fixed]
+  /** With the clamp and the hauler's hand at these places along the passage. */
+  const pull = (load: Gear, grab: number, x: number) => {
+    const tied = seat('pull-tied', 'carabiner-lock', 'bottom', portOf(load, 'head'), { rot: -97, scale: 0.7 }), start = portOf(tied, 'top'), wheel = portOf(fixed, 'wheel')
+    // The clamp sits on the strand from the stretcher to the underside of the capture.
+    const end = v(wheel.x, wheel.y + 14), along = (grab - end.x) / (start.x - end.x), slope = aim(start, end) - 90
+    const clamp = seat('pull-clamp', 'rope-clamp', 'rope', v(grab, end.y + (start.y - end.y) * along), { rot: 90 + slope, flip: true })
+    const held = seat('pull-held', 'carabiner-lock', 'top', portOf(clamp, 'eye'), { rot: 100, scale: 0.7 }), moving = seat('pull-moving', 'pulley', 'eye', portOf(held, 'bottom'), { rot: 100 })
+    const hauler = seat('hauler', 'rescuer-hauling', 'hand', v(x, 96))
+    return [...pullBase, tied, clamp, held, moving, hauler, rope('pull', [on(tied, 'top'), on(fixed, 'wheel'), on(moving, 'wheel'), on(hauler, 'hand', v(-20, 14)), at(x - 110, 194)], { start: 'eight-loop', color: GREEN })] as Item[]
   }
   const base = [...rock, ...all.flatMap((x) => x.base), ...names, boulder], receiver = three.ledge('receiver', 186, seat('receiver-bolt', 'hanger', 'eye', v(-206, -26), { scale: 0.8 }))
   // Where the counterweights stay when their part is done.
@@ -201,9 +206,9 @@ export function stagedHaul(): Design {
     step('Second stage', [...base, ...done1, two.bolt, ...three.idle, s4, h4, ...r4.all, waiting(1, one, 1340), haul(2, two, [on(h4, 'top')], below(two, two.y + 860), r4.on), waiting(3, three, 650), up('up', -4, 1250), down('down', 180, 960)], 'The counterweight of station 2 raises the stretcher past station 1. The controller of station 1 guides it past.\nAs the strand runs down, the counterweight climbs up it, and so stays above station 1.'),
     step('Clip in the rope of station 3', [...base, ...done1, two.bolt, ...three.idle, s5, a5, b5, ...r5.all, waiting(1, one, 1340), haul(2, two, [on(a5, 'top')], below(two, two.y + 860), r5.on), haul(3, three, [on(b5, 'top', v(-6, -20)), at(-52, 676, v(0, 30))], below(three, 500)), inset('detail', v(28, 776), v(-262, 640), 128, 2.3)], 'Station 2 holds the stretcher, and the rope of station 3 is clipped to it as well.'),
     step('Transfer the load to station 3', [...base, ...done1, two.bolt, ...hung1.all, ...d2.all, three.bolt, ...r6.all, s6, a6, b6, waiting(1, one, 1340), haul(2, two, [on(a6, 'top', v(16, 10)), at(20, 700, v(18, 0))], v(52, two.y + 860), d2.on), haul(3, three, [on(b6, 'top')], below(three, 500), r6.on), down('down', 180, 960)], 'The counterweight of station 2 changes over to the bobbin, goes down to station 1 and attaches to its anchor with a lanyard.\nHanging there, they let rope run through the bobbin until the stretcher hangs from station 3.'),
-    step('Last stage', [...base, ...done1, ...done2, three.bolt, ...pullBase, ...receiver, s7, h7, ...r7.all, waiting(1, one, 1340), waiting(2, two, 940), haul(3, three, [on(h7, 'top')], below(three, 760), r7.on), up('up', 50, 250), down('down', -180, 640)], 'Station 3 raises the stretcher until its head end is above the edge. Its pulley hangs high enough for that.\nIn the passage a 3:1 haul is ready at a boulder, and a helper waits at the edge.'),
-    step('Clip in the 3:1 haul', [...base, ...done1, ...done2, three.bolt, ...receiver, s7, h7, ...r7.all, ...pull(s7, -330), waiting(1, one, 1340), waiting(2, two, 940), haul(3, three, [on(h7, 'top')], below(three, 760), r7.on), inset('detail', v(-92, 170), v(-600, 520), 190, 2.6)], 'The rope of the haul is tied to the head end of the stretcher. It runs round a pulley at the boulder, back round a second pulley at the stretcher, and to the hands of the person who pulls: three strands draw on the stretcher.\nStation 3 still carries it.'),
-    step('Draw the stretcher in', [...base, ...done1, ...done2, three.bolt, ...receiver, s8, h8, ...pull(s8, -590), ...hung2.all, ...d3.all, waiting(1, one, 1340), waiting(2, two, 940), haul(3, three, [on(h8, 'top', v(30, -10)), at(-150, 150, v(50, 40))], v(-60, 800), d3.on), arrow('in', v(-250, 110), v(-340, 110)), inset('detail', v(-466, 170), v(-600, 520), 190, 2.6)], 'The counterweight of station 3 changes over to the bobbin, goes down to station 2 and attaches to its anchor.\nThey let rope run through the bobbin while the haul draws the stretcher over the edge and into the passage. The helper keeps it clear of the edge. The ropes are unclipped only when it lies on firm ground.'),
+    step('Last stage', [...base, ...done1, ...done2, three.bolt, ...pullBase, ...receiver, s7, h7, ...r7.all, waiting(1, one, 1340), waiting(2, two, 940), haul(3, three, [on(h7, 'top')], below(three, 840), r7.on), up('up', 50, 250), down('down', -180, 640)], 'Station 3 raises the stretcher until about half of it is above the edge. Its pulley hangs high enough for that.\nIn the passage a pulley with a progress capture is ready at a boulder, and a helper waits at the edge.'),
+    step('Clip in the 3:1 haul', [...base, ...done1, ...done2, three.bolt, ...receiver, s7, h7, ...r7.all, ...pull(s7, -240, -440), waiting(1, one, 1340), waiting(2, two, 940), haul(3, three, [on(h7, 'top')], below(three, 840), r7.on), inset('detail', v(-280, 140), v(-600, 520), 190, 2.6)], 'The rope of the haul is tied to the head end of the stretcher. It runs through the progress capture at the boulder, back round a pulley on a rope clamp, and to the hands of the person who pulls. The clamp grips the strand to the stretcher, so three strands draw on it.\nStation 3 still carries it.'),
+    step('Draw the stretcher in', [...base, ...done1, ...done2, three.bolt, ...receiver, s8, h8, ...pull(s8, -500, -640), ...hung2.all, ...d3.all, waiting(1, one, 1340), waiting(2, two, 940), haul(3, three, [on(h8, 'top', v(30, -10)), at(-150, 150, v(50, 40))], v(-60, 800), d3.on), arrow('in', v(-250, 110), v(-340, 110)), inset('detail', v(-530, 170), v(-600, 520), 190, 2.6)], 'The counterweight of station 3 changes over to the bobbin, goes down to station 2 and attaches to its anchor.\nThey let rope run through the bobbin while the haul draws the stretcher over the edge and into the passage. When the clamp reaches the boulder, the progress capture holds, and the clamp is moved forward again. The helper keeps it clear of the edge. The ropes are unclipped only when it lies on firm ground.'),
   ])
 }
 

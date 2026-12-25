@@ -23,13 +23,13 @@ export const rotate = (a: Vec, deg: number): Vec => {
 export const gearPoint = (g: Gear, p: Vec): Vec =>
   add(g, rotate({ x: p.x * g.scale * (g.flip ? -1 : 1), y: p.y * g.scale }, g.rot))
 
-export interface WorldPort extends Vec { id: string; r: number; gear: string; bar?: true; hitch?: true; screw?: true; lock?: 'over' | 'behind'; lead?: Vec }
+export interface WorldPort extends Vec { id: string; r: number; gear: string; bar?: true; hitch?: true; screw?: true; lock?: 'over' | 'behind'; post?: true; lead?: Vec }
 
 /** The other way round: a point of the drawing in the coordinates of a symbol. */
 export const gearLocal = (g: Gear, p: Vec): Vec => { const q = rotate(sub(p, g), -g.rot); return { x: (q.x / g.scale) * (g.flip ? -1 : 1), y: q.y / g.scale } }
 
 export const gearPorts = (g: Gear): WorldPort[] =>
-  (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar, ...(p.hitch && { hitch: true as const }), ...(p.screw && { screw: true as const }), ...(p.lock && { lock: p.lock }), ...(p.lead && { lead: unit(sub(gearPoint(g, add(p, p.lead)), gearPoint(g, p))) }) }))
+  (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar, ...(p.hitch && { hitch: true as const }), ...(p.screw && { screw: true as const }), ...(p.lock && { lock: p.lock }), ...(p.post && { post: true as const }), ...(p.lead && { lead: unit(sub(gearPoint(g, add(p, p.lead)), gearPoint(g, p))) }) }))
 
 /** Half the thickness of a connector's bar: its port lies as far out as rope in an eye does, 2.5 beyond the bar. */
 export const barHalf = (c: Gear, bar: WorldPort): number => bar.r - 2.5 * c.scale
@@ -116,6 +116,27 @@ const ledBy = (way: DeviceWay | undefined, port: string, spur: boolean) => {
   const line = (spur && way.spur) || way.line
   if (!own.has(line)) own.set(line, leadThrough(line))
   return { led: own.get(line)!, edge: undefined }
+}
+/**
+ * Round a post: behind it from one side to the other, and straight on to where the rope comes from and goes. Of the two
+ * ways round it takes the shorter one; `flip` takes the other, which is a full turn where the rope runs past.
+ */
+function roundPost(g: Gear, port: WorldPort, from: Vec, to: Vec, flip: boolean): Led {
+  const at = (x: number, y = 0) => add(port, rotate({ x: x * (port.r - g.scale), y: y * g.scale }, g.rot))
+  const way = ([-1, 1] as const).map((s) => ({ s, far: dist(from, at(s)) + dist(at(-s), to) })).sort((a, b) => a.far - b.far)[flip ? 1 : 0].s
+  const [a, b] = [at(way), at(-way)], off = (p: Vec, q: Vec) => add(p, mul(unit(sub(q, p)), 0.5))
+  const points = [off(a, from), a, at(way * 0.6, -2), at(0, -3), at(-way * 0.6, -2), b, off(b, to)]
+  return { points, layers: ['over', 'behind', 'behind', 'behind', 'behind', 'over', 'over'] }
+}
+/** So wide is a post with a knot in front of it. */
+const SLIM = 14
+/**
+ * Where the loop of a knot is drawn from that lies round a post: so far towards where the rope goes that the knot lies
+ * beside the post, or in front of a slim one.
+ */
+function besidePost(g: Gear, port: WorldPort, to: Vec): Vec {
+  const way = unit(sub(to, port)), across = Math.abs(rotate(way, -g.rot).x)
+  return add(port, mul(way, Math.min(across * port.r + (1 - across) * Math.max(0, port.r - SLIM * g.scale) * 0.7, dist(port, to) * 0.6)))
 }
 /** Whether a braking carabiner is clipped into its eye. */
 const onSpur = (g: Gear, items: Item[]) => {
@@ -214,15 +235,22 @@ export function resolveNodes(rope: Rope, items: Item[]): PathNode[] {
   const found = rope.nodes.map((n) => (n.attach && findPort(items, n.attach)) ?? n)
   /** A way takes in all ports of the product that come one after the other: up to which node, from node i. */
   const last = (g: Gear, i: number) => { let k = i; while (k + 2 < rope.nodes.length && rope.nodes[k + 1].attach?.gear === g.id && wayOf(g)?.ports.includes(rope.nodes[k + 1].attach!.port)) k++; return k }
+  /** A bent section comes from where its bend is. */
+  const by = (a: Vec, b: Vec, bend?: Vec) => (bend && len(bend) > 0.5 ? add(mid(a, b), mul(bend, 2)) : undefined)
   let done: { to: number; way: Led } | undefined
   return rope.nodes.map((n, i) => {
     const port = n.attach && findPort(items, n.attach)
     const inner = sling || (i > 0 && i < rope.nodes.length - 1)
     const r = port?.bar && n.attach ? onBar(rope, items, n.attach, port) : (port?.r ?? 0)
     const x = port?.x ?? n.x, y = port?.y ?? n.y
-    if (port && inner && !sling) {
-      // A bent section comes from where its bend is.
-      const by = (a: Vec, b: Vec, bend?: Vec) => (bend && len(bend) > 0.5 ? add(mid(a, b), mul(bend, 2)) : undefined)
+    const post = port?.post && items.find((o): o is Gear => o.type === 'gear' && o.id === port.gear)
+    if (post && !(i > 0 && i < rope.nodes.length - 1)) {
+      // A sling that begins here is drawn from one side to the other; what lies between is behind the post.
+      const end = rope.nodes.length - 1, first = by(port, found[1], rope.nodes[0].bend) ?? found[1], final = by(found[end - 1], port, rope.nodes[end - 1].bend) ?? found[end - 1]
+      if (sling) return { ...roundPost(post, port, final, first, !!rope.nodes[0].flip).points[i ? 1 : 5], r: 0, bend: n.bend }
+      if (LOOPS.has(i ? rope.end : rope.start)) return { ...besidePost(post, port, i ? final : first), r: 0, bend: n.bend }
+    }
+    if (port && inner && (!sling || post)) {
       const g = items.find((o): o is Gear => o.type === 'gear' && o.id === port.gear)
       if (done && i <= done.to) {
         // Its way is behind it already: it goes on from the end.
@@ -230,7 +258,8 @@ export function resolveNodes(rope: Rope, items: Item[]): PathNode[] {
         return { x, y, r: 0, way: { points: [b, add(b, mul(unit(sub(b, a)), 0.5))], layers: ['over', 'over'] } }
       }
       const k = g ? last(g, i) : i, out = rope.nodes[k].bend
-      const way = g && wayThrough(g, port.id, by(found[i - 1], port, rope.nodes[i - 1].bend) ?? found[i - 1], by(found[k], found[k + 1], out) ?? found[k + 1], !!n.flip, items)
+      const before = by(found[i - 1], port, rope.nodes[i - 1].bend) ?? found[i - 1], after = by(found[k], found[k + 1], out) ?? found[k + 1]
+      const way = g && port.post ? roundPost(g, port, before, after, !!n.flip) : g && wayThrough(g, port.id, before, after, !!n.flip, items)
       if (way && k > i) { done = { to: k, way }; return { x, y, r: 0, flip: n.flip, way } }
       if (way) return { x, y, r: 0, bend: n.bend, flip: n.flip, way }
     }

@@ -259,7 +259,6 @@ export const ART: Record<string, Art> = {
       <>
         <path d="M-35 22L-30 8L-15 -4L-11 -32L-2 -43L9 -34L13 -6L27 6L35 22L18 27L-16 26Z" fill="#c9c9c6" {...line} />
         <path d="M-2 -43L1 -22L-4 -2L4 20M-15 -4L-8 6M27 6L16 10" fill="none" stroke="#8c8c88" strokeWidth={1.3} strokeLinejoin="round" />
-        <Tube d="M-13.5 -11L-1.5 37.5Q0 39 1.5 37.5L12.5 -11" w={3} color={ORANGE} />
       </>
     ),
   },
@@ -269,7 +268,6 @@ export const ART: Record<string, Art> = {
       <>
         <path d="M-39 12L-36 -18L-20 -31L14 -30L34 -20L39 6L30 22L-28 23Z" fill="#c9c9c6" {...line} />
         <path d="M-26 -8Q-25 -19 -15 -18Q-9 -12 -10 -2Q-13 8 -20 6Q-26 2 -26 -8ZM26 -6Q25 -18 15 -17Q9 -11 11 -1Q14 9 21 6Q26 3 26 -6Z" fill="#55585b" {...line} />
-        <Tube d="M-13 -5L-1.5 37.5Q0 39 1.5 37.5L14 -4" w={3} color={ORANGE} />
       </>
     ),
   },
@@ -278,7 +276,6 @@ export const ART: Record<string, Art> = {
       <>
         <path d="M-27 19Q-16 13 -13 -4L-9 -34L-3 -62Q0 -66 3 -62L8 -34L13 -4Q16 13 27 19Z" fill="#d9d2c5" {...line} />
         <path d="M-7 -30Q0 -26 7 -30M-9.5 -16Q0 -11 9.5 -16M-5 -46Q0 -43 5 -46" fill="none" stroke="#9c9484" strokeWidth={1.3} strokeLinecap="round" />
-        <Tube d="M-13 -1Q0 12 28 3" w={4} color={ORANGE} /><Tube d="M27 3Q32 -5.5 38 -4T38 8T27 3" w={2.6} color={ORANGE} />
       </>
     ),
   },
@@ -309,7 +306,6 @@ export const ART: Record<string, Art> = {
       <>
         <path d="M-40 26L-41 4L-29 -18L-8 -28L16 -25L33 -10L40 12L37 26Z" fill="#c9c9c6" {...line} />
         <path d="M-29 -18L-15 -7L-18 12M-15 -7L12 -10L33 -10M12 -10L19 8" fill="none" stroke="#8c8c88" strokeWidth={1.3} strokeLinejoin="round" />
-        <Tube d="M-37 -1Q-4 13 28 3" w={4} color={ORANGE} /><Tube d="M27 3Q32 -5.5 38 -4T38 8T27 3" w={2.6} color={ORANGE} />
       </>
     ),
   },
@@ -318,7 +314,16 @@ export const ART: Record<string, Art> = {
       <>
         <path d="M-7 -20L-9 46L-18 58H18L9 46L7 -20Z" fill="#9a7a5a" {...line} />
         <path d="M0 -82L22 -50H12L31 -22H17L37 8H-37L-17 -22H-31L-12 -50H-22Z" fill="#6f9a63" {...line} />
-        <Tube d="M-9 24L-1.5 42.5Q0 44 1.5 42.5L9 24" w={3} color={ORANGE} />
+      </>
+    ),
+  },
+  'tree-tall': {
+    back: (
+      <>
+        <path d="M-8 -150L-11.5 42Q-14 51 -24 58H24Q14 51 11.5 42L8 -150Z" fill="#9a7a5a" {...line} />
+        <path d="M-4 -92L-5 -58M4 -74L4.5 -44M-3 -14L-3.5 12M5 -6L5.5 20" fill="none" stroke="#6f563d" strokeWidth={1.3} strokeLinecap="round" />
+        <path d="M-9 -118L-24 -130M9 -122L22 -136" stroke="#9a7a5a" strokeWidth={4} strokeLinecap="round" />
+        <path d="M0 -256L24 -218H13L35 -180H20L50 -126H-50L-20 -180H-35L-13 -218H-24Z" fill="#6f9a63" {...line} />
       </>
     ),
   },

@@ -86,7 +86,7 @@ export const captures = (g: Gear): boolean => g.kind === 'pulley-capture' && g.l
 export const EFFICIENCY = { pulley: 90, trolley: 95, roller: 85, connector: 55, device: 50, edge: 40 }
 export function efficiencyOf(g: Gear): number {
   const c = gearType(g.kind)?.category
-  return g.load?.efficiency ?? (g.kind === 'trolley' ? EFFICIENCY.trolley : g.kind === 'edge-roller' ? EFFICIENCY.roller : c === 'Pulleys' ? EFFICIENCY.pulley : c === 'Descenders' || c === 'Rope grabs' ? EFFICIENCY.device : EFFICIENCY.connector)
+  return g.load?.efficiency ?? (g.kind === 'trolley' ? EFFICIENCY.trolley : gearType(g.kind)?.ports.some((p) => p.post) ? EFFICIENCY.edge : g.kind === 'edge-roller' ? EFFICIENCY.roller : c === 'Pulleys' ? EFFICIENCY.pulley : c === 'Descenders' || c === 'Rope grabs' ? EFFICIENCY.device : EFFICIENCY.connector)
 }
 export const canGrip = (g: Gear): boolean => ['Descenders', 'Rope grabs', 'Pulleys', 'Connectors'].includes(gearType(g.kind)?.category ?? '')
 

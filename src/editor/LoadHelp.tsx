@@ -15,7 +15,7 @@ export const LeftOut = () => (
   </ul>
 )
 
-const FRICTION: [string, number][] = [['Trolley', EFFICIENCY.trolley], ['Pulley', EFFICIENCY.pulley], ['Edge roller', EFFICIENCY.roller], ['Carabiner', EFFICIENCY.connector], ['Descender or rope grab that lets rope run', EFFICIENCY.device], ['Rock edge', EFFICIENCY.edge]]
+const FRICTION: [string, number][] = [['Trolley', EFFICIENCY.trolley], ['Pulley', EFFICIENCY.pulley], ['Edge roller', EFFICIENCY.roller], ['Carabiner', EFFICIENCY.connector], ['Descender or rope grab that lets rope run', EFFICIENCY.device], ['Rock edge, tree or rock with rope round it', EFFICIENCY.edge]]
 
 /** Explains the method in the app. The equations in full, and how well they are solved, are in `docs/simulation.md`. */
 export function LoadHelp({ onClose }: { onClose: () => void }) {
