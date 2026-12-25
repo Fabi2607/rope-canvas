@@ -136,7 +136,7 @@ Motion counts as even once the driving force of each load changes by no more tha
 
 ## 7. From tensions to forces
 
-The force on an anchor, edge or hand is the vector sum of the rope tensions and joint forces that act on it. The force through a piece of gear is the largest at any of its ports. The upward forces of all firm points together equal the weight of the loads, less what sets loads moving.
+The force on an anchor, edge or hand is the vector sum of the rope tensions and joint forces that act on it. The force through a piece of gear is the largest at any of its ports. The drawing shows it as a dark label where the author asks for it (`throughOf` in `draw/Forces.tsx`); which kinds show is chosen in the view or in the figure (`model/forces.ts`), and `load.label` on an item overrides that. The upward forces of all firm points together equal the weight of the loads, less what sets loads moving.
 
 ## 8. Cases by hand
 

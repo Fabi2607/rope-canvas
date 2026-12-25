@@ -102,6 +102,8 @@ h2:first-child { margin-top: 0; }
 .view-panel h3 { margin: 0 0 6px; font-size: 17px; }
 .view-panel p { margin: 0 0 14px; line-height: 1.5; white-space: pre-line; }
 fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
+.force-kinds { margin: 10px 0; }
+.force-kinds legend { padding: 0; font-weight: 600; }
 .studio.loads:not(.compact) { grid-template: 'stage inspector' minmax(0, 1fr) 'steps steps' auto / minmax(0, 1fr) 320px; }
 .load-panel p { margin: 0 0 10px; font-size: 13px; color: var(--soft); }
 .load-panel .notice { padding: 8px 10px; border-left: 3px solid var(--ink); background: #fff; color: var(--ink); }
@@ -124,6 +126,8 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .forces .tag text { fill: #4a1b68; }
 .forces .tag.line rect { stroke: #56616c; }
 .forces .tag.line text { fill: var(--ink); }
+.forces .tag.through rect { fill: #3d4751; stroke: #fff; }
+.forces .tag.through text { fill: #fff; }
 .field { display: block; margin-bottom: 10px; }
 .field > span { display: block; margin-bottom: 3px; color: var(--soft); font-size: 13px; }
 .check { display: flex; align-items: center; gap: 8px; margin: 7px 0; }

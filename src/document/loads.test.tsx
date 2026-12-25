@@ -23,6 +23,17 @@ describe('forces in documents', () => {
     expect(html({ type: 'method', id: 'm', design: design.id, loads: 'rest' }).match(/class="forces"/g)).toHaveLength(design.steps.length)
     expect(html({ type: 'compare', id: 'c', figures: [{ ref: { design: design.id, step: haul.id }, caption: {}, loads: 'rest' }, { ref: { design: design.id, step: haul.id }, caption: {} }] }).match(/class="forces"/g)).toHaveLength(1)
   })
+  it('shows the kinds that were chosen, and says what dark labels are', () => {
+    const only = (shows: string[]) => html({ ...figure, shows } as Block, 'de')
+    expect(only(['ropes'])).not.toContain('class="pull"')
+    expect(only(['ropes'])).not.toContain('Dunkle Felder')
+    expect(only(['devices'])).toContain('tag through')
+    expect(only(['devices'])).toContain('Dunkle Felder')
+    const kept = (shows: unknown) => { const b = parseLibrary(toBundle(lib({ ...figure, shows } as Block))).docs[0].blocks[0]; return 'shows' in b ? b.shows : undefined }
+    expect(kept(['connectors', 'ropes', 'red'])).toEqual(['ropes', 'connectors'])
+    expect(kept([])).toEqual([])
+    expect(kept(['anchors', 'ropes'])).toBeUndefined()
+  })
   it('says when the system is only shown held back', () => {
     expect(loadsNote(haul, 'en')).not.toContain('Pull:')
     expect(loadsNote(pulls(1.5), 'en')).toMatch(/Pull: 1\.5 kN\. Loads set off/)

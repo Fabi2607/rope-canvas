@@ -1,4 +1,5 @@
-import { pictureId, type Block, type Doc, type Library, type Picture, type Release } from './documents'
+import { forceKinds, isUsual, type ForceKind } from './forces'
+import { pictureId, type Block, type Doc, type Library, type LoadsShown, type Picture, type Release } from './documents'
 import type { Numbering } from './numbering'
 import { newDesign, newId } from './ops'
 import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, type RopeNode, type Step, type Vec, type Words } from './types'
@@ -21,8 +22,9 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 17: ropes may name a product and say that they are dynamic.
  * 18: a progress capture may say which way it lets the rope run.
  * 19: ropes may be webbing, and their ends may be sewn.
+ * 20: figures, gear and ropes may say which forces are shown.
  */
-export const FILE_VERSION = 19
+export const FILE_VERSION = 20
 
 /**
  * Of each design and document, by `design:<id>` or `doc:<id>`: the fingerprints of the states it has been exchanged in,
@@ -120,7 +122,7 @@ const longer = (key: 'startLoop' | 'endLoop', v: unknown) => { const n = Math.mi
 
 /** The most that can be entered for the load view, and what is read from a file. */
 export const LOAD_LIMITS = { mass: [0, 5000], stretch: [0.01, 50], tension: [0, 50], length: [0.1, 1000], start: [0, 50], end: [0, 50], pull: [0, 50], efficiency: [5, 100] } as const
-function loadOf(v: unknown, numbers: readonly (keyof typeof LOAD_LIMITS)[], flags: readonly ('fixed' | 'grip' | 'jammed' | 'dynamic')[] = []) {
+function loadOf(v: unknown, numbers: readonly (keyof typeof LOAD_LIMITS)[], flags: readonly ('fixed' | 'grip' | 'jammed' | 'dynamic' | 'label')[] = []) {
   if (!isObj(v)) return {}
   const load = Object.fromEntries([
     ...numbers.flatMap((k) => { const n = v[k], [least, most] = LOAD_LIMITS[k]; return typeof n === 'number' && Number.isFinite(n) ? [[k, Math.min(most, Math.max(least, n))]] : [] }),
@@ -141,7 +143,7 @@ function parseItem(v: unknown): Item {
   switch (v.type) {
     case 'gear': return {
       ...base, type: 'gear', kind: str(v.kind), ...(typeof v.model === 'string' ? { model: v.model } : {}), ...(typeof v.color === 'string' && /^#[0-9a-f]{6}$/i.test(v.color) ? { color: v.color } : {}), ...loops(v.loops), ...vec(v), rot: num(v.rot, 0), scale: Math.min(10, Math.max(0.1, num(v.scale, 1))), flip: v.flip === true,
-      label: str(v.label), labelSide: oneOf(v.labelSide, ['right', 'left', 'above', 'below'] as const, 'right'), spec: str(v.spec), ...loadOf(v.load, ['mass', 'pull', 'efficiency'], ['fixed', 'grip', 'jammed']),
+      label: str(v.label), labelSide: oneOf(v.labelSide, ['right', 'left', 'above', 'below'] as const, 'right'), spec: str(v.spec), ...loadOf(v.load, ['mass', 'pull', 'efficiency'], ['fixed', 'grip', 'jammed', 'label']),
     }
     case 'rope': {
       const raw = Array.isArray(v.nodes) ? v.nodes : []
@@ -156,7 +158,7 @@ function parseItem(v: unknown): Item {
       const ends = ['none', 'eight-loop', 'eight-loop-marked', 'eight-loop-marked-twice', 'bowline', 'overhand-loop', 'slip-loop', 'sewn-loop', 'eight-stopper', 'barrel-stopper', 'arrow'] as const
       return {
         ...base, type: 'rope', nodes, color: /^#[0-9a-f]{6}$/i.test(str(v.color)) ? str(v.color) : '#a9afb5',
-        weight: oneOf(v.weight, ['rope', 'cord', 'tape'] as const, 'rope'), start: oneOf(currentEnd(v.start), ends, 'none'), end: oneOf(currentEnd(v.end), ends, 'none'), ...longer('startLoop', v.startLoop), ...longer('endLoop', v.endLoop), label: str(v.label), ...(typeof v.model === 'string' && v.model ? { model: v.model } : {}), ...loadOf(v.load, ['stretch', 'tension', 'length', 'start', 'end'], ['dynamic']),
+        weight: oneOf(v.weight, ['rope', 'cord', 'tape'] as const, 'rope'), start: oneOf(currentEnd(v.start), ends, 'none'), end: oneOf(currentEnd(v.end), ends, 'none'), ...longer('startLoop', v.startLoop), ...longer('endLoop', v.endLoop), label: str(v.label), ...(typeof v.model === 'string' && v.model ? { model: v.model } : {}), ...loadOf(v.load, ['stretch', 'tension', 'length', 'start', 'end'], ['dynamic', 'label']),
       }
     }
     case 'terrain': return { ...base, type: 'terrain', points: vecs(v.points, 3), fill: oneOf(v.fill, ['rock', 'cave', 'water', 'open'] as const, 'rock') }
@@ -244,8 +246,12 @@ const figureRef = (v: unknown) => {
   const r = isObj(v) ? v : {}
   return { design: str(r.design), step: str(r.step), ...(typeof r.pin === 'number' && r.pin > 0 ? { pin: Math.floor(r.pin) } : {}) }
 }
-/** Whether a figure shows forces. */
-const loadsShown = (v: unknown): { loads?: 'drawn' | 'rest' } => (isObj(v) && (v.loads === 'drawn' || v.loads === 'rest') ? { loads: v.loads } : {})
+/** Whether a figure shows forces, and which. */
+const loadsShown = (v: unknown): { loads?: LoadsShown; shows?: ForceKind[] } => {
+  if (!isObj(v) || (v.loads !== 'drawn' && v.loads !== 'rest')) return {}
+  const shows = forceKinds(v.shows)
+  return { loads: v.loads, ...(shows && !isUsual(shows) && { shows }) }
+}
 const pin = (v: Obj) => (typeof v.pin === 'number' && v.pin > 0 ? { pin: Math.floor(v.pin) } : {})
 
 /** A crop leaves at least a tenth of the picture in each direction. */

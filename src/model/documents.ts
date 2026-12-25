@@ -1,3 +1,4 @@
+import type { ForceKind } from './forces'
 import { namesPart, numberOf, type Numbering } from './numbering'
 import type { Box } from './geometry'
 import { newId } from './ops'
@@ -15,6 +16,8 @@ export interface FigureRef { design: string; step: string; pin?: number }
 
 /** A figure shows the forces in its drawing: over the drawing as drawn, or over the system as it hangs under load. */
 export type LoadsShown = 'drawn' | 'rest'
+/** What a figure shows of the forces. Without `shows`, the usual kinds. */
+export interface Forced { loads?: LoadsShown; shows?: ForceKind[] }
 
 export type CalloutTone = 'warning' | 'note' | 'tip'
 
@@ -39,8 +42,8 @@ export interface ListItem { text: Words; level: number }
 export type Block =
   | { type: 'heading'; id: string; level: 1 | 2 | 3; text: Words }
   | { type: 'paragraph'; id: string; text: Words }
-  | { type: 'figure'; id: string; ref: FigureRef; caption: Words; crop?: Box; loads?: LoadsShown }
-  | { type: 'compare'; id: string; figures: { ref: FigureRef; caption: Words; loads?: LoadsShown }[] }
+  | { type: 'figure'; id: string; ref: FigureRef; caption: Words; crop?: Box } & Forced
+  | { type: 'compare'; id: string; figures: ({ ref: FigureRef; caption: Words } & Forced)[] }
   /**
    * Photos as one figure, side by side, numbered with the figures. `credit` names who took or made them, as written,
    * in no particular language.
@@ -50,7 +53,7 @@ export type Block =
   /** Labelled facts, such as the head of a chapter: what it applies to, the training module, its authors, its date. */
   | { type: 'facts'; id: string; rows: { label: Words; value: Words }[] }
   /** A whole design, laid out as the sheet lays it out. */
-  | { type: 'method'; id: string; design: string; pin?: number; loads?: LoadsShown }
+  | { type: 'method'; id: string; design: string; pin?: number } & Forced
   | { type: 'callout'; id: string; tone: CalloutTone; text: Words }
   | { type: 'table'; id: string; rows: Words[][] }
   /** A notice as a chapter of a handbook. With `endsModule` it stands after the module before it, not in it.

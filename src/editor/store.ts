@@ -1,3 +1,4 @@
+import { forceKinds, USUAL_FORCES, type ForceKind } from '../model/forces'
 import { useSyncExternalStore } from 'react'
 import { commit, redo, startHistory, undo, type History } from '../model/history'
 import { cloneItems, layerOf, newDesign, removeItems, updateStep, withGroups } from '../model/ops'
@@ -20,6 +21,8 @@ export interface State {
   mode: 'draw' | 'loads' | 'sheet'
   /** In the load view: show the drawing as it hangs under load. */
   settled: boolean
+  /** In the load view: the kinds of forces shown. Remembered on this device. */
+  shows: readonly ForceKind[]
   panel: Panel
   grid: boolean
   view: { x: number; y: number; z: number }
@@ -33,11 +36,20 @@ export interface State {
   viewing: string | null
 }
 
+const SHOWS = 'rope-canvas-forces'
+function shownBefore(): readonly ForceKind[] {
+  try { return forceKinds(JSON.parse(localStorage.getItem(SHOWS) ?? 'null')) ?? USUAL_FORCES } catch { return USUAL_FORCES }
+}
+export function showForces(shows: ForceKind[]): void {
+  set({ shows })
+  try { localStorage.setItem(SHOWS, JSON.stringify(shows)) } catch { /* it holds until the app closes */ }
+}
+
 const NONE: ReadonlySet<string> = new Set()
 const first = newDesign()
 let state: State = {
   history: startHistory(first), draft: null, stepId: first.steps[0].id, selected: NONE, tool: 'select', placing: null,
-  mode: 'draw', settled: true, panel: null, grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null, section: null, lang: null, viewing: null,
+  mode: 'draw', settled: true, shows: shownBefore(), panel: null, grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null, section: null, lang: null, viewing: null,
 }
 const listeners = new Set<() => void>()
 

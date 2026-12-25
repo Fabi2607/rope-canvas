@@ -1,6 +1,7 @@
-import { forcesBox, kN, marksOf } from '../draw/Forces'
+import { forcesBox, kN, marksOf, throughOf } from '../draw/Forces'
 import { stepBox } from '../export/render'
-import type { LoadsShown } from '../model/documents'
+import type { Forced } from '../model/documents'
+import type { ForceKind } from '../model/forces'
 import { union, type Box } from '../model/geometry'
 import type { Design, Item, Lang, Step } from '../model/types'
 import { loadsIn } from '../simulation/loads'
@@ -8,7 +9,7 @@ import { wordsIn } from './words'
 
 /** Forces in the figures of a document: how large they are drawn, the frame that holds them, and what is said under them. */
 
-export interface Shot { design: Design; step: Step; loads?: LoadsShown }
+export interface Shot extends Forced { design: Design; step: Step }
 
 /** What a figure draws: the step as drawn, or as it hangs under load. */
 export function itemsOf({ step, loads }: Shot): Item[] {
@@ -30,20 +31,21 @@ export function frameOf(shots: Shot[], [width, height]: readonly [number, number
   const forced = shots.filter((s) => s.loads)
   // Forces need room of their own, and more room makes them larger in the drawing.
   if (!crop && forced.length) for (let k = 0; k < 3; k++) {
-    box = union([own, ...forced.flatMap((s) => forcesBox(marksOf(loadsIn(s.step.items), px, s.loads === 'drawn', lang), px) ?? [])])!
+    box = union([own, ...forced.flatMap((s) => forcesBox(marksOf(loadsIn(s.step.items), px, s.loads === 'drawn', lang, s.shows), px) ?? [])])!
     px = size(box)
   }
   return { box, px }
 }
 
 /** What a reader has to know about the forces of a figure. Null where nothing carries a load. */
-export function loadsNote(step: Step, lang: Lang): string | null {
+export function loadsNote(step: Step, lang: Lang, shows?: readonly ForceKind[]): string | null {
   const l = loadsIn(step.items), w = wordsIn(lang), fill = (t: string, v: Record<string, string>) => t.replace(/\{(\w+)\}/g, (_, k: string) => v[k] ?? '')
   if (!l.settled) return w.noBalance
   const notes = [
     l.reactions.length ? fill(w.forces, { mass: String(Math.round(l.mass)) }) : '',
     l.pulls.length ? fill(w.pull, { force: l.pulls.map((p) => kN(p.force, lang)).join(', ') }) : '',
     l.moving.length ? w.moving : l.shifted ? w.shifted : l.pulls.length ? w.pullStays : '',
+    throughOf(l, shows).length ? w.through : '',
     l.falling.length ? w.notHeld : '',
   ].filter(Boolean)
   return notes.length ? notes.join(' ') : null

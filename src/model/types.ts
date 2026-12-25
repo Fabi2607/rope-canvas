@@ -37,6 +37,8 @@ export interface GearLoad {
   lets?: 'start' | 'end'
   /** A load that is stuck: what a pull has too much ends here. */
   jammed?: boolean
+  /** Whether its force is always or never written on the drawing. Without a value it goes with its kind (see forces.ts). */
+  label?: boolean
 }
 /** What the load view reckons with for a rope. */
 export interface RopeLoad {
@@ -51,6 +53,8 @@ export interface RopeLoad {
   /** The pull on an end that is tied to nothing, in kN; 0 lets it go. Without a value the end is held where it is. */
   start?: number
   end?: number
+  /** Whether its tension is always or never written on the drawing. Without a value it goes with the ropes. */
+  label?: boolean
 }
 
 /** Any catalog symbol: hardware, people, loads, marks. */

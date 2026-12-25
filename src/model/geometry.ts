@@ -511,13 +511,16 @@ const labelBox = (at: Vec, anchor: 'start' | 'middle' | 'end', text: string, siz
   return { x: at.x - (anchor === 'start' ? 0 : anchor === 'end' ? w : w / 2), y: at.y - size, w, h: size * 1.3 }
 }
 
+/** The words beside a piece of gear. */
+export function captionBox(g: Gear): Box | null {
+  if (!g.label || labelInside(g.kind)) return null
+  const at = gearLabelAnchor(g)
+  return labelBox(at, at.anchor, g.label, GEAR_LABEL_SIZE)
+}
 export function itemBox(item: Item, items: Item[]): Box | null {
   switch (item.type) {
     case 'gear': {
-      const own = gearBox(item)
-      if (!item.label || labelInside(item.kind)) return own
-      const at = gearLabelAnchor(item)
-      return union([own, labelBox(at, at.anchor, item.label, GEAR_LABEL_SIZE)])
+      return union([gearBox(item), captionBox(item)])
     }
     case 'rope': {
       const s = ropeShape(resolveNodes(item, items))
