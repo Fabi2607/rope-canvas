@@ -2,7 +2,7 @@ import { dist, itemsBox } from '../model/geometry'
 import { pullAt } from '../model/stretch'
 import type { Item, Vec } from '../model/types'
 import { networkOf, type Hand, type Network, type Run } from './network'
-import { placeAt, settle, unsupported, type Rest } from './solve'
+import { cholesky, placeAt, settle, unsupported, type Rest } from './solve'
 
 /**
  * What happens at the moment when hands pull or let go. It takes small steps in time, each from rest, for all bodies and
@@ -330,15 +330,9 @@ function stretchFor(give: number, t: number): number {
   for (let k = 0; k < 60; k++) { const m = (low + high) / 2; if (pullAt(give, m).force < t) low = m; else high = m }
   return high
 }
-/** Solves (h + damp) d = g by Cholesky's method, each unknown in a scale of its own. Null when that is not positive definite. */
+/** Solves (h + damp) d = g, each unknown in a scale of its own. Null when that is not positive definite. */
 function solve(h: Float64Array, g: Float64Array, n: number, damp: number): Float64Array | null {
-  const l = new Float64Array(n * n), d = new Float64Array(n), size = Float64Array.from({ length: n }, (_, i) => 1 / Math.sqrt(Math.max(Math.abs(h[i * n + i]), 1e-9)))
-  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) {
-    let s = h[i * n + j] * size[i] * size[j] + (i === j ? damp : 0)
-    for (let k = 0; k < j; k++) s -= l[i * n + k] * l[j * n + k]
-    if (i === j) { if (s <= 1e-13) return null; l[i * n + i] = Math.sqrt(s) } else l[i * n + j] = s / l[j * n + j]
-  }
-  for (let i = 0; i < n; i++) { let s = g[i] * size[i]; for (let k = 0; k < i; k++) s -= l[i * n + k] * d[k]; d[i] = s / l[i * n + i] }
-  for (let i = n - 1; i >= 0; i--) { let s = d[i]; for (let k = i + 1; k < n; k++) s -= l[k * n + i] * d[k]; d[i] = s / l[i * n + i] }
-  return d.map((v, i) => v * size[i])
+  const l = new Float64Array(n * n), size = Float64Array.from({ length: n }, (_, i) => 1 / Math.sqrt(Math.max(Math.abs(h[i * n + i]), 1e-9)))
+  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) l[i * n + j] = h[i * n + j] * size[i] * size[j] + (i === j ? damp : 0)
+  return cholesky(l, g.map((v, i) => v * size[i]), n, 1e-13)?.map((v, i) => v * size[i]) ?? null
 }

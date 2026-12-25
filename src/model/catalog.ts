@@ -18,6 +18,8 @@ export interface Port extends Vec {
   hitch?: true
   /** The mouth of a sleeve in the rock, or the bolt that is screwed into it: they go onto each other, and take nothing else. */
   screw?: true
+  /** Something that stands upright and that rope is led or tied round, such as the trunk of a tree or a boulder; `r` reaches to the middle of the rope beside it. Connectors go into the sling. */
+  post?: true
   /** An eye that connectors are clipped into: the radius of its opening. */
   hole?: number
   /** The eye is in the back part of a symbol whose body is a front part. */
@@ -52,6 +54,8 @@ export interface GearType {
 }
 
 const p = (id: string, x: number, y: number, r?: number): Port => (r ? { id, x, y, r } : { id, x, y })
+/** Where rope goes round a trunk or a rock. */
+const post = (id: string, y: number, r: number, x = 0): Port => ({ id, x, y, r, post: true })
 const eye = (id: string, x: number, y: number, hole = 4): Port => ({ id, x, y, hole })
 /** Where a strand of a tied knot begins or ends. */
 const tip = (id: string, s: P3[], at: 0 | -1): Port => {
@@ -125,11 +129,12 @@ export const CATALOG: GearType[] = [
   { kind: 'rigging-plate', name: 'Rigging plate, 4 holes', category: 'Anchors', box: [-32, -22, 32, 22], ports: plateHoles(1, 3), also: 'small' },
   { kind: 'rigging-plate-8', name: 'Rigging plate, 8 holes', category: 'Anchors', box: [-53, -22, 53, 22], ports: plateHoles(3, 5), also: 'medium' },
   { kind: 'rigging-plate-12', name: 'Rigging plate, 12 holes', category: 'Anchors', box: [-74, -22, 74, 22], ports: plateHoles(5, 7), also: 'large' },
-  { kind: 'boulder', name: 'Boulder', category: 'Anchors', box: [-42, -30, 42, 28], ports: [eye('sling', 34, 2, 5)], also: 'natural anchor rock' },
-  { kind: 'tree', name: 'Tree', category: 'Anchors', only: 'mountain', box: [-38, -84, 38, 60], ports: [eye('trunk', 0, 36, 5)], also: 'natural anchor' },
-  { kind: 'rock-spike', name: 'Rock spike', category: 'Anchors', box: [-37, -45, 37, 42], ports: [eye('sling', 0, 31, 5)], also: 'natural anchor horn flake sling' },
-  { kind: 'rock-thread', name: 'Rock thread', category: 'Anchors', box: [-41, -33, 41, 42], ports: [eye('sling', 0, 31, 5)], also: 'natural anchor hole column hourglass sling' },
-  { kind: 'stalagmite', name: 'Stalagmite', category: 'Anchors', only: 'cave', box: [-29, -66, 43, 22], ports: [eye('sling', 34, 2, 5)], also: 'natural anchor dripstone flowstone sling' },
+  { kind: 'boulder', name: 'Boulder', category: 'Anchors', box: [-42, -30, 42, 28], ports: [post('sling', 7, 42, -1)], also: 'natural anchor rock' },
+  { kind: 'tree', name: 'Tree', category: 'Anchors', only: 'mountain', box: [-38, -84, 38, 60], ports: [post('trunk', 36, 11.5)], also: 'natural anchor' },
+  { kind: 'tree-tall', name: 'Tall tree', category: 'Anchors', only: 'mountain', box: [-52, -258, 52, 60], ports: [post('trunk', 34, 14), post('middle', -32, 13), post('high', -98, 12)], listed: 'Tree', also: 'natural anchor high' },
+  { kind: 'rock-spike', name: 'Rock spike', category: 'Anchors', box: [-37, -45, 37, 26], ports: [post('sling', -5, 15.5, -1)], also: 'natural anchor horn flake sling' },
+  { kind: 'rock-thread', name: 'Rock thread', category: 'Anchors', box: [-41, -33, 41, 25], ports: [post('sling', -4, 15.5)], also: 'natural anchor hole column hourglass sling' },
+  { kind: 'stalagmite', name: 'Stalagmite', category: 'Anchors', only: 'cave', box: [-29, -66, 29, 22], ports: [post('sling', -2, 15)], also: 'natural anchor dripstone flowstone sling' },
   { kind: 'nut', name: 'Nut', category: 'Anchors', box: [-12, -33, 12, 31], ports: [eye('eye', 0, 21, 4)], also: 'chock wedge wire clean protection' },
   { kind: 'cam', name: 'Camming device', category: 'Anchors', box: [-20, -33, 20, 31], ports: [eye('eye', 0, 21, 4.6)], also: 'spring loaded crack clean protection' },
   { kind: 'scaffold-hook', name: 'Scaffold hook', category: 'Anchors', box: [-24, -52, 24, 38], ports: [eye('eye', 0, 29, 5)], also: 'rebar ladder rung tube large connector' },

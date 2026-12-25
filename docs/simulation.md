@@ -48,7 +48,7 @@ This is the capstan equation $T_1 = T_2\,e^{-\mu\theta}$ with $\mu = -\ln(\eta_{
 | Edge roller | 0.85 | 0.052 |
 | Carabiner and other gear | 0.55 | 0.19 |
 | Descender or rope grab that is set to let rope run | 0.50 | 0.22 |
-| Rock edge | 0.40 | 0.29 |
+| Rock edge, or a tree or rock that rope goes round | 0.40 | 0.29 |
 
 At a pass between the tensions $T_k$ and $T_{k+1}$, friction takes up the difference $f_k = T_{k+1} - T_k$, but no more than
 

@@ -96,7 +96,8 @@ interface Crossing { rope: Rope; pass: Pass }
  * and then the strands that lie over it. That way several ropes can share a bar.
  */
 function Through({ gear: g, crossings, id }: { gear: Gear; crossings: Crossing[]; id: string }) {
-  const wide = (r: Rope) => ropeWidth(r) + 2.6
+  // A little more on the plain bark of a tree, where the edge of a strand behind it would shimmer through.
+  const wide = (r: Rope) => ropeWidth(r) + (gearPorts(g).some((p) => p.post) ? 4 : 2.6)
   const box = boxOf(crossings.flatMap((c) => c.pass.hidden), 8)
   if (!box) return null
   return (

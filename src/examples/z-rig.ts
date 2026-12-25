@@ -16,7 +16,7 @@ const rock: Terrain = {
   points: [[20, 440], [150, 434], [330, 440], [520, 434], [700, 440], [742, 446], [750, 466], [738, 492], [686, 520], [672, 580], [680, 660], [664, 730], [668, 800], [20, 800]].map(([x, y]) => ({ x, y })),
 }
 
-const haulers: Item[] = [gear('haul1', 'rescuer-hauling', 176, 364), gear('haul2', 'rescuer-hauling', 108, 364)]
+const haulers: Item[] = [gear('haul1', 'rescuer-hauling', 150, 364), gear('haul2', 'rescuer-hauling', 82, 364)]
 
 /** The rope clamp, and the pulley that a carabiner joins to it. */
 function travelling(clampX: number): Gear[] {
@@ -27,8 +27,9 @@ function travelling(clampX: number): Gear[] {
 function system(clampX: number, loadY: number, tail: RopeNode[]): Item[] {
   return [
     rock,
-    gear('boulder', 'boulder', 250, 412),
+    gear('boulder', 'boulder', 224, 412),
     gear('clip', 'carabiner-lock', 307.5, 414, { rot: -90 }),
+    newRope([on('clip', 'top'), on('boulder', 'sling'), on('clip', 'top')], { id: 'sling', weight: 'cord', color: '#f0932b' }),
     gear('capture', 'pulley-capture', 355, 414, { rot: -90, label: 'Progress capture', labelSide: 'above' }),
     gear('roller', 'edge-roller', 734, 430, { rot: 12 }),
     gear('stretcher', 'stretcher', 757, loadY, { scale: 0.8 }),

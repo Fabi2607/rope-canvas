@@ -1,7 +1,7 @@
 import { spineOf } from '../model/bars'
 import { barHalf, gearPorts, linkPoint } from '../model/geometry'
 import type { Design, Gear, Item } from '../model/types'
-import { at, cord, design, gear, on, portOf, rope, seat, step, terrain, text, under, v } from '../cases/kit'
+import { at, cord, design, gear, on, portOf, rope, seat, slung, step, terrain, text, under, v } from '../cases/kit'
 
 /*
  * Every kind of connector, and every kind of gear with an eye, clipped together. A connector lies with a `bar` port on
@@ -51,6 +51,8 @@ function connectors(): Design {
 
 function anchors(): Design {
   const placed = (kind: string, port: string, y: number, connector: string, rot = 0) => (x: number, id: string): Item[] => { const g = seat(`gear${id}`, kind, port, v(x, y), { rot }); return [g, holds(g, id, port, connector)] }
+  /** A natural anchor with a sling round it, and a connector `low` below its middle. */
+  const round = (kind: string, low: number) => (x: number, id: string): Item[] => { const g = gear(`gear${id}`, kind, x, 0), clip = seat(`hold${id}`, 'carabiner-lock', 'top', v(x, low)); return [g, clip, slung(`sling${id}`, clip, g)] }
   const plate = (kind: string, ports: string[]) => (x: number, id: string): Item[] => { const [b, c, g] = hangs(x, id, kind, 'carabiner-lock', 'top'); return [b, c, g, ...ports.map((q, n) => holds(g, `${id}-${n}`, q, n % 2 ? 'carabiner-d' : 'carabiner-lock'))] }
   /** In a hole in a wall, whose face is at the symbol's x = 0. */
   const inWall = (kind: string, ex?: number, ey = 0) => (x: number, id: string): Item[] => {
@@ -71,9 +73,16 @@ function anchors(): Design {
     step('Bolts', row(76, 74, [['Hanger', placed('hanger', 'eye', 0, 'carabiner')], ['With a ring', placed('ring-bolt', 'eye', 0, 'carabiner-lock')], ['Glue-in ring', placed('glue-in', 'eye', 0, 'carabiner-lock')], ['Glue-in, from\nthe side', placed('glue-in-side', 'eye', 0, 'carabiner-d')]], -92), 'The carabiner goes through the eye: one side of it lies in front of the rim and the other side behind it.'),
     step('Bolts in a wall, from the side', row(130, 96, [['Expansion bolt', inWall('expansion-bolt-side', 14, 13)], ['Self-drilling\nanchor', inWall('self-drilling-anchor')], ['Removable bolt', inWall('removable-bolt', 18, 0)], ['Glue-in with\ndrop eye', inWall('glue-in-drop', 22.5, 16)]], null), 'The nut pulls the cone of an expansion bolt into its clip, which presses against the hole. A self-drilling anchor is driven onto its cone, and takes the bolt of a hanger. A removable bolt is wedged by its pull and comes out again with its trigger. A glue-in anchor is held by resin along its rough shank.'),
     step('Hangers on a self-drilling anchor', row(130, 96, [['Angled', onSleeve('hanger-angled-side')], ['Twisted', onSleeve('hanger-twisted-side')], ['With a ring', onSleeve('hanger-ring-side')]], null), 'The bolt of the hanger is screwed into the sleeve, whose end the cone has spread.'),
-    step('Slings round rock', row(110, 92, [['Rock spike', placed('rock-spike', 'sling', 0, 'carabiner-lock')], ['Rock thread', placed('rock-thread', 'sling', 0, 'carabiner-lock')], ['Stalagmite', placed('stalagmite', 'sling', 0, 'carabiner-lock')]], null), 'A sling lies round the foot of a spike or a stalagmite, or goes through the rock behind a column.'),
+    step('Slings round rock', row(120, 128, [['Rock spike', round('rock-spike', 52)], ['Rock thread', round('rock-thread', 52)], ['Stalagmite', round('stalagmite', 52)], ['Boulder', round('boulder', 62)]], null), 'A sling lies round a spike, a stalagmite or a boulder, or goes through the rock behind a column. The carabiner hangs in the sling.'),
     step('In a crack', row(110, 96, [['Nut', inCrack('nut', 9)], ['Camming device', inCrack('cam', 17)]], null), 'A nut is wedged where the crack gets narrower. The lobes of a camming device press against both sides when it is pulled.'),
-    step('Natural anchors, ice and tripod', row(140, 110, [['Boulder', placed('boulder', 'sling', 0, 'carabiner-lock')], ['Tree', placed('tree', 'trunk', 14, 'carabiner-pear')], ['Ice screw', placed('ice-screw', 'eye', 0, 'carabiner', 90)], ['Tripod', placed('tripod', 'head', -66, 'carabiner-lock')]], null), 'On a boulder and a tree, the carabiner is clipped into the sling. An ice screw and the head of a tripod have an eye of their own.'),
+    step('Ice and tripod', row(140, 110, [['Ice screw', placed('ice-screw', 'eye', 0, 'carabiner', 90)], ['Tripod', placed('tripod', 'head', -66, 'carabiner-lock')]], null), 'An ice screw and the head of a tripod have an eye of their own.'),
+    step('Round a tree', (() => {
+      const tall = gear('tall', 'tree-tall', 0, 0), low = gear('low', 'tree', 170, 0)
+      const high = seat('high-clip', 'carabiner-lock', 'top', v(46, -62)), clip = seat('low-clip', 'carabiner-lock', 'top', v(216, 40), { rot: -84 })
+      return [terrain('ground', 'rock', [[-150, 57], [250, 57], [250, 84], [-150, 84]]), tall, low, high, clip,
+        slung('high-sling', high, tall, 'high'), slung('low-sling', clip, low, 'trunk'),
+        rope('tied', [on(tall, 'middle'), at(-140, -8)], { start: 'bowline', color: BLUE }), rope('round', [at(-140, 48), on(tall, 'trunk'), at(110, 48)], { color: '#4caf50' })]
+    })(), 'Rope goes round the trunk: a sling with a carabiner in it, a rope tied round it with a bowline, or a rope led past it. The tall tree takes rope at three heights.'),
     step('On a tube', (() => {
       const hook = gear('hook', 'scaffold-hook', 0, 0)
       return [gear('tube', 'dot', 0, -37, { scale: 2.4 }), hook, holds(hook, 'one', 'eye', 'carabiner-lock')]

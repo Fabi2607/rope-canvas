@@ -305,7 +305,7 @@ export function equipment(d: Design): { gear: PartRow[]; people: PartRow[] } {
     if (i.type !== 'gear') continue
     const t = gearType(i.kind)
     if (!t || t.category === 'Marks' || t.rope || t.kind === 'rock' || t.kind === 'hand') continue
-    if (['boulder', 'tree', 'rock-spike', 'rock-thread', 'stalagmite'].includes(t.kind)) count(gear, `Natural anchor (${t.name.toLowerCase()})`, i.spec)
+    if (['boulder', 'tree', 'tree-tall', 'rock-spike', 'rock-thread', 'stalagmite'].includes(t.kind)) count(gear, `Natural anchor (${(t.listed ?? t.name).toLowerCase()})`, i.spec)
     else count(t.category === 'People & loads' && t.kind !== 'bag' ? people : gear, listedName(i), i.spec || (productOf(i)?.spec ?? ''))
   }
   const rows = (m: Map<string, PartRow>) => [...m.values()].sort((a, b) => a.name.localeCompare(b.name) || a.detail.localeCompare(b.detail))

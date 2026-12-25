@@ -162,6 +162,42 @@ export function withReach(end: RopeEnd, reach: number | null, longer = 0): Knot 
   }
   return stretched.get(key)
 }
+const posted = new Map<string, Knot & { hide: [number, number] }>()
+/**
+ * A knot at a rope's end whose loop lies round a post: from the knot to one side of it, behind it, and back from the other
+ * side. The two sides, and which way is up, are in the knot's coordinates. `hide` says which points lie behind the post.
+ */
+export function withPost(end: RopeEnd, sides: [Vec, Vec], up: Vec, longer = 0): (Knot & { hide: [number, number] }) | undefined {
+  const knot = withReach(end, null, longer), body = knot && bodyOf(KNOTS[end]!) + longer
+  if (!knot || !body) return undefined
+  const key = `${end} ${longer} ${[...sides, up].map((v) => `${v.x.toFixed(2)} ${v.y.toFixed(2)}`).join(' ')}`, known = posted.get(key)
+  if (known) return known
+  // The loop: from where its first leg leaves the knot to where its second one comes back.
+  const tip = knot.path.reduce((b, p, k) => (p[0] < knot.path[b][0] ? k : b), 0)
+  let [i, j] = [tip, tip]
+  while (i > 0 && knot.path[i][0] < body - 0.5) i--
+  while (j < knot.path.length - 1 && knot.path[j][0] < body - 0.5) j++
+  const at = (k: number): Vec => ({ x: knot.path[k][0], y: knot.path[k][1] }), [p, q] = [at(i), at(j)]
+  const gap = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y), high = (v: Vec) => v.x * up.x + v.y * up.y
+  // The legs do not cross. Where that leaves a choice, the lower one goes across the front to the far side.
+  const cost = ([a, b]: [Vec, Vec]) => gap(p, a) + gap(q, b) + (gap(p, a) > gap(q, b) ? high(p) - high(q) : high(q) - high(p)) * 0.2
+  const [a, b] = cost(sides) <= cost([sides[1], sides[0]]) ? sides : [sides[1], sides[0]]
+  /** A leg that leaves the knot as before and then runs straight to the side of the post. */
+  const leg = (from: number, out: number, to: Vec): Vec[] => {
+    const s = at(from), t = at(from + out), l = gap(s, t) || 1, far = Math.min(8, gap(s, to) * 0.4), c = { x: s.x + ((t.x - s.x) / l) * far, y: s.y + ((t.y - s.y) / l) * far }
+    return Array.from({ length: 12 }, (_, k) => { const u = (k + 1) / 12, w = 1 - u; return { x: w * w * s.x + 2 * u * w * c.x + u * u * to.x, y: w * w * s.y + 2 * u * w * c.y + u * u * to.y } })
+  }
+  const first = leg(i, 2, a), second = leg(j, -2, b).reverse()
+  // Behind the post it lies away from the knot.
+  const away = up.x > 0.5 ? -12 : 12
+  const behind = [0.25, 0.5, 0.75].map((u): Vec => { const h = away * u * (1 - u); return { x: a.x + (b.x - a.x) * u + up.x * h, y: a.y + (b.y - a.y) * u + up.y * h } })
+  const flat = (l: Vec[], z: number) => l.map((v): P3 => [v.x, v.y, z])
+  const path = [...knot.path.slice(0, i + 1), ...flat(first, knot.path[i][2]), ...flat(behind, knot.path[tip][2]), ...flat(second, knot.path[j][2]), ...knot.path.slice(j)]
+  const made = { ...knot, path, outline: toPath(path), runs: layered([path]), hide: [i + first.length, i + first.length + behind.length + 1] as [number, number] }
+  if (posted.size > 200) posted.clear()
+  posted.set(key, made)
+  return made
+}
 const bodies = new Map<Knot, number>()
 /** How far from the point a loop is tied at its knot begins. */
 const bodyOf = (knot: Knot): number => {

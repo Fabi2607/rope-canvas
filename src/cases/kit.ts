@@ -53,6 +53,8 @@ export const on = (g: Gear, port: string, bend?: Vec): RopeNode => ({ ...portOf(
 export const at = (x: number, y: number, bend?: Vec): RopeNode => ({ x, y, ...(bend ? { bend } : {}) })
 export const rope = (id: string, nodes: RopeNode[], over: Partial<Rope> = {}): Rope => newRope(nodes, { id, ...over })
 export const cord = (id: string, nodes: RopeNode[], over: Partial<Rope> = {}): Rope => rope(id, nodes, { weight: 'cord', color: '#f0932b', ...over })
+/** A sling round a tree or rock, with a connector in it. */
+export const slung = (id: string, clip: Gear, anchor: Gear, port = 'sling'): Rope => cord(id, [on(clip, 'top'), on(anchor, port), on(clip, 'top')], { color: '#f0932b' })
 export const text = (id: string, x: number, y: number, t: string, over: Partial<Text> = {}): Text => ({ id, type: 'text', x, y, text: t, size: 15, bold: false, ...over })
 export const arrow = (id: string, a: Vec, b: Vec, label = '', over: Partial<Arrow> = {}): Arrow => ({ id, type: 'arrow', style: 'arrow', a, b, bend: v(0, 0), label, ...over })
 export const dimension = (id: string, a: Vec, b: Vec, label: string) => arrow(id, a, b, label, { style: 'dimension' })
