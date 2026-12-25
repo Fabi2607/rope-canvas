@@ -190,15 +190,29 @@ function relax(net: Network, falling: Set<number>, limit: number): Omit<Rest, 'f
   }
 }
 
-/** Solves (h + damp) d = g by Cholesky's method. Null when that is not positive definite. */
+/** Solves (h + damp) d = g. Null when that is not positive definite. */
 function solveSym(h: Float64Array, g: Float64Array, n: number, damp: number): Float64Array | null {
-  const l = new Float64Array(n * n), d = new Float64Array(n)
-  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) {
-    let s = (h[i * n + j] + h[j * n + i]) / 2 + (i === j ? damp : 0)
-    for (let k = 0; k < j; k++) s -= l[i * n + k] * l[j * n + k]
-    if (i === j) { if (s <= 1e-12) return null; l[i * n + i] = Math.sqrt(s) } else l[i * n + j] = s / l[j * n + j]
+  const l = new Float64Array(n * n)
+  for (let i = 0; i < n; i++) for (let j = 0; j <= i; j++) l[i * n + j] = (h[i * n + j] + h[j * n + i]) / 2 + (i === j ? damp : 0)
+  return cholesky(l, g, n, 1e-12)
+}
+/**
+ * Solves a symmetric system by Cholesky's method, from its lower half, which is overwritten. Null when it is not positive definite.
+ * What has nothing to do with each other leaves zeros at the start of a row. They stay zero, and are left out.
+ */
+export function cholesky(l: Float64Array, g: Float64Array, n: number, least: number): Float64Array | null {
+  const d = new Float64Array(n), first = new Int32Array(n)
+  for (let i = 0; i < n; i++) {
+    let f = 0
+    while (f < i && l[i * n + f] === 0) f++
+    first[i] = f
+    for (let j = f; j <= i; j++) {
+      let s = l[i * n + j]
+      for (let k = Math.max(f, first[j]); k < j; k++) s -= l[i * n + k] * l[j * n + k]
+      if (i === j) { if (s <= least) return null; l[i * n + i] = Math.sqrt(s) } else l[i * n + j] = s / l[j * n + j]
+    }
   }
-  for (let i = 0; i < n; i++) { let s = g[i]; for (let k = 0; k < i; k++) s -= l[i * n + k] * d[k]; d[i] = s / l[i * n + i] }
-  for (let i = n - 1; i >= 0; i--) { let s = d[i]; for (let k = i + 1; k < n; k++) s -= l[k * n + i] * d[k]; d[i] = s / l[i * n + i] }
+  for (let i = 0; i < n; i++) { let s = g[i]; for (let k = first[i]; k < i; k++) s -= l[i * n + k] * d[k]; d[i] = s / l[i * n + i] }
+  for (let i = n - 1; i >= 0; i--) { d[i] /= l[i * n + i]; for (let k = first[i]; k < i; k++) d[k] -= l[i * n + k] * d[i] }
   return d
 }
