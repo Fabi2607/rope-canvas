@@ -26,6 +26,12 @@ export function Menu({ label, children }: { label: ReactNode; children: ReactNod
 export const Icon = ({ d }: { d: string }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
 export const Label = ({ icon, text }: { icon: string; text: string }) => <><Icon d={icon} /><span className="label">{text}</span></>
 
+export const openManual = () => set({ manual: '' })
+/** On a small screen the manual is in the menu, as the bar has no room for it. */
+export const ManualButton = () => (useCompact()
+  ? null
+  : <button onClick={openManual} title="User manual (?)" aria-label="User manual">Help</button>)
+
 /** In place of the title field and the state of saving, for an example that is only looked at. */
 export function ViewedTitle({ title, onKeep }: { title: string; onKeep: () => void }) {
   return (
@@ -80,7 +86,9 @@ export function TopBar({ onDesigns, onBack }: { onDesigns: () => void; onBack?: 
         <button onClick={() => exportPng(d, stepOf(s)).catch(() => say('The PNG could not be created. Try the SVG export.'))}>This figure as PNG</button>
         <button onClick={() => void exportJson(d)}>Project file</button>
         {!s.viewing && <button onClick={() => setReleasing(true)}>Release this drawing…</button>}
+        {compact && <button onClick={openManual}>User manual</button>}
       </Menu>
+      <ManualButton />
     </header>
     {releasing && <ReleaseDialog onClose={() => setReleasing(false)} />}
     </>

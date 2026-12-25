@@ -16,6 +16,8 @@ RopeCanvas is a drawing tool. Its simulation estimates the forces in a system at
 - Symbols come as **generic** or as a **specific product** from a content pack. Choose the set at the top of the library, search by product name, or switch a placed item under "Version"; its ropes stay attached.
 - **Content packs** (`*.ropecanvas-pack.json`, Designs → Content) bring other people's devices, document styles and examples. They hold data only and are checked when imported. Each lives in a repository of its own, such as `rope-canvas-petzl`; with it checked out next to this one, `PACK=../rope-canvas-petzl npm run pack` builds it into `packs/local/`, which the full build then has built in.
 
+The **user manual** is in the app: **Help** in the top bar (on a phone, in the Export menu), or the key `?`. `#manual=ropes` behind the address links to a chapter.
+
 ## Run it
 
 ```bash
@@ -70,6 +72,7 @@ Forgejo does this by itself: `.forgejo/workflows/deploy.yml` checks every push a
 | 0, + and − | Fit, zoom |
 | Alt while dragging | No snapping |
 | Space or middle button, drag | Pan |
+| ? | User manual |
 
 ## Product names
 

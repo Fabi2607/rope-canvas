@@ -482,7 +482,7 @@ function Hit({ item, items, px }: { item: Item; items: Item[]; px: number }) {
   }
 }
 
-function Handles({ item, items, px, lit }: { item: Item; items: Item[]; px: number; lit: number | null }) {
+export function Handles({ item, items, px, lit }: { item: Item; items: Item[]; px: number; lit: number | null }) {
   const dot = (name: string, p: Vec, index = 0, extra = '') => <circle key={name + index} cx={p.x} cy={p.y} r={5.5 * px} strokeWidth={2 * px} className={`handle ${extra}`} data-handle={name} data-index={index} />
   const diamond = (name: string, p: Vec, index = 0) => <rect key={name + index} x={p.x - 4.5 * px} y={p.y - 4.5 * px} width={9 * px} height={9 * px} strokeWidth={1.8 * px} transform={`rotate(45 ${p.x} ${p.y})`} className="handle bend" data-handle={name} data-index={index}><title>{name.endsWith('loop') ? 'Drag to move the loop' : 'Drag to bend'}</title></rect>
   switch (item.type) {

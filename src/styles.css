@@ -48,6 +48,7 @@ h2:first-child { margin-top: 0; }
 .menu-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 20; display: grid; min-width: 230px; padding: 5px; background: #fff; border: 1px solid var(--line); border-radius: 7px; box-shadow: 0 8px 24px #1d232933; }
 .menu-list button { color: var(--ink); text-align: left; padding: 8px 10px; }
 .menu-list button:hover:not(:disabled) { background: var(--ground); }
+.topbar .segments { flex: none; }
 .topbar .icon { display: none; width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
 .path-bar { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 6px; padding: 5px; background: #fff; border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 2px 10px #1d23291f; }
 
@@ -464,6 +465,40 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .load-help .dialog-body .formula { padding-left: 22px; font-size: 16px; }
 .load-help .formula span { display: inline-block; margin-left: 28px; }
 .load-help sub, .load-help sup { font-size: 0.72em; line-height: 0; }
+.manual { width: min(980px, 94vw); }
+.manual .dialog-top h1 { flex: 1; }
+.manual-pick { display: none; }
+.manual-main { flex: 1; min-height: 0; display: flex; margin: 14px -20px 0; border-top: 1px solid var(--line); }
+.manual nav { flex: 0 0 220px; overflow-y: auto; padding: 14px 8px 14px 12px; border-right: 1px solid var(--line); }
+.manual nav ol { margin: 0; padding: 0; list-style: none; }
+.manual nav a { display: block; padding: 5px 8px; border-radius: 5px; color: inherit; text-decoration: none; }
+.manual nav a:hover { background: #e6e9eb; }
+.manual nav a[aria-current] { font-weight: 600; background: #e6e9eb; }
+.manual .dialog-body { margin: 0; padding: 4px 28px 40px; line-height: 1.5; font-size: 15px; outline: none; background: #fff; }
+.manual section { max-width: 68ch; padding-top: 14px; }
+.manual section + section { margin-top: 26px; border-top: 1px solid var(--line); }
+.manual h2 { margin: 0 0 8px; font-size: 21px; font-weight: 600; }
+.manual h3 { margin: 20px 0 6px; font-size: 16px; font-weight: 600; }
+.manual .dialog-body p { margin: 0 0 10px; color: inherit; font-size: inherit; }
+.manual .dialog-body ul, .manual .dialog-body ol { margin: 0 0 12px; padding-left: 22px; }
+.manual .dialog-body li { margin: 0 0 5px; }
+.manual .dialog-body a { color: var(--select); }
+.manual .dialog-body table { width: 100%; margin: 0 0 14px; border-collapse: collapse; font-size: inherit; }
+.manual .dialog-body th, .manual .dialog-body td { padding: 5px 12px 5px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.manual .dialog-body .manual-note { padding: 9px 12px; border-left: 3px solid var(--red); background: var(--panel); }
+.manual figure { margin: 14px 0 16px; }
+.manual figure > svg { display: block; width: 100%; max-height: 340px; }
+.manual figure > .manual-rope { max-height: 260px; }
+.manual figcaption { margin-top: 6px; color: var(--soft); font-size: 13px; }
+.manual-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; font-size: 13px; }
+.manual-steps svg { display: block; width: 100%; height: 130px; }
+.manual .dialog-body .manual-symbols { display: flex; flex-wrap: wrap; gap: 10px; padding: 0; list-style: none; }
+.manual-symbols li { width: 104px; text-align: center; font-size: 13px; line-height: 1.25; }
+.manual-symbols svg { display: block; width: 74px; height: 74px; margin: 0 auto 4px; }
+.manual kbd + kbd { margin-left: 4px; }
+.manual kbd { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; background: var(--panel); font: inherit; font-size: 13px; white-space: nowrap; }
+.manual code { font-family: ui-monospace, monospace; font-size: 0.9em; }
+.manual .tool-icon { width: 18px; height: 18px; margin-right: 6px; vertical-align: -4px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .release-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; }
 .release-list li { display: flex; gap: 8px; }
 .release-list b { flex: none; display: grid; place-items: center; min-width: 22px; height: 20px; border-radius: 10px; background: var(--ink); color: #fff; font-size: 11px; }
@@ -533,6 +568,12 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .drawer .step-tools button { min-height: 40px; }
 .drawer .layers button, .drawer .buttons button { min-height: 38px; }
 
+/* A narrow window with the full layout: the views and languages stay whole. */
+@media (max-width: 900px) {
+  .topbar { gap: 4px; }
+  .saved:not(.failed) { display: none; }
+  .topbar button, .menu summary { padding-left: 8px; padding-right: 8px; }
+}
 @media (max-width: 760px), (max-height: 500px) {
   .topbar { gap: 2px; padding-left: 6px; padding-right: 6px; }
   .topbar .logo, .topbar .label, .saved:not(.failed) { display: none; }
@@ -563,6 +604,13 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
   .picker .dialog-top button { margin-left: 0; }
   .search-bar { padding: 10px 0 8px; gap: 8px; }
   .dialog-body { margin: 0 -12px; padding: 4px 12px 12px; }
+  .manual .dialog-top h1 { flex: 1; }
+  .manual .manual-pick { display: block; order: 1; width: 100%; min-height: 40px; }
+  .manual nav { display: none; }
+  .manual-main { margin: 10px -12px 0; }
+  .manual .dialog-body { padding: 4px 16px 32px; }
+  .manual-steps { grid-template-columns: 1fr; }
+  .manual-steps svg { height: 170px; }
   .quiet { min-height: 36px; }
   .doc-row { flex-wrap: wrap; justify-content: flex-end; }
   .doc-row .design { flex: 1 1 100%; }

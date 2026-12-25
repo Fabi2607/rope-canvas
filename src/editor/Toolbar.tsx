@@ -2,7 +2,7 @@ import { useCoarse } from './device'
 import { set, setTool, useStore, type Tool } from './store'
 import { fitView, zoomBy } from './view'
 
-const TOOLS: [Tool, string, string, string][] = [
+export const TOOLS: [Tool, string, string, string][] = [
   ['select', 'Select', 'V', 'M6 3l11 10h-6l3 6-3 1.4-3-6L6 18Z'],
   ['rope', 'Rope', 'R', 'M4 19C4 9 11 17 12 11S13 4 20 5'],
   ['terrain', 'Terrain', 'G', 'M3 19L7 9l4 2 4-7 6 15Z'],
