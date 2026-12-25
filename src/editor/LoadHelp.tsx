@@ -38,6 +38,14 @@ export function LoadHelp({ onClose }: { onClose: () => void }) {
           <li><b>Proportions count.</b> The forces follow from the angles as drawn, so draw them as they will be.</li>
         </ul>
 
+        <h2>What the labels say</h2>
+        <ul>
+          <li><b>Arrows</b> show the pull on what stands firm: anchors, people on the ground, and edges.</li>
+          <li><b>Light labels on ropes</b> give the tension there.</li>
+          <li><b>Dark labels</b> give the force through a device or connector: the largest at any of its attachment points. On a pulley, this is what pulls on its eye.</li>
+          <li><b>You choose what is shown</b> under “Forces shown”. Click an item to always or never show its force.</li>
+        </ul>
+
         <h2>Stretch</h2>
         <p>Rope gets longer under load, and stiffer the harder it is pulled. All ropes follow one typical curve, scaled by the elongation on their label. Stretch decides how ropes or anchors share a load, and how far a line sags.</p>
 

@@ -450,7 +450,7 @@ export function Canvas() {
           {snap?.port && <circle cx={snap.port.x} cy={snap.port.y} r={8 * px} className="joined" strokeWidth={2.5 * px} />}
           {marquee && <rect {...rect(marquee)} className="marquee" strokeWidth={px} />}
         </g>
-        {loads && <Forces loads={loads} px={px} drawn={!s.settled} />}
+        {loads && <Forces loads={loads} px={px} drawn={!s.settled} shows={s.shows} />}
         {single && !loading && canEdit.has(single.id) && <Handles item={single} items={items} px={hpx} lit={s.section?.rope === single.id ? s.section.index : null} />}
       </g>
     </svg>

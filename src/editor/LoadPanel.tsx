@@ -9,8 +9,9 @@ import type { Hand } from '../simulation/network'
 import { usualStretch, canGrip, canPull, captures, efficiencyOf, grips, isFixed, massOf } from '../simulation/network'
 import { kN, speedUp } from '../draw/Forces'
 import { LeftOut, LoadHelp } from './LoadHelp'
+import { ForceKinds } from './ForceKinds'
 import { RopeKind } from './RopeKind'
-import { editItem, set, stepOf, useStore } from './store'
+import { editItem, set, showForces, stepOf, useStore } from './store'
 
 /** A number that may be left empty, for the usual value. */
 function Amount({ label, unit, value, usual, limits, onChange }: { label: string; unit: string; value?: number; usual?: string; limits: readonly [number, number]; onChange: (v?: number) => void }) {
@@ -84,7 +85,7 @@ function Outcome({ loads, name, items }: { loads: Loads; name: (id: string) => s
 }
 
 function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => string; items: Item[] }) {
-  const { settled, viewing } = useStore(), [help, setHelp] = useState(false)
+  const { settled, shows, viewing } = useStore(), [help, setHelp] = useState(false)
   const ropes = [...new Set(loads.runs.map((r) => r.rope))].map((id) => { const runs = loads.runs.filter((r) => r.rope === id); return { id, most: runs.reduce((a, b) => (b.tension > a.tension ? b : a)) } })
   const what = { gear: '', end: ', held end', edge: ', over the edge' }
   return (
@@ -96,6 +97,7 @@ function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => 
       {loads.falling.length > 0 && <p className="notice" role="status">Nothing holds: {loads.falling.map(name).join(', ')}. Attach it to an anchor or a rope to include it.</p>}
       {loads.settled && <>
         <label className="check"><input type="checkbox" checked={settled} onChange={(e) => set({ settled: e.target.checked })} />Show the system under load</label>
+        <ForceKinds value={shows} onChange={showForces} />
         <p>{loads.mass > 0 ? `${Math.round(loads.mass)} kg hang in the system.` : 'Nothing with a weight hangs here yet. Click what should carry a load, such as a carabiner, and enter its weight.'}</p>
         <Outcome loads={loads} name={name} items={items} />
         {loads.moving.length > 0 && <>
@@ -120,6 +122,17 @@ function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => 
         <LeftOut />
       </details>
     </>
+  )
+}
+
+/** Whether the force of one item is written on the drawing. */
+function OwnLabel({ value, kind, onChange }: { value?: boolean; kind: string; onChange: (v?: boolean) => void }) {
+  return (
+    <label className="field"><span>Force on the drawing</span>
+      <select value={value === undefined ? '' : value ? 'always' : 'never'} onChange={(e) => onChange(e.target.value ? e.target.value === 'always' : undefined)}>
+        <option value="">{kind}</option><option value="always">Always shown</option><option value="never">Never shown</option>
+      </select>
+    </label>
   )
 }
 
@@ -155,6 +168,7 @@ function GearLoads({ g, loads, name }: { g: Gear; loads: Loads; name: string }) 
       {captures(g) && <Lets g={g} />}
       {canGrip(g) && g.kind !== 'pulley-capture' && <label className="check"><input type="checkbox" checked={grips(g)} onChange={(e) => change(g, { grip: e.target.checked }, 'grip')} />Holds the rope that runs through it</label>}
       {(canGrip(g) || g.kind === 'edge-roller') && !grips(g) && <Amount label="Efficiency at half a turn" unit="%" value={g.load?.efficiency} usual={String(efficiencyOf({ ...g, load: undefined }))} limits={LOAD_LIMITS.efficiency} onChange={(efficiency) => change(g, { efficiency }, 'efficiency')} />}
+      <OwnLabel value={g.load?.label} kind={!fixed && category === 'People & loads' ? 'As usual: not shown' : `As chosen for ${fixed ? 'anchors' : category === 'Connectors' ? 'connectors' : 'devices'}`} onChange={(label) => change(g, { label }, 'label')} />
       {category === 'Descenders' && grips(g) && <p>It holds the rope as if the brake strand were held firmly.</p>}
     </>
   )
@@ -192,6 +206,7 @@ function RopeLoads({ r, loads, name }: { r: Rope; loads: Loads; name: string }) 
       <Amount label="Line tension before loading" unit="kN" value={load.tension} usual="0" limits={LOAD_LIMITS.tension} onChange={(v) => change(r, { tension: v || undefined }, 'tension')} />
       <Amount label="Real length" unit="m" value={load.length} usual="not set" limits={LOAD_LIMITS.length} onChange={(v) => change(r, { length: v }, 'length')} />
       {tip('start')}{tip('end')}
+      <OwnLabel value={load.label} kind="As chosen for ropes" onChange={(label) => change(r, { label }, 'label')} />
     </>
   )
 }

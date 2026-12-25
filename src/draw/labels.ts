@@ -1,4 +1,4 @@
-import { ARROW_LABEL_SIZE, arrowLabelAt, gearBox, itemBox, textWidth, type Box } from '../model/geometry'
+import { ARROW_LABEL_SIZE, arrowLabelAt, captionBox, gearBox, itemBox, textWidth, type Box } from '../model/geometry'
 import type { Item, Vec } from '../model/types'
 
 /**
@@ -34,7 +34,8 @@ export function placer(items: Item[], ropes: Line[], px: number) {
   for (const i of items) {
     if (i.type === 'gear') {
       gear.push(scaled(gearBox(i)))
-      if (i.label) words.push(scaled(itemBox({ ...i, scale: 0.01 }, items)!))
+      const caption = captionBox(i)
+      if (caption) words.push(scaled(caption))
     } else if (i.type === 'text') words.push(scaled(itemBox(i, items)!))
     else if (i.type === 'arrow') {
       signs.push([{ x: i.a.x / px, y: i.a.y / px }, { x: i.b.x / px, y: i.b.y / px }])

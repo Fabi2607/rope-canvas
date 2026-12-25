@@ -10,7 +10,7 @@ const WORDS = {
     part: 'Part', module: 'Module', chapter: 'Chapter', chapters: 'Chapters', page: 'p.', glossary: 'Glossary', brokenRef: 'missing reference', quoteOpen: '“', quoteClose: '”',
     revisions: 'Revisions', release: 'Release', date: 'Date', change: 'Change', notReleased: 'Not released yet.',
     forces: 'Forces are estimated for a system at rest, with {mass} kg in it. They do not say whether it is safe.', noBalance: 'No forces shown: no balance was found for this drawing.',
-    pull: 'Pull: {force}.', pullStays: 'The loads stay where they are.', shifted: 'Loads go a short way and rest again: they are shown there.', notHeld: 'Loads that nothing holds are not counted.',
+    pull: 'Pull: {force}.', pullStays: 'The loads stay where they are.', shifted: 'Loads go a short way and rest again: they are shown there.', notHeld: 'Loads that nothing holds are not counted.', through: 'Dark labels: the force through a piece of gear.',
     moving: 'Loads set off, and are shown once they speed up evenly. Wide arrows: the force that sets a load moving, and its acceleration.',
   },
   de: {
@@ -21,7 +21,7 @@ const WORDS = {
     part: 'Teil', module: 'Modul', chapter: 'Kapitel', chapters: 'Kapitel', page: 'S.', glossary: 'Glossar', brokenRef: 'fehlender Verweis', quoteOpen: '„', quoteClose: '“',
     revisions: 'Änderungsverlauf', release: 'Freigabe', date: 'Datum', change: 'Änderung', notReleased: 'Noch nicht freigegeben.',
     forces: 'Kräfte geschätzt für ein ruhendes System mit {mass} kg. Sie sagen nicht, ob es sicher ist.', noBalance: 'Keine Kräfte gezeigt: Für diese Zeichnung wurde kein Gleichgewicht gefunden.',
-    pull: 'Zug: {force}.', pullStays: 'Die Lasten bleiben, wo sie sind.', shifted: 'Lasten bewegen sich ein kurzes Stück und kommen wieder zur Ruhe: Sie sind dort gezeigt.', notHeld: 'Lasten, die nichts hält, sind nicht mitgerechnet.',
+    pull: 'Zug: {force}.', pullStays: 'Die Lasten bleiben, wo sie sind.', shifted: 'Lasten bewegen sich ein kurzes Stück und kommen wieder zur Ruhe: Sie sind dort gezeigt.', notHeld: 'Lasten, die nichts hält, sind nicht mitgerechnet.', through: 'Dunkle Felder: die Kraft, die durch ein Gerät geht.',
     moving: 'Lasten setzen sich in Bewegung und sind gezeigt, sobald sie gleichmäßig schneller werden. Breite Pfeile: die Kraft, die eine Last in Bewegung setzt, und ihre Beschleunigung.',
   },
 } satisfies Record<Lang, Record<string, string>>
