@@ -34,6 +34,8 @@ export interface State {
   lang: Lang | null
   /** The id of the example that is only looked at: nothing changes it and it is not stored, until the user makes it their own (`keepCopy`). */
   viewing: string | null
+  /** The chapter the open manual was last led to (empty for its start), or null while it is closed. */
+  manual: string | null
 }
 
 const SHOWS = 'rope-canvas-forces'
@@ -49,7 +51,7 @@ const NONE: ReadonlySet<string> = new Set()
 const first = newDesign()
 let state: State = {
   history: startHistory(first), draft: null, stepId: first.steps[0].id, selected: NONE, tool: 'select', placing: null,
-  mode: 'draw', settled: true, shows: shownBefore(), panel: null, grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null, section: null, lang: null, viewing: null,
+  mode: 'draw', settled: true, shows: shownBefore(), panel: null, grid: true, view: { x: 0, y: 0, z: 1 }, saving: 'saved', message: null, section: null, lang: null, viewing: null, manual: null,
 }
 const listeners = new Set<() => void>()
 

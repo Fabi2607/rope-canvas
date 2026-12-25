@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { DocumentEditor } from './document/Editor'
 import { closeDoc, getDocState, libraryNow, openDoc, refreshLibrary, setDocState, showLanguage, useDocStore } from './document/store'
 import { Canvas } from './editor/Canvas'
@@ -14,7 +14,7 @@ import { Toolbar } from './editor/Toolbar'
 import { TopBar } from './editor/TopBar'
 import { ViewPanel } from './editor/ViewPanel'
 import { getState, goToStep, openDesign, say, set, setMode, translating, useStore } from './editor/store'
-import { currentHash, parseHash, syncAddress, type ExampleLink } from './editor/links'
+import { currentHash, parseHash, parseManual, syncAddress, type ExampleLink } from './editor/links'
 import { fitView } from './editor/view'
 import { zRigExample } from './examples/z-rig'
 import { copyOfBundle, type Doc } from './model/documents'
@@ -22,6 +22,9 @@ import type { Design, Lang } from './model/types'
 import { Sheet } from './sheet/Sheet'
 import { importLibrary, listDesigns, loadDesign, loadDoc, loadLibrary, saveDesign, saveDoc, saveVersion } from './storage/db'
 import { packsLoaded, usePacks } from './packs/content'
+
+// Loaded on demand, so it does not slow down starting the app.
+const Manual = lazy(() => import('./manual/Manual'))
 
 const LAST = 'rope-canvas-last-design'
 /** Set while a document is open, so the app opens it again. */
@@ -96,7 +99,7 @@ export function App() {
   // Installing or removing a content pack changes what devices and styles look like: everything renders again.
   usePacks()
   const store = useStore()
-  const { history, mode, message, stepId, viewing } = store
+  const { history, mode, message, stepId, viewing, manual } = store
   const compact = useCompact()
   const [ready, setReady] = useState(false)
   const [designs, setDesigns] = useState<false | 'mine' | 'docs' | 'examples'>(false)
@@ -187,17 +190,35 @@ export function App() {
   useEffect(() => {
     if (started.current) return
     started.current = true
-    const link = parseHash(location.hash)
-    void start().then(async (d) => { openDesign(d); if (link) await follow(link); if (!link || !currentHash()) await startDoc(); setReady(true) })
+    const link = parseHash(location.hash), chapter = parseManual(location.hash)
+    void start().then(async (d) => { openDesign(d); if (link) await follow(link); if (!link || !currentHash()) await startDoc(); set({ manual: chapter }); setReady(true) })
   }, [follow])
   useEffect(() => {
     if (!ready) return
     // A link entered while the app is open. Links within a document change the address too: the example's comes back.
-    const onHash = () => { const link = parseHash(location.hash); if (link && location.hash !== currentHash()) void follow(link).finally(syncAddress); else syncAddress() }
+    const onHash = () => {
+      const chapter = parseManual(location.hash)
+      if (chapter !== null) { set({ manual: chapter }); return }
+      const link = parseHash(location.hash)
+      // An example shows in place of the manual.
+      if (link) set({ manual: null })
+      if (link && location.hash !== currentHash()) void follow(link).finally(syncAddress)
+      else syncAddress()
+    }
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [ready, follow])
   useEffect(() => { if (ready) syncAddress() })
+  useEffect(() => {
+    if (!ready) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '?' || e.ctrlKey || e.metaKey || (e.target instanceof Element && e.target.closest('input, textarea, select, dialog'))) return
+      e.preventDefault()
+      set({ manual: '' })
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [ready])
 
   /** From a handbook to one of its chapters. */
   const openDocById = useCallback(async (id: string) => {
@@ -248,6 +269,7 @@ export function App() {
       )}
       </>}
       {designs && <DesignsDialog onClose={close} onOpen={open} onOpenDoc={openDocument} onView={async (id) => { await viewExample(id) }} currentDoc={doc && !drawing ? doc.history.now.id : undefined} tab={designs} />}
+      {manual !== null && <Suspense><Manual /></Suspense>}
       {message && <p className="toast" role="status">{message}</p>}
     </div>
   )

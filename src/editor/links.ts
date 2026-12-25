@@ -27,9 +27,15 @@ export function parseHash(hash: string): ExampleLink | null {
   return { id, ...(Number.isInteger(step) && step > 1 && { step }), ...(mode && { mode }), ...(lang && { lang }) }
 }
 
+/** The chapter a link to the manual leads to (`#manual=ropes`), empty for its start (`#manual`), or null if it is no such link. */
+export const parseManual = (hash: string): string | null => new URLSearchParams(hash.replace(/^#/, '')).get('manual')
+const manualHash = (chapter: string) => `#manual${chapter && `=${chapter}`}`
+
 /** The link to the example on screen as it is shown, or null while the user's own work is open. */
 export function currentHash(): string | null {
   const doc = getDocState(), s = getState()
+  // The manual lies over everything else. Closed, the address is again that of what is below it.
+  if (s.manual !== null) return manualHash(s.manual)
   if (doc) return doc.viewing ? toHash({ id: doc.viewing, lang: doc.lang === doc.history.now.languages[0] ? undefined : doc.lang }) : null
   if (!s.viewing) return null
   return toHash({ id: s.viewing, step: designOf(s).steps.findIndex((x) => x.id === s.stepId) + 1, mode: s.mode, lang: s.lang ?? undefined })
@@ -38,12 +44,16 @@ export function currentHash(): string | null {
 /** Keeps the address in step with what is shown. It replaces the address, so stepping through leaves no trail behind. */
 export function syncAddress(): void {
   const hash = currentHash()
-  if (hash ? hash !== location.hash : parseHash(location.hash)) history.replaceState(null, '', hash ?? location.pathname + location.search)
+  if (hash ? hash !== location.hash : parseHash(location.hash) || parseManual(location.hash) !== null) history.replaceState(null, '', hash ?? location.pathname + location.search)
 }
 
+/** Copies the link to what is shown: an example, or the manual at its chapter. */
+export const copyAddress = () => navigator.clipboard.writeText(new URL(currentHash()!, location.href).href)
+
+/** Copies the link to the example on screen. */
 export async function copyLink(): Promise<void> {
   try {
-    await navigator.clipboard.writeText(new URL(currentHash()!, location.href).href)
+    await copyAddress()
     say('Link copied. It opens this example as it is shown now.')
   } catch { say('The link could not be copied. It is in the address bar of the browser.') }
 }

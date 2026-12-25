@@ -6,7 +6,7 @@ import { findableDoc } from '../editor/MyDocuments'
 import { byName, designTitle, docTitle, type Shelf } from '../editor/shelves'
 import { find, wordsOf } from '../model/search'
 import { copyLink } from '../editor/links'
-import { Label, Menu, ViewedTitle } from '../editor/TopBar'
+import { Label, ManualButton, Menu, ViewedTitle, openManual } from '../editor/TopBar'
 import { download } from '../export/files'
 import { documentHtml } from '../export/html'
 import { plainText, toggleEmphasis, type Emphasis } from '../model/markup'
@@ -116,7 +116,7 @@ export function DocumentEditor(props: EditorProps) {
 
 function DocBar({ s, onDesigns, onKeep }: { s: DocState } & Pick<EditorProps, 'onDesigns' | 'onKeep'>) {
   const doc = s.history.now, lang = s.lang, original = doc.languages[0]
-  const title = doc.title[lang] ?? ''
+  const title = doc.title[lang] ?? '', compact = useCompact()
   const shown = textIn(doc.title, lang, original)
   const name = (shown || 'document').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'document'
   // The file says which states of its designs and documents have been exchanged, so they can come back as updates.
@@ -154,7 +154,9 @@ function DocBar({ s, onDesigns, onKeep }: { s: DocState } & Pick<EditorProps, 'o
         <button onClick={() => window.print()}>Print or save as PDF</button>
         <button onClick={() => void exportHtml()}>Web page (HTML), to read anywhere</button>
         <button onClick={() => void exportBundle()}>Document file, with its drawings</button>
+        {compact && <button onClick={openManual}>User manual</button>}
       </Menu>
+      <ManualButton />
     </header>
   )
 }
