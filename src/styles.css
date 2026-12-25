@@ -26,7 +26,7 @@ h2:first-child { margin-top: 0; }
 .topbar { display: flex; align-items: center; gap: 8px; padding: calc(7px + env(safe-area-inset-top)) 12px 7px; background: var(--ink); color: #fff; }
 .topbar button, .menu summary { background: transparent; color: #fff; border: 1px solid transparent; border-radius: 5px; padding: 5px 10px; font-weight: 500; cursor: pointer; list-style: none; }
 .topbar button:hover:not(:disabled), .menu summary:hover { background: #343d46; border-color: transparent; }
-.logo { width: 26px; height: 26px; }
+.logo { flex: none; width: 26px; height: 26px; }
 .topbar .title { flex: 0 1 340px; min-width: 120px; background: transparent; border-color: transparent; font-size: 16px; font-weight: 600; color: #fff; }
 .topbar .title:hover { border-color: #56616c; }
 .topbar .title:focus { background: #fff; color: var(--ink); }
@@ -376,8 +376,9 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .changed { display: inline-block; margin-left: 2mm; padding: 0 1.5mm; border-radius: 1mm; background: #fff1c2; color: #6b5200; font-size: 8pt; font-weight: 600; vertical-align: middle; }
 
 .doc-studio { flex: 1; min-height: 0; display: grid; grid-template-columns: 248px minmax(0, 1fr) 288px; }
+.sheet-options summary { display: none; }
 .doc-studio.viewing:not(.compact) { grid-template-columns: 248px minmax(0, 1fr); }
-.doc-studio .desk { min-width: 0; background: var(--ground); }
+.doc-studio .desk { flex: 1; min-width: 0; background: var(--ground); }
 .doc-outline { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 12px; background: var(--panel); border-right: 1px solid var(--line); }
 .doc-outline ol { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 3px; }
 .outline-item { width: 100%; display: grid; gap: 1px; text-align: left; border-color: transparent; background: transparent; }
@@ -411,8 +412,8 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .empty-doc { color: var(--soft); text-align: center; margin-top: 20mm; }
 .picker .design-list { margin-top: 14px; }
 .doc-studio.compact { display: flex; flex-direction: column; }
-.doc-stage { position: relative; flex: 1; min-height: 0; display: flex; }
-.doc-stage .desk { flex: 1; min-width: 0; padding: 10px; }
+.doc-stage { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; }
+.compact .doc-stage .desk { padding: 10px; }
 .doc-stage .drawer .doc-outline, .doc-stage .drawer > :not(header) { padding: 12px; }
 .dock-fill { flex: 1; }
 .topbar .back { white-space: nowrap; }
@@ -520,6 +521,10 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
   .page-break { display: none; }
   .changed { display: none; }
 }
+@media (max-width: 1100px) {
+  .doc-studio { grid-template-columns: 200px minmax(0, 1fr) 260px; }
+  .doc-studio.viewing:not(.compact) { grid-template-columns: 200px minmax(0, 1fr); }
+}
 @media (max-width: 1000px) {
   .studio { grid-template-columns: 180px minmax(0, 1fr) 220px; }
   .toolbar span, .saved:not(.failed) { display: none; }
@@ -568,13 +573,7 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .drawer .step-tools button { min-height: 40px; }
 .drawer .layers button, .drawer .buttons button { min-height: 38px; }
 
-/* A narrow window with the full layout: the views and languages stay whole. */
-@media (max-width: 900px) {
-  .topbar { gap: 4px; }
-  .saved:not(.failed) { display: none; }
-  .topbar button, .menu summary { padding-left: 8px; padding-right: 8px; }
-}
-@media (max-width: 760px), (max-height: 500px) {
+@media (max-width: 900px), (max-height: 500px) {
   .topbar { gap: 2px; padding-left: 6px; padding-right: 6px; }
   .topbar .logo, .topbar .label, .saved:not(.failed) { display: none; }
   .topbar .icon { display: inline-block; }
@@ -582,7 +581,8 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
   .topbar .title { flex: 1 1 auto; min-width: 0; padding: 4px 6px; }
   .topbar .segments { flex: none; }
   .saved.failed { position: fixed; top: calc(54px + env(safe-area-inset-top)); left: 8px; right: 8px; z-index: 30; padding: 8px 12px; background: var(--ink); border-radius: 7px; }
-  .segments.dark button { padding: 4px 6px; font-size: 14px; }
+  .segments.dark button { flex: auto; padding: 4px 6px; font-size: 14px; }
+  .menu summary { display: grid; place-items: center; }
   .segments.dark.lang button { padding: 4px 5px; min-width: 32px; }
   .topbar { gap: 4px; }
   .topbar > button, .topbar .menu summary { padding-left: 5px; padding-right: 5px; min-width: 32px; }
@@ -591,6 +591,8 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
   .sheet-view { display: block; overflow-y: auto; }
   .sheet-options { border-right: 0; border-bottom: 1px solid var(--line); }
   .sheet-options textarea { height: 6em; }
+  .sheet-options h2 { display: none; }
+  .sheet-options summary { display: list-item; padding: 6px 0; cursor: pointer; font-weight: 500; }
   .sheet-view .desk { overflow: visible; padding: 12px; }
   .paper { box-shadow: 0 2px 10px #1d232933; }
 
@@ -620,11 +622,24 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
   .versions li span { min-width: 0; flex: 1; }
   .toast { bottom: calc(76px + env(safe-area-inset-bottom)); max-width: calc(100% - 24px); }
 }
-/* A phone on its side: little height, so panels open at the side. */
-@media (max-height: 500px) and (orientation: landscape) {
-  .compact .toolbar { left: 8px; transform: none; }
-  .compact .tool-hint { left: 8px; transform: none; max-width: 50%; }
-  .drawer, .drawer.library, .drawer.inspector { left: auto; top: 0; width: min(380px, 55%); height: auto; max-height: none; border-top: 0; border-left: 1px solid var(--line); border-radius: 12px 0 0 12px; }
+/* A tablet, a small window or a phone on its side: panels open beside the canvas, which makes room for them. */
+@media (min-width: 600px) and (max-width: 900px), (min-width: 600px) and (max-height: 500px) {
+  .segments.dark button { padding: 4px 12px; }
+  .compact { --side: 0px; }
+  .compact :is(.stage, .doc-stage):has(> .drawer) { --side: min(340px, 50%); }
+  .compact .canvas { width: calc(100% - var(--side)); }
+  .compact :is(.toolbar, .tool-hint, .path-bar) { left: calc((100% - var(--side)) / 2); max-width: calc(100% - var(--side) - 16px); }
+  .compact .zoom { right: calc(var(--side) + 8px); }
+  .compact .doc-stage .desk { margin-right: var(--side); }
+  .drawer, .drawer.library, .drawer.inspector { left: auto; top: 0; width: min(340px, 50%); height: auto; max-height: none; border-top: 0; border-left: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+  .sheet-options { display: flex; flex-wrap: wrap; align-items: start; gap: 8px; }
+  .sheet-options details { flex: 1 1 260px; }
+  .sheet-options details[open] { flex-basis: 100%; }
+  .sheet-options button.wide { width: auto; margin: 0; }
+  .manual .manual-pick { display: none; }
+  .manual nav { display: block; }
+  .manual-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .manual-steps svg { height: 130px; }
 }
 
 /* The narrowest phones. */

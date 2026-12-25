@@ -324,7 +324,7 @@ export const TEXT: Record<ChapterId, ReactNode> = {
   </>,
 
   phone: <>
-    <p>On a small screen the canvas takes all the space. The bar at the bottom opens one panel at a time: <b>Symbols</b>, the steps, and <b>Details</b>, which is called <b>Edit</b> while something is selected. This manual is in the <b>Export</b> menu at the top right.</p>
+    <p>On a small screen the canvas takes all the space. The bar at the bottom opens one panel at a time: <b>Symbols</b>, the steps, and <b>Details</b>, which is called <b>Edit</b> while something is selected. On a phone, this manual is in the <b>Export</b> menu at the top right.</p>
     <table>
       <thead><tr><th>Touch</th><th>What it does</th></tr></thead>
       <tbody>
