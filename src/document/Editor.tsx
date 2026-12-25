@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as KeyEvent, type ReactNode } from 'react'
 import { Found, Group, SearchBar, Thumb, useFolds } from '../editor/Browse'
-import { useCompact } from '../editor/device'
+import { useCompact, useRoomy } from '../editor/device'
 import { findableDesign } from '../editor/MyDesigns'
 import { findableDoc } from '../editor/MyDocuments'
 import { byName, designTitle, docTitle, type Shelf } from '../editor/shelves'
@@ -60,8 +60,7 @@ export interface EditorProps {
 export function DocumentEditor(props: EditorProps) {
   const s = useDocStore()
   const compact = useCompact()
-  const desk = useRef<HTMLDivElement>(null)
-  const fit = useFit(desk)
+  const [desk, fit] = useFit()
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, select')
@@ -77,38 +76,31 @@ export function DocumentEditor(props: EditorProps) {
     return () => window.removeEventListener('keydown', down)
   }, [])
   if (!s) return null
-  const page = (
-    <div className="desk doc-desk" ref={desk} onClick={(e) => { if (e.target === e.currentTarget) selectBlock(null) }}>
-      <Pages s={s} fit={fit} compact={compact} />
-    </div>
-  )
   return (
     <>
       <DocBar s={s} onDesigns={props.onDesigns} onKeep={props.onKeep} />
-      {compact ? (
-        <main className="doc-studio compact">
-          <div className="doc-stage">
-            {page}
-            {s.panel && (
-              <section className="drawer" aria-label={s.panel === 'outline' ? 'Outline' : 'Block'}>
-                <header><h2>{s.panel === 'outline' ? 'Outline' : 'Block'}</h2><button onClick={() => setDocState({ panel: null })}>Close</button></header>
-                {s.panel === 'outline' ? <Outline s={s} /> : <Panel s={s} {...props} />}
-              </section>
-            )}
+      <main className={`doc-studio${compact ? ' compact' : ''}${s.viewing ? ' viewing' : ''}`}>
+        {!compact && <Outline s={s} />}
+        {/* The pages stay when the layout changes: a long handbook takes a while to lay out, and keeps its place. */}
+        <div key="stage" className="doc-stage">
+          <div className="desk doc-desk" ref={desk} onClick={(e) => { if (e.target === e.currentTarget) selectBlock(null) }}>
+            <Pages s={s} fit={fit} compact={compact} />
           </div>
+          {compact && s.panel && (
+            <section className="drawer" aria-label={s.panel === 'outline' ? 'Outline' : 'Block'}>
+              <header><h2>{s.panel === 'outline' ? 'Outline' : 'Block'}</h2><button onClick={() => setDocState({ panel: null })}>Close</button></header>
+              {s.panel === 'outline' ? <Outline s={s} /> : <div className="doc-panel"><Panel s={s} {...props} /></div>}
+            </section>
+          )}
+        </div>
+        {compact ? (
           <nav className="dock" aria-label="Panels">
             <button aria-pressed={s.panel === 'outline'} onClick={() => setDocState({ panel: s.panel === 'outline' ? null : 'outline' })}>Outline</button>
             <span className="dock-fill" />
             {!s.viewing && <button aria-pressed={s.panel === 'block'} onClick={() => setDocState({ panel: s.panel === 'block' ? null : 'block' })}>{s.selected ? 'Edit block' : 'Document'}</button>}
           </nav>
-        </main>
-      ) : (
-        <main className={`doc-studio${s.viewing ? ' viewing' : ''}`}>
-          <Outline s={s} />
-          {page}
-          {!s.viewing && <aside className="doc-panel" aria-label="Properties"><Panel s={s} {...props} /></aside>}
-        </main>
-      )}
+        ) : !s.viewing && <aside className="doc-panel" aria-label="Properties"><Panel s={s} {...props} /></aside>}
+      </main>
       {s.picking && <FigurePicker s={s} />}
     </>
   )
@@ -116,7 +108,7 @@ export function DocumentEditor(props: EditorProps) {
 
 function DocBar({ s, onDesigns, onKeep }: { s: DocState } & Pick<EditorProps, 'onDesigns' | 'onKeep'>) {
   const doc = s.history.now, lang = s.lang, original = doc.languages[0]
-  const title = doc.title[lang] ?? '', compact = useCompact()
+  const title = doc.title[lang] ?? '', roomy = useRoomy()
   const shown = textIn(doc.title, lang, original)
   const name = (shown || 'document').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'document'
   // The file says which states of its designs and documents have been exchanged, so they can come back as updates.
@@ -154,7 +146,7 @@ function DocBar({ s, onDesigns, onKeep }: { s: DocState } & Pick<EditorProps, 'o
         <button onClick={() => window.print()}>Print or save as PDF</button>
         <button onClick={() => void exportHtml()}>Web page (HTML), to read anywhere</button>
         <button onClick={() => void exportBundle()}>Document file, with its drawings</button>
-        {compact && <button onClick={openManual}>User manual</button>}
+        {!roomy && <button onClick={openManual}>User manual</button>}
       </Menu>
       <ManualButton />
     </header>

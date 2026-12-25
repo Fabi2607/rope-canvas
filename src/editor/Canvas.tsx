@@ -15,7 +15,7 @@ import {
 import { useCoarse, useCompact } from './device'
 import { Forces } from '../draw/Forces'
 import { loadsIn } from '../simulation/loads'
-import { CANVAS_ID, clampZoom, fitView, zoomBy } from './view'
+import { CANVAS_ID, clampZoom, fitView, zoomBy, resized } from './view'
 
 const GRID = 10
 export const DRAG_TYPE = 'application/x-ropecanvas-gear'
@@ -60,6 +60,19 @@ export function Canvas() {
   const pinch = useRef<{ d: number; m: Vec; view: View } | null>(null)
   const coarse = useCoarse()
   const compact = useCompact()
+
+  useEffect(() => {
+    let last: { width: number; height: number } | null = null
+    const watch = new ResizeObserver(([e]) => {
+      const { width, height } = e.contentRect
+      // Hidden, as while printing, it has no size.
+      if (!width || !height) return
+      if (last && (last.width !== width || last.height !== height)) resized(last, { width, height })
+      last = { width, height }
+    })
+    watch.observe(svg.current!)
+    return () => watch.disconnect()
+  }, [])
 
   const updatePath = useCallback((p: RopeNode[]) => { pathRef.current = p; setPath(p) }, [])
   const local = (e: { clientX: number; clientY: number }): Vec => {

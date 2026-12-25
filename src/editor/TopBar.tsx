@@ -4,7 +4,7 @@ import { ReleaseDialog } from './ReleaseDialog'
 import { LANG_NAMES } from './Translate'
 import { designText } from '../model/documents'
 import { LANGS } from '../model/types'
-import { useCompact } from './device'
+import { useCompact, useRoomy } from './device'
 import { copyLink } from './links'
 import { edit, keepCopy, langOf, redoEdit, say, set, setMode, stepOf, undoEdit, useStore } from './store'
 
@@ -27,10 +27,10 @@ export const Icon = ({ d }: { d: string }) => <svg className="icon" viewBox="0 0
 export const Label = ({ icon, text }: { icon: string; text: string }) => <><Icon d={icon} /><span className="label">{text}</span></>
 
 export const openManual = () => set({ manual: '' })
-/** On a small screen the manual is in the menu, as the bar has no room for it. */
-export const ManualButton = () => (useCompact()
-  ? null
-  : <button onClick={openManual} title="User manual (?)" aria-label="User manual">Help</button>)
+/** On a phone the manual is in the menu, as the bar has no room for it. */
+export const ManualButton = () => useRoomy() && (
+  <button onClick={openManual} title="User manual (?)" aria-label="User manual"><Label icon="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.5v.1M12 3a9 9 0 1 0 .1 0Z" text="Help" /></button>
+)
 
 /** In place of the title field and the state of saving, for an example that is only looked at. */
 export function ViewedTitle({ title, onKeep }: { title: string; onKeep: () => void }) {
@@ -44,7 +44,7 @@ export function ViewedTitle({ title, onKeep }: { title: string; onKeep: () => vo
 }
 
 export function TopBar({ onDesigns, onBack }: { onDesigns: () => void; onBack?: () => void }) {
-  const compact = useCompact()
+  const roomy = useRoomy()
   const s = useStore()
   const d = s.history.now
   // An example is shown in the languages it has.
@@ -63,7 +63,7 @@ export function TopBar({ onDesigns, onBack }: { onDesigns: () => void; onBack?: 
       </>}
       <div className="segments dark" role="group" aria-label="Mode">
         <button aria-pressed={s.mode === 'draw'} onClick={() => setMode('draw')}>{s.viewing ? 'View' : 'Draw'}</button>
-        <button aria-pressed={s.mode === 'loads'} aria-label="Simulation" onClick={() => setMode('loads')}>{compact ? 'Sim.' : 'Simulation'}</button>
+        <button aria-pressed={s.mode === 'loads'} aria-label="Simulation" onClick={() => setMode('loads')}>{roomy ? 'Simulation' : 'Sim.'}</button>
         <button aria-pressed={s.mode === 'sheet'} onClick={() => setMode('sheet')}>Sheet</button>
       </div>
       {langs.length > 1 && <div className="segments dark lang" role="group" aria-label="Language">
@@ -86,7 +86,7 @@ export function TopBar({ onDesigns, onBack }: { onDesigns: () => void; onBack?: 
         <button onClick={() => exportPng(d, stepOf(s)).catch(() => say('The PNG could not be created. Try the SVG export.'))}>This figure as PNG</button>
         <button onClick={() => void exportJson(d)}>Project file</button>
         {!s.viewing && <button onClick={() => setReleasing(true)}>Release this drawing…</button>}
-        {compact && <button onClick={openManual}>User manual</button>}
+        {!roomy && <button onClick={openManual}>User manual</button>}
       </Menu>
       <ManualButton />
     </header>

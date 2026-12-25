@@ -109,9 +109,8 @@ export function App() {
   const now = history.now
   const docNow = doc?.history.now, viewingDoc = !!doc?.viewing
 
-  // The canvas changes size when the layout does.
   const drawn = !doc || drawing
-  useEffect(() => { if (ready && mode !== 'sheet' && drawn) fitView() }, [ready, mode, now.id, compact, drawn])
+  useEffect(() => { if (ready && mode !== 'sheet' && drawn) fitView() }, [ready, mode, now.id, drawn])
   // Picking a step in the steps panel shows it.
   useEffect(() => { if (getState().panel === 'steps') set({ panel: null }) }, [stepId])
 
@@ -255,13 +254,14 @@ export function App() {
       {mode === 'sheet' ? <Sheet /> : (
         compact ? (
           <main className="studio compact">
-            <div className="stage"><Canvas /><Toolbar /><Drawer /></div>
+            {/* The key keeps the canvas, and a rope half drawn on it, when the layout changes. */}
+            <div key="stage" className="stage"><Canvas /><Toolbar /><Drawer /></div>
             <Dock />
           </main>
         ) : (
           <main className={`studio ${mode}${viewing ? ' viewing' : ''}`}>
             {mode !== 'loads' && !viewing && <Library />}
-            <div className="stage"><Canvas /><Toolbar /></div>
+            <div key="stage" className="stage"><Canvas /><Toolbar /></div>
             {mode === 'loads' ? <LoadPanel /> : viewing ? <ViewPanel /> : translating(store) ? <TranslatePanel /> : <Inspector />}
             <Steps />
           </main>
