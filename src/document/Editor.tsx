@@ -12,7 +12,7 @@ import { documentHtml } from '../export/html'
 import { plainText, toggleEmphasis, type Emphasis } from '../model/markup'
 import { isUsual, USUAL_FORCES } from '../model/forces'
 import { ForceKinds } from '../editor/ForceKinds'
-import { bundleOf, designRefs, docRefs, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Forced, type LoadsShown, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
+import { bundleOf, designRefs, docRefs, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, todosOf, untranslated, withText, type Block, type BlockType, type CalloutTone, type Forced, type LoadsShown, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
 import { DEFAULT_NUMBERING, NAMES_IN, exampleNumbers, patternProblem, type Numbered } from '../model/numbering'
 import { toBundle } from '../model/file-format'
 import { markExported } from '../storage/db'
@@ -36,14 +36,14 @@ import {
  */
 
 const NAMES: Record<BlockType, string> = {
-  heading: 'Heading', paragraph: 'Paragraph', figure: 'Figure', compare: 'Comparison', method: 'Method', callout: 'Callout',
+  heading: 'Heading', paragraph: 'Paragraph', figure: 'Figure', compare: 'Comparison', method: 'Method', callout: 'Callout', todo: 'TODO',
   table: 'Table', include: 'Chapter', part: 'Part', module: 'Module', equipment: 'Equipment list', contents: 'Contents', pageBreak: 'Page break',
   revisions: 'Revisions', glossary: 'Glossary', picture: 'Picture', list: 'List', facts: 'Facts',
 }
 /** What the add menu offers. A handbook is made of chapters: notices it includes, in parts or modules if it has them. */
 const ADDABLE: Record<Doc['kind'], BlockType[]> = {
-  notice: ['heading', 'paragraph', 'list', 'figure', 'picture', 'compare', 'method', 'callout', 'table', 'facts', 'equipment', 'contents', 'glossary', 'revisions', 'pageBreak'],
-  handbook: ['include', 'part', 'module', 'heading', 'paragraph', 'list', 'callout', 'figure', 'picture', 'table', 'facts', 'contents', 'equipment', 'glossary', 'revisions', 'pageBreak'],
+  notice: ['heading', 'paragraph', 'list', 'figure', 'picture', 'compare', 'method', 'callout', 'todo', 'table', 'facts', 'equipment', 'contents', 'glossary', 'revisions', 'pageBreak'],
+  handbook: ['include', 'part', 'module', 'heading', 'paragraph', 'list', 'callout', 'todo', 'figure', 'picture', 'table', 'facts', 'contents', 'equipment', 'glossary', 'revisions', 'pageBreak'],
 }
 
 export interface EditorProps {
@@ -158,7 +158,7 @@ function summary(b: Block, doc: Doc, s: DocState): string {
   const t = (w: Words) => plainText(textIn(w, s.lang, doc.languages[0]), () => '↗')
   const design = (id: string, pin?: number) => { const d = designFor(s.lib, id, pin).design; return d && { ...d, title: designText(d, s.lang, 'title', d.title) } }
   switch (b.type) {
-    case 'heading': case 'paragraph': case 'callout': return t(b.text)
+    case 'heading': case 'paragraph': case 'callout': case 'todo': return t(b.text)
     case 'part': case 'module': return [b.number, t(b.text)].filter(Boolean).join(' ')
     case 'include': { const d = docFor(s.lib, b.doc, b.pin).doc; return d ? textIn(d.title, s.lang, d.languages[0]) : 'No notice yet' }
     case 'glossary': return b.entries.map((e) => t(e.term)).filter(Boolean).join(', ')
@@ -183,6 +183,7 @@ function Outline({ s }: { s: DocState }) {
   const i = doc.blocks.findIndex((b) => b.id === s.selected)
   const changed = new Set(changedRefs(libraryNow(s), doc).map((r) => r.block))
   const missing = new Set(missingRefs(libraryNow(s), doc))
+  const todos = todosOf(libraryNow(s), doc)
   const toTranslate = new Set(s.lang === doc.languages[0] ? [] : untranslated(doc, s.lang).map((b) => b.id))
   return (
     <nav className="doc-outline" aria-label="Outline">
@@ -190,7 +191,7 @@ function Outline({ s }: { s: DocState }) {
         {doc.blocks.map((b) => (
           <li key={b.id}>
             <button className="outline-item" aria-current={b.id === s.selected || undefined} onClick={() => { selectBlock(b.id); (s.viewing ? document.getElementById(anchor(b.id)) : document.querySelector(`[data-block="${b.id}"]`))?.scrollIntoView({ block: s.viewing ? 'start' : 'nearest', behavior: 'smooth' }); if (s.viewing) setDocState({ panel: null }) }}>
-              <b>{NAMES[b.type]}{changed.has(b.id) && <em className="flag changed-flag">Changed</em>}{missing.has(b.id) && <em className="flag missing-flag">No drawing</em>}{toTranslate.has(b.id) && <em className="flag translate-flag">To translate</em>}</b><span>{summary(b, doc, s)}</span>
+              <b>{NAMES[b.type]}{changed.has(b.id) && <em className="flag changed-flag">Changed</em>}{missing.has(b.id) && <em className="flag missing-flag">No drawing</em>}{b.type === 'include' && todos.has(b.id) && <em className="flag todo-flag">{todos.get(b.id)} TODO</em>}{toTranslate.has(b.id) && <em className="flag translate-flag">To translate</em>}</b><span>{summary(b, doc, s)}</span>
             </button>
           </li>
         ))}
@@ -560,6 +561,12 @@ function BlockPanel({ b, s, onEditDrawing, onOpenDoc }: { b: Block; s: DocState;
           <p className="hint">The words are yours: RopeCanvas does not rate methods.</p>
         </>
       )
+      case 'todo': return (
+        <>
+          <WordsField label="To write or settle" area refs value={b.text} doc={doc} keyName="text" onChange={(text) => put((x) => ({ ...x, text }) as Block, typed('text'))} />
+          <p className="hint">A TODO prints with the document. Delete it when it is done.</p>
+        </>
+      )
       case 'figure': return (
         <>
           <FigureSlot block={b.id} at={b.ref} s={s} onPick={() => setDocState({ picking: { block: b.id, slot: 0 } })} onEditDrawing={onEditDrawing} />
@@ -735,6 +742,7 @@ function Approval({ doc, s }: { doc: Doc; s: DocState }) {
   const changed = changedRefs(lib, doc)
   const missing = missingRefs(lib, doc)
   const broken = brokenRefs(lib, doc)
+  const todos = [...todosOf(lib, doc).values()].reduce((a, n) => a + n, 0)
   const unapproved = doc.blocks.flatMap((b) => {
     if (b.type !== 'include') return []
     const d = lib.docs.find((x) => x.id === b.doc)
@@ -759,6 +767,7 @@ function Approval({ doc, s }: { doc: Doc; s: DocState }) {
           <Field label="Approved by"><input value={by} onChange={(e) => setBy(e.target.value)} placeholder="Name or role" /></Field>
           <Field label="What changed"><input value={note} onChange={(e) => setNote(e.target.value)} placeholder={releases.length ? 'e.g. New anchor figure' : 'e.g. First issue'} /></Field>
           {unapproved.length > 0 && <p className="hint warn">Not approved yet: {unapproved.join(', ')}. Approve {unapproved.length === 1 ? 'it' : 'them'} first, or the handbook holds {unapproved.length === 1 ? 'its' : 'their'} draft.</p>}
+          {todos > 0 && <p className="hint warn">{todos === 1 ? 'One TODO is' : `${todos} TODOs are`} still open.</p>}
           {broken.length > 0 && <p className="hint warn">{broken.length === 1 ? 'One cross-reference points' : `${broken.length} cross-references point`} to something no longer in the document.</p>}
           {missing.length > 0 && <p className="hint warn">{missing.length === 1 ? 'One block has' : `${missing.length} blocks have`} no drawing.</p>}
           {doc.languages.slice(1).map((l) => { const n = untranslated(doc, l).length; return n > 0 && <p key={l} className="hint warn">{n === 1 ? 'One block is' : `${n} blocks are`} not translated into {LANG_NAMES[l]}.</p> })}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addBlock, approve, bundleOf, itemKey, itemsIn, missingWords, sheetOf, wordsOfDesign, changedRefs, designFor, followCurrent, missingRefs, releasesOf, designRefs, designText, docFor, latestRelease, moveBlock, newBlock, newDoc, releaseDesign, removeBlock,
-  reopen, textIn, untranslated, updateBlock, withDesignText, withText, type Block, type Doc, type Library,
+  reopen, textIn, todosOf, untranslated, updateBlock, withDesignText, withText, type Block, type Doc, type Library,
 } from './documents'
 import { newDesign } from './ops'
 import type { Design } from './types'
@@ -23,7 +23,7 @@ describe('blocks', () => {
     expect(removeBlock(d, b.id).blocks.map((x) => x.id)).toEqual([a.id, c.id])
   })
   it('starts each kind of block empty but complete', () => {
-    for (const type of ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'table', 'include', 'part', 'module', 'equipment', 'contents', 'pageBreak', 'revisions', 'glossary'] as const) {
+    for (const type of ['heading', 'paragraph', 'figure', 'compare', 'method', 'callout', 'todo', 'table', 'include', 'part', 'module', 'equipment', 'contents', 'pageBreak', 'revisions', 'glossary'] as const) {
       expect(newBlock(type).type).toBe(type)
     }
     expect(newBlock('compare')).toMatchObject({ figures: [{ caption: {} }, { caption: {} }] })
@@ -47,6 +47,13 @@ describe('languages', () => {
     const empty: Block = { type: 'paragraph', id: 'c', text: {} }
     const d: Doc = { ...newDoc(), languages: ['en', 'de'], blocks: [done, todo, empty, newBlock('pageBreak')] }
     expect(untranslated(d, 'de').map((b) => b.id)).toEqual(['b'])
+  })
+  it('counts TODOs, those of a chapter too, and asks for no translation of them', () => {
+    const open: Block = { type: 'todo', id: 't', text: { en: 'Picture of the knot' } }
+    const chapter: Doc = { ...newDoc(), id: 'c', blocks: [open, { ...open, id: 'u' }] }
+    const d: Doc = { ...newDoc('handbook'), languages: ['en', 'de'], blocks: [open, { type: 'include', id: 'i', doc: 'c' }, { type: 'include', id: 'j', doc: 'gone' }] }
+    expect([...todosOf({ designs: [], docs: [chapter], releases: [], pictures: [] }, d)]).toEqual([['t', 1], ['i', 2]])
+    expect(untranslated(d, 'de')).toEqual([])
   })
   it('translates the words of a design, keeping the original when there is none', () => {
     const d = design('Z-rig')
