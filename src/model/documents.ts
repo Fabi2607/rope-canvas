@@ -30,6 +30,9 @@ export interface Picture { id: string; src: string; width: number; height: numbe
 /** How wide a picture is shown: across the column, two thirds of it, or half. */
 export type PictureWidth = 'full' | 'wide' | 'half'
 
+/** How large the pictures in a table's cells are, at most. */
+export type ShotSize = 'small' | 'medium' | 'large'
+
 /** What is cut off a picture where it is shown, as shares of its width and height (0.1 is a tenth). */
 export interface Crop { left: number; top: number; right: number; bottom: number }
 
@@ -57,7 +60,7 @@ export type Block =
   | { type: 'callout'; id: string; tone: CalloutTone; text: Words }
   /** What is still to be written or settled, for the authors: a missing text or picture, an open question. */
   | { type: 'todo'; id: string; text: Words }
-  | { type: 'table'; id: string; rows: Words[][] }
+  | { type: 'table'; id: string; rows: Words[][]; shots?: Shown[][][]; shotSize?: ShotSize }
   /** A notice as a chapter of a handbook. With `endsModule` it stands after the module before it, not in it.
    * `number` is the author's own, as for parts and modules. */
   | { type: 'include'; id: string; doc: string; pin?: number; endsModule?: true; number?: string }
@@ -290,8 +293,25 @@ export function pictureId(src: string): string {
 /** The pictures a document shows itself, by id: its blocks', and its cover's. */
 export const picturesOf = (d: Doc): string[] => [
   ...(d.cover?.picture ? [d.cover.picture] : []),
-  ...d.blocks.flatMap((b) => (b.type === 'picture' ? b.pictures.map((p) => p.picture) : [])),
+  ...d.blocks.flatMap((b) => shownIn(b).map((p) => p.picture)),
 ]
+/** The pictures a block shows: a figure's, or those in the cells of a table. */
+const shownIn = (b: Block): Shown[] => (b.type === 'picture' ? b.pictures : b.type === 'table' ? (b.shots ?? []).flat(2) : [])
+
+type Table = Extract<Block, { type: 'table' }>
+/** The table with other pictures in one cell. `shots` has a place for each row and column up to the last picture, and is left out without any. */
+export function withShots(b: Table, row: number, col: number, fn: (now: Shown[]) => Shown[]): Table {
+  const at = b.shots ?? []
+  return trimShots({ ...b, shots: Array.from({ length: Math.max(at.length, row + 1) }, (_, i) =>
+    Array.from({ length: Math.max(at[i]?.length ?? 0, i === row ? col + 1 : 0) }, (_, j) => (i === row && j === col ? fn(at[i]?.[j] ?? []) : at[i]?.[j] ?? []))) })
+}
+/** Leaves out pictures of cells the table does not have, and empty places at the end. */
+export function trimShots({ shots = [], ...b }: Table): Table {
+  const cut = <T,>(all: T[], empty: (x: T) => boolean) => { let n = all.length; while (n && empty(all[n - 1])) n--; return all.slice(0, n) }
+  const cols = Math.max(0, ...b.rows.map((r) => r.length))
+  const kept = cut(shots.slice(0, b.rows.length).map((r) => cut(r.slice(0, cols), (c) => !c.length)), (r) => !r.length)
+  return kept.length ? { ...b, shots: kept } : b
+}
 
 
 const releaseOf = (lib: Library, of: Release['of'], id: string, n: number) => lib.releases.find((r) => r.of === of && r.id === id && r.number === n)
@@ -386,8 +406,8 @@ export const changedRefs = (lib: Library, d: Doc): RefAt[] =>
 export function missingRefs(lib: Library, d: Doc): string[] {
   const empty = d.blocks.filter((b) => (b.type === 'figure' && !b.ref.design) || (b.type === 'compare' && b.figures.some((f) => !f.ref.design)) || (b.type === 'method' && !b.design) || (b.type === 'include' && !b.doc))
   const gone = refsOf(d).filter((r) => !(r.of === 'design' ? designFor(lib, r.id, r.pin).design : docFor(lib, r.id, r.pin).doc))
-  // A picture block without pictures, or with one that is not in the library.
-  const lost = d.blocks.filter((b) => b.type === 'picture' && (!b.pictures.length || b.pictures.some((s) => !lib.pictures.some((p) => p.id === s.picture))))
+  // A picture block without pictures, or a picture that is not in the library.
+  const lost = d.blocks.filter((b) => (b.type === 'picture' && !b.pictures.length) || shownIn(b).some((s) => !lib.pictures.some((p) => p.id === s.picture)))
   return [...new Set([...empty.map((b) => b.id), ...gone.map((r) => r.block), ...lost.map((b) => b.id)])]
 }
 

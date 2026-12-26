@@ -1,5 +1,5 @@
 import { forceKinds, isUsual, type ForceKind } from './forces'
-import { pictureId, type Block, type Doc, type Library, type LoadsShown, type Picture, type Release } from './documents'
+import { pictureId, trimShots, type Block, type Doc, type Library, type LoadsShown, type Picture, type Release, type Shown } from './documents'
 import type { Numbering } from './numbering'
 import { newDesign, newId } from './ops'
 import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, type RopeNode, type Step, type Vec, type Words } from './types'
@@ -24,8 +24,9 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 19: ropes may be webbing, and their ends may be sewn.
  * 20: figures, gear and ropes may say which forces are shown.
  * 21: documents may hold TODO blocks.
+ * 22: the cells of a table may hold pictures.
  */
-export const FILE_VERSION = 21
+export const FILE_VERSION = 22
 
 /**
  * Of each design and document, by `design:<id>` or `doc:<id>`: the fingerprints of the states it has been exchanged in,
@@ -258,9 +259,10 @@ const pin = (v: Obj) => (typeof v.pin === 'number' && v.pin > 0 ? { pin: Math.fl
 /** A crop leaves at least a tenth of the picture in each direction. */
 function crop(v: unknown): { crop?: { left: number; top: number; right: number; bottom: number } } {
   if (!isObj(v)) return {}
-  const share = (n: unknown) => Math.min(0.9, Math.max(0, num(n, 0)))
+  // At least a hundredth stays: a symbol may be cut out of a large map.
+  const share = (n: unknown) => Math.min(0.99, Math.max(0, num(n, 0)))
   const c = { left: share(v.left), top: share(v.top), right: share(v.right), bottom: share(v.bottom) }
-  if (c.left + c.right > 0.9 || c.top + c.bottom > 0.9 || !(c.left || c.top || c.right || c.bottom)) return {}
+  if (c.left + c.right > 0.99 || c.top + c.bottom > 0.99 || !(c.left || c.top || c.right || c.bottom)) return {}
   return { crop: c }
 }
 
@@ -274,6 +276,10 @@ function numbering(v: unknown): { numbering?: Numbering } {
   for (const k of ['part', 'module', 'chapter', 'figure'] as const) { const p = str(v[k]).trim().slice(0, 40); if (p) out[k] = p }
   return Object.keys(out).length ? { numbering: out } : {}
 }
+
+const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : [])
+/** Pictures as a block shows them. */
+const shown = (v: unknown): Shown[] => list(v).flatMap((s) => (isObj(s) && str(s.picture) ? [{ picture: str(s.picture), ...crop(s.crop) }] : []))
 
 function parseBlock(v: unknown): Block {
   if (!isObj(v)) throw new FileError('The file contains a document part that cannot be read.')
@@ -291,12 +297,15 @@ function parseBlock(v: unknown): Block {
     case 'method': return { type: 'method', id, design: str(v.design), ...pin(v), ...loadsShown(v) }
     case 'callout': return { type: 'callout', id, tone: oneOf(v.tone, ['warning', 'note', 'tip'] as const, 'note'), text: words(v.text) }
     case 'todo': return { type: 'todo', id, text: words(v.text) }
-    case 'table': return { type: 'table', id, rows: (Array.isArray(v.rows) ? v.rows : []).map((r: unknown) => (Array.isArray(r) ? r.map(words) : [])) }
+    case 'table': return trimShots({
+      type: 'table', id, rows: list(v.rows).map((r) => list(r).map(words)),
+      shots: list(v.shots).map((r) => list(r).map(shown)), ...(v.shotSize === 'small' || v.shotSize === 'large' ? { shotSize: v.shotSize } : {}),
+    })
     case 'include': return { type: 'include', id, doc: str(v.doc), ...pin(v), ...(v.endsModule === true ? { endsModule: true as const } : {}), ...ownNumber(v) }
     case 'part': case 'module': return { type: v.type, id, text: words(v.text), ...ownNumber(v) }
     case 'picture': return {
       type: 'picture', id, caption: words(v.caption), credit: str(v.credit), width: oneOf(v.width, ['full', 'wide', 'half'] as const, 'full'),
-      pictures: (Array.isArray(v.pictures) ? v.pictures : []).flatMap((s: unknown) => (isObj(s) && str(s.picture) ? [{ picture: str(s.picture), ...crop(s.crop) }] : [])),
+      pictures: shown(v.pictures),
     }
     case 'list': return {
       type: 'list', id, ordered: v.ordered === true,

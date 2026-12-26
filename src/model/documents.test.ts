@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   addBlock, approve, bundleOf, itemKey, itemsIn, missingWords, sheetOf, wordsOfDesign, changedRefs, designFor, followCurrent, missingRefs, releasesOf, designRefs, designText, docFor, latestRelease, moveBlock, newBlock, newDoc, releaseDesign, removeBlock,
-  reopen, textIn, todosOf, untranslated, updateBlock, withDesignText, withText, type Block, type Doc, type Library,
+  reopen, textIn, todosOf, untranslated, updateBlock, withDesignText, withText, type Block, type Doc, type Library, picturesOf, trimShots, withShots,
 } from './documents'
 import { newDesign } from './ops'
 import type { Design } from './types'
@@ -295,5 +295,23 @@ describe('reading order', async () => {
     const d = newDoc()
     const self: Doc = { ...d, blocks: [{ type: 'include', id: 'i', doc: d.id }, newBlock('paragraph')] }
     expect(readingOrder({ designs: [], docs: [self], releases: [], pictures: [] }, self).map((p) => p.kind)).toEqual(['chapter', 'block'])
+  })
+})
+
+describe('pictures in the cells of a table', () => {
+  const table = { type: 'table' as const, id: 't', rows: [[{ en: 'Symbol' }, { en: 'Meaning' }], [{}, { en: 'Entrance' }], [{}, { en: 'Water' }]] }
+  const shot = { picture: 'p1' }
+  it('go where they are put, and are gone with their cell', () => {
+    const one = withShots(table, 1, 0, (now) => [...now, shot])
+    expect(one.shots).toEqual([[], [[shot]]])
+    expect(withShots(one, 1, 0, () => [])).toEqual(table)
+    expect(trimShots({ ...one, rows: one.rows.slice(0, 1) })).toEqual(table.rows.length ? { ...table, rows: table.rows.slice(0, 1) } : table)
+    expect(trimShots({ ...one, rows: one.rows.slice(0, 2) }).shots).toEqual([[], [[shot]]])
+  })
+  it('belong to the document, and are missed when they are not stored', () => {
+    const doc = { ...newDoc('notice'), blocks: [withShots(table, 2, 0, () => [shot])] }
+    expect(picturesOf(doc)).toEqual(['p1'])
+    expect(missingRefs({ designs: [], docs: [doc], releases: [], pictures: [] }, doc)).toEqual(['t'])
+    expect(missingRefs({ designs: [], docs: [doc], releases: [], pictures: [{ id: 'p1', src: '', width: 1, height: 1 }] }, doc)).toEqual([])
   })
 })

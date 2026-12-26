@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { addBlock, approve, followCurrent, moveBlock, newBlock, removeBlock, reopen, updateBlock, type Block, type BlockType, type Doc, type Library, type Picture } from '../model/documents'
+import { addBlock, approve, followCurrent, moveBlock, newBlock, removeBlock, reopen, updateBlock, withShots, type Block, type BlockType, type Doc, type Library, type Picture } from '../model/documents'
 import { commit, redo, startHistory, undo, type History } from '../model/history'
 import type { Lang } from '../model/types'
 import { savePicture, saveReleases } from '../storage/db'
@@ -63,12 +63,13 @@ export function insertBlock(type: BlockType): void {
   editDoc((d) => addBlock(d, b, state!.selected ?? undefined))
   set({ selected: b.id, panel: null, picking: type === 'figure' || type === 'compare' || type === 'method' || type === 'include' ? { block: b.id, slot: 0 } : null })
 }
-/** Stores a picture and adds it to a picture block. It is stored first, so a document never shows one that is not kept. */
-export async function placePicture(block: string, p: Picture): Promise<boolean> {
+/** Stores a picture and adds it to a picture block, or to a cell of a table. It is stored first, so a document never shows one that is not kept. */
+export async function placePicture(block: string, p: Picture, cell?: { row: number; col: number }): Promise<boolean> {
   try { await savePicture(p) } catch { set({ saving: 'failed' }); return false }
   if (!state) return false
   if (!state.lib.pictures.some((x) => x.id === p.id)) set({ lib: { ...state.lib, pictures: [...state.lib.pictures, p] } })
-  editBlock(block, (b) => (b.type === 'picture' ? { ...b, pictures: [...b.pictures, { picture: p.id }] } : b))
+  editBlock(block, (b) => (b.type === 'picture' ? { ...b, pictures: [...b.pictures, { picture: p.id }] }
+    : b.type === 'table' && cell ? withShots(b, cell.row, cell.col, (now) => [...now, { picture: p.id }]) : b))
   return true
 }
 /** Stores a picture and makes it the cover of the open handbook. */

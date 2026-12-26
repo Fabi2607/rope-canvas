@@ -4,7 +4,7 @@ import { Scene } from '../draw/Scene'
 import { viewBox } from '../export/render'
 import { parseInline, plainText, type Inline } from '../model/markup'
 import type { ForceKind } from '../model/forces'
-import { designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, targetsOf, type Target, textIn, type Block, type DivisionType, type Doc, type FigureRef, type Library, type ListItem, type Forced, type Placed, type Shown } from '../model/documents'
+import { designFor, designRefs, designText, itemKey, itemsIn, readingOrder, releasesOf, targetsOf, type Target, textIn, type Block, type DivisionType, type Doc, type FigureRef, type Library, type ListItem, type Forced, type Picture, type Placed, type ShotSize, type Shown } from '../model/documents'
 import type { Box } from '../model/geometry'
 import { equipment, type PartRow } from '../model/ops'
 import type { Design, Lang, Step, Words } from '../model/types'
@@ -290,7 +290,7 @@ function piecesOf(order: Placed[], c: Ctx, chapterPage?: ChapterPage): DocPiece[
     // A table runs over pages row by row, under its header again on each. Two rows stay with the header and two together
     // at the end, so one that short does not break.
     if (b.type === 'table' && b.rows.length > 5) {
-      const widths = columnWidths(b.rows.map((r) => r.map((t) => plain(c, say(c, t, p.doc)))))
+      const widths = columnWidths(b.rows.map((r) => r.map((t) => plain(c, say(c, t, p.doc)))), shotRoom(b, c))
       const head = `${p.key}#0`
       return b.rows.map((_, k): DocPiece => ({ key: `${p.key}#${k}`, placed: p, row: { from: k, widths }, before: k ? -GAP : 0, keep: k < 2 || k === b.rows.length - 2, ...(k ? { repeat: head } : {}) }))
     }
@@ -357,9 +357,34 @@ function RepeatedHead({ p, c }: { p: DocPiece; c: Ctx }) {
   return <div className="piece repeated"><TableRow b={at.block} doc={at.doc} row={{ ...p.row, from: 0 }} c={c} /></div>
 }
 
+type Table = Extract<Block, { type: 'table' }>
+/** How high and wide pictures in cells are at most, in mm. */
+const SHOT_SIZE: Record<ShotSize, [height: number, width: number]> = { small: [8, 14], medium: [15, 26], large: [32, 50] }
+/** The size of a picture in a cell, in mm: as large as fits, but no blurred enlargement. */
+function shotSize(b: Table, s: Shown, c: Ctx): { width: number; aspect: number } {
+  const [high, wide] = SHOT_SIZE[b.shotSize ?? 'medium'], pic = c.lib.pictures.find((p) => p.id === s.picture)
+  if (!pic) return { width: wide, aspect: wide / high }
+  const { w, aspect } = cropped(pic, s)
+  return { width: Math.min(high * aspect, wide, pic.width * w * MM_PER_PIXEL), aspect }
+}
+/** How much of the page the pictures in each column take: up to two side by side, others go below. */
+const shotRoom = (b: Table, c: Ctx): number[] => {
+  const cols = Math.max(0, ...(b.shots ?? []).map((r) => r.length))
+  return Array.from({ length: cols }, (_, j) => Math.max(0, ...b.shots!.map((r) => (r[j] ?? []).slice(0, 2).reduce((sum, s) => sum + shotSize(b, s, c).width + 2, 0))) / WIDE)
+}
+
+/** What a cell holds: its pictures, and its words under them. */
+function Cell({ b, row, col, doc, c }: { b: Table; row: number; col: number; doc: Doc; c: Ctx }) {
+  const words = marked(c, b.rows[row]?.[col] ?? {}, doc), shots = b.shots?.[row]?.[col] ?? []
+  if (!shots.length) return words
+  // For those who cannot see it, a picture is named by the words in its row.
+  const alt = b.rows[row].map((t) => plain(c, say(c, t, doc))).filter(Boolean).join(', ')
+  return <><span className="cell-shots">{shots.map((s, i) => <ShotView key={i} shown={s} c={c} alt={alt} width={shotSize(b, s, c).width} />)}</span>{words}</>
+}
+
 /** One row of a table that runs over pages: a table of its own, whose columns line up with those of the others. */
 function TableRow({ b, doc, row: { from, widths }, c }: { b: Extract<Block, { type: 'table' }>; doc: Doc; row: NonNullable<DocPiece['row']>; c: Ctx }) {
-  const cells = widths.map((_, j) => marked(c, b.rows[from][j] ?? {}, doc))
+  const cells = widths.map((_, j) => <Cell key={j} b={b} row={from} col={j} doc={doc} c={c} />)
   return (
     <table className="doc-table split">
       <colgroup>{widths.map((w, j) => <col key={j} style={{ width: `${w}%` }} />)}</colgroup>
@@ -418,8 +443,8 @@ function BlockView({ b, doc, figures, order, c, lead }: { b: Block; doc: Doc; fi
       const [head, ...rows] = b.rows
       return (
         <table className="doc-table">
-          {head && <thead><tr>{head.map((t, i) => <th key={i} scope="col">{marked(c, t, doc)}</th>)}</tr></thead>}
-          <tbody>{rows.map((r, i) => <tr key={i}>{r.map((t, j) => <td key={j}>{marked(c, t, doc)}</td>)}</tr>)}</tbody>
+          {head && <thead><tr>{head.map((_, i) => <th key={i} scope="col"><Cell b={b} row={0} col={i} doc={doc} c={c} /></th>)}</tr></thead>}
+          <tbody>{rows.map((r, i) => <tr key={i}>{r.map((_, j) => <td key={j}><Cell b={b} row={i + 1} col={j} doc={doc} c={c} /></td>)}</tr>)}</tbody>
         </table>
       )
     }
@@ -575,19 +600,23 @@ export const Parts = ({ title, rows, where }: { title: string; rows: (PartRow & 
 const PICTURE_HEIGHT = 150
 /** Nor larger than its pixels allow, sharp enough to read: 100 pixels to the inch. */
 const MM_PER_PIXEL = 25.4 / 100
+/** What a crop leaves of a picture: shares of its width and height, and the proportions. */
+function cropped(pic: Picture, { crop: k }: Shown) {
+  const w = 1 - (k?.left ?? 0) - (k?.right ?? 0), h = 1 - (k?.top ?? 0) - (k?.bottom ?? 0)
+  return { w, h, aspect: (pic.width * w) / (pic.height * h) }
+}
 
 /**
  * One picture of a figure, cropped: a frame in the proportions of the part shown, with the whole picture moved and
  * scaled inside it. In a row the frames grow with their proportions, so that pictures side by side are equally high.
  */
-function ShotView({ shown, c, alt }: { shown: Shown; c: Ctx; alt: string }) {
+function ShotView({ shown, c, alt, width }: { shown: Shown; c: Ctx; alt: string; width?: number }) {
   const pic = c.lib.pictures.find((p) => p.id === shown.picture)
   if (!pic) return <Missing c={c} what="missingPicture" />
   const k = shown.crop ?? { left: 0, top: 0, right: 0, bottom: 0 }
-  const w = 1 - k.left - k.right, h = 1 - k.top - k.bottom
-  const aspect = (pic.width * w) / (pic.height * h)
+  const { w, h, aspect } = cropped(pic, shown)
   const most = Math.min(PICTURE_HEIGHT * aspect, pic.width * w * MM_PER_PIXEL)
-  const frame: CSSProperties = { aspectRatio: `${aspect}`, flexGrow: aspect, maxWidth: `${most.toFixed(2)}mm` }
+  const frame: CSSProperties = width !== undefined ? { aspectRatio: `${aspect}`, width: `${width.toFixed(2)}mm` } : { aspectRatio: `${aspect}`, flexGrow: aspect, maxWidth: `${most.toFixed(2)}mm` }
   const image: CSSProperties = { width: `${100 / w}%`, left: `${(-100 * k.left) / w}%`, top: `${(-100 * k.top) / h}%` }
   return <span className="shot" style={frame}><img src={pic.src} alt={alt} width={pic.width} height={pic.height} style={image} /></span>
 }
