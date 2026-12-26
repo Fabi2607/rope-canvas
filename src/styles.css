@@ -351,6 +351,7 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .document .callout.callout.todo { border: 0.4mm dashed #b86e00; background: #fff6df; }
 .document .callout.callout.todo > b { color: #8a5200; }
 .paper .doc-table { break-inside: avoid; }
+.paper .doc-table th, .paper .doc-table td { white-space: pre-line; }
 .paper .doc-table th { text-align: left; font-weight: 600; padding: 1mm 2mm 1mm 0; border-bottom: 0.3mm solid var(--ink); }
 .paper .doc-table td, .paper .doc-table td:first-child, .paper .doc-table td:last-child { width: auto; font-weight: 400; color: inherit; }
 .paper .doc-table.split { table-layout: fixed; overflow-wrap: break-word; }
