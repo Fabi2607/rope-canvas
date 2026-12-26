@@ -1,6 +1,8 @@
 import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { DocumentView, type ViewOptions } from '../document/DocumentView'
+import { forcedIn } from '../document/loads'
+import { reckon } from '../simulation/reckon'
 import type { Doc, Library } from '../model/documents'
 import type { Lang } from '../model/types'
 
@@ -46,6 +48,7 @@ async function inlineStyles(): Promise<string> {
 
 /** The document laid out on its pages, as the app shows it for print: no marks for the author. */
 async function pagesHtml(doc: Doc, lib: Library, lang: Lang, options: ViewOptions): Promise<string> {
+  await Promise.allSettled(forcedIn(lib, doc).map((d) => reckon(d)))
   const box = document.createElement('div')
   box.setAttribute('aria-hidden', 'true')
   box.style.cssText = 'position: fixed; left: -10000px; top: 0; width: 230mm; visibility: hidden; pointer-events: none'

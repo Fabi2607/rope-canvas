@@ -1,4 +1,5 @@
 import { add, dist, mul, resolveNodes, wheelSide } from '../model/geometry'
+import { products, type Product } from '../model/products'
 import { stretchAt } from '../model/stretch'
 import type { Item, Rope, Vec } from '../model/types'
 import { momentOf } from './moment'
@@ -106,10 +107,20 @@ export function loadsOf(items: Item[]): Loads {
   }
 }
 
-const known = new WeakMap<Item[], Loads>()
-/** The same drawing is reckoned once, however many parts of the screen show it. */
+/** With the products they were reckoned with: other packs may bring other ports. */
+const known = new WeakMap<Item[], { loads: Loads; with: readonly Product[] }>()
+export function knownLoads(items: Item[]): Loads | null {
+  const k = known.get(items)
+  return k && k.with === products() ? k.loads : null
+}
+/** Keeps what the worker reckoned. The drawing it was sent is a copy: `drawn` is the original again. */
+export const keepLoads = (items: Item[], loads: Loads): void => { known.set(items, { loads: { ...loads, drawn: items }, with: products() }) }
+/**
+ * The same drawing is reckoned once, however many parts of the screen show it. Where it is not known yet this blocks
+ * the page, so ask for it with `reckon` or `useLoads` before.
+ */
 export function loadsIn(items: Item[]): Loads {
-  let l = known.get(items)
-  if (!l) known.set(items, (l = loadsOf(items)))
+  let l = knownLoads(items)
+  if (!l) known.set(items, { loads: (l = loadsOf(items)), with: products() })
   return l
 }

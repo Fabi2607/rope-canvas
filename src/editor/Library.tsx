@@ -1,9 +1,10 @@
-import { memo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { ART } from '../draw/symbols'
 import { productArt } from '../draw/products'
 import { CATEGORIES, type Discipline } from '../model/catalog'
 import { ROPE_COLORS, newGear } from '../model/ops'
 import { brands, choiceOf, library, type Choice } from '../model/products'
+import { usePacks } from '../packs/content'
 import { DRAG_TYPE } from './Canvas'
 import { addItem, set, setTool, useStore } from './store'
 import { viewCenter } from './view'
@@ -28,7 +29,9 @@ export function Library() {
   const [chosen, setBrand] = useState('')
   // The pack with these products may have been removed or turned off since.
   const brand = brands().includes(chosen) ? chosen : ''
-  const found = library(query, discipline, brand)
+  const packs = usePacks()
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the products come from the packs
+  const found = useMemo(() => library(query, discipline, brand), [query, discipline, brand, packs])
   return (
     <aside className="library" aria-label="Symbol library">
       <div className="library-top">

@@ -424,6 +424,8 @@ test('saves a document and a sheet as web pages that stand alone', async ({ page
   await page.getByRole('region', { name: 'Hauling and lowering' }).getByRole('button', { name: /^Hauling and lowering\s*Handbook/ }).click()
   await page.getByRole('button', { name: 'Edit a copy' }).click()
   await page.getByRole('group', { name: 'Language' }).getByRole('button', { name: 'German' }).click()
+  // Its pages come once the forces in its figures are known.
+  await expect(paper(page).locator('h2.chapter').first()).toBeVisible()
   const pages = await paper(page).locator('.paper').count()
 
   await page.getByText('Export', { exact: true }).click()

@@ -273,12 +273,18 @@ export interface Library { designs: Design[]; docs: Doc[]; releases: Release[]; 
  * it is no protection against someone making a picture with the same id on purpose.
  */
 export function pictureId(src: string): string {
-  const hash = (seed: bigint) => {
-    let h = seed
-    for (let i = 0; i < src.length; i++) h = ((h ^ BigInt(src.charCodeAt(i))) * 0x100000001b3n) & 0xffffffffffffffffn
-    return h.toString(16).padStart(16, '0')
+  // In two halves of 32 bits: BigInt takes ten times as long, a second for the pictures of a large handbook. The prime
+  // is 2^40 + 0x1b3, so what the low half adds to the high one is the carry, and itself moved up by 8 bits.
+  const hash = (high: number, low: number) => {
+    for (let i = 0; i < src.length; i++) {
+      low = (low ^ src.charCodeAt(i)) >>> 0
+      const product = low * 0x1b3
+      high = (Math.imul(high, 0x1b3) + Math.floor(product / 0x100000000) + (low << 8)) >>> 0
+      low = product >>> 0
+    }
+    return [high, low].map((n) => n.toString(16).padStart(8, '0')).join('')
   }
-  return `p${hash(0xcbf29ce484222325n)}${hash(0x84222325cbf29ce4n)}`
+  return `p${hash(0xcbf29ce4, 0x84222325)}${hash(0x84222325, 0xcbf29ce4)}`
 }
 
 /** The pictures a document shows itself, by id: its blocks', and its cover's. */
