@@ -33,6 +33,9 @@ describe('pictures, lists and facts', () => {
   it('names a picture by its content', () => {
     expect(pictureId(src)).toBe(pic.id)
     expect(pictureId(`${src}A`)).not.toBe(pic.id)
+    // Stored documents and files name pictures by these ids, so the hash may get faster but never another.
+    const slow = (s: string, seed: bigint) => [...s].reduce((h, c) => ((h ^ BigInt(c.charCodeAt(0))) * 0x100000001b3n) & 0xffffffffffffffffn, seed).toString(16).padStart(16, '0')
+    for (const s of ['', 'a', src, `${src}/+=`.repeat(40), 'ÿ￿'.repeat(9)]) expect(pictureId(s)).toBe(`p${slow(s, 0xcbf29ce484222325n)}${slow(s, 0x84222325cbf29ce4n)}`)
     expect(pic.id).toMatch(/^p[0-9a-f]{32}$/)
   })
   it('numbers pictures with the figures, and finds one that is missing', () => {
