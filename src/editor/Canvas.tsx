@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from 'react'
+import { memo, useCallback, useEffect, useRef, useState, type DragEvent, type PointerEvent as RPointerEvent } from 'react'
 import { Scene, terrainPath } from '../draw/Scene'
 import {
   LOOP_KEY, add, arrowCtrl, boxOf, dist, endLoop, findPort, gearBox, gearLocal, gearPoint, gearPorts, itemBox, itemsBox, mid, overlaps, resolveNodes, ropePorts, ropeShape, sectionEnds, sectionPoints, sub, type Box,
 } from '../model/geometry'
 import { itemsIn } from '../model/documents'
+import { usePacks } from '../packs/content'
 import { defaultEnd, loopAt, loopsOf } from '../model/knots'
 import { moveItems, nearestPort, newGear, newId, newRope, nextSectionLayer, sectionLayer, setLoop, setSectionLayer, snapMove, connectedGear, type MoveSnap } from '../model/ops'
 import { choiceOf, productOf } from '../model/products'
@@ -46,6 +47,7 @@ export function Canvas() {
   const loads = loading ? loadsIn(drawn) : null
   const items = loads?.settled && s.settled ? loads.items : drawn
   const { layers } = designOf(s)
+  const packs = usePacks()
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<Drag | null>(null)
   const space = useRef(false)
@@ -446,7 +448,7 @@ export function Canvas() {
       <g transform={`translate(${view.x} ${view.y}) scale(${view.z})`}>
         <g pointerEvents="none"><Scene items={translating(s) ? itemsIn(designOf(s), langOf(s), items) : items} layers={layers} />{created && <Scene items={[created]} />}</g>
 
-        {tool === 'select' && (loading || !s.viewing) && <g className="hits">{[...items].sort((a, b) => depth(a) - depth(b)).filter((i) => canEdit.has(i.id)).map((i) => <Hit key={i.id} item={i} items={items} px={hpx} />)}</g>}
+        {tool === 'select' && (loading || !s.viewing) && <g className="hits">{[...items].sort((a, b) => depth(a) - depth(b)).filter((i) => canEdit.has(i.id)).map((i) => <Hit key={i.id} item={i} items={items} px={hpx} packs={packs} />)}</g>}
 
         <g pointerEvents="none">
           {picked.length > 0 && (!single || loading) && picked.map((i) => { const b = itemBox(i, items); return b && <rect key={i.id} {...rect(b)} className="outline" strokeWidth={px} /> })}
@@ -482,7 +484,8 @@ const rect = (b: Box, pad = 0) => ({ x: b.x - pad, y: b.y - pad, width: b.w + 2 
 // Same stacking as Scene, with ropes on top of gear so a thin rope stays easy to grab.
 const depth = (i: Item) => ({ terrain: 0, gear: 1, rope: 2, inset: 3, arrow: 4, text: 5 })[i.type]
 
-function Hit({ item, items, px }: { item: Item; items: Item[]; px: number }) {
+/** Where an item can be grabbed. Panning leaves these as they are. */
+const Hit = memo(function Hit({ item, items, px }: { item: Item; items: Item[]; px: number; packs: unknown }) {
   const grab = Math.max(12 * px, 9)
   const data = { 'data-item': item.id }
   switch (item.type) {
@@ -493,7 +496,7 @@ function Hit({ item, items, px }: { item: Item; items: Item[]; px: number }) {
     case 'inset': return <circle cx={item.x} cy={item.y} r={item.r} {...data} data-kind="inset" />
     case 'text': return <rect {...rect(itemBox(item, items)!)} {...data} data-kind="text" />
   }
-}
+})
 
 export function Handles({ item, items, px, lit }: { item: Item; items: Item[]; px: number; lit: number | null }) {
   const dot = (name: string, p: Vec, index = 0, extra = '') => <circle key={name + index} cx={p.x} cy={p.y} r={5.5 * px} strokeWidth={2 * px} className={`handle ${extra}`} data-handle={name} data-index={index} />
