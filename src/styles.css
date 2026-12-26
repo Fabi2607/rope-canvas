@@ -115,6 +115,11 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .load-panel th:not(:first-child), .load-panel td:not(:first-child) { padding-left: 8px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .load-panel td { padding: 3px 0; border-top: 1px solid var(--line); }
 .load-panel td button { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+/* Forces from before a change, until the new ones are worked out. Mostly that is done before anyone sees it. */
+.load-panel.old :is(table, .big, .notice), .old-loads { opacity: 0.35; transition: opacity 0.1s 0.2s; }
+.working { animation: appear 0.1s 0.3s backwards; }
+@keyframes appear { from { opacity: 0; } }
+.doc-desk > .working { margin: 40px auto; text-align: center; color: var(--soft); }
 .load-panel .big { margin: 0 0 12px; color: var(--ink); font-size: 22px; font-variant-numeric: tabular-nums; }
 .load-panel .link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .load-panel details { margin-top: 8px; font-size: 13px; }

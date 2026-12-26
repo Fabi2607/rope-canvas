@@ -15,7 +15,7 @@ import {
 } from './store'
 import { useCoarse, useCompact } from './device'
 import { Forces } from '../draw/Forces'
-import { loadsIn } from '../simulation/loads'
+import { useLoads } from './use-loads'
 import { CANVAS_ID, clampZoom, fitView, zoomBy, resized } from './view'
 
 const GRID = 10
@@ -44,7 +44,7 @@ export function Canvas() {
   const { view, tool, selected } = s
   const drawn = stepOf(s).items, loading = s.mode === 'loads', still = loading || s.viewing
   // The load view shows the drawing as it hangs, and changes nothing in it.
-  const loads = loading ? loadsIn(drawn) : null
+  const { loads, old } = useLoads(loading ? drawn : null, `${designOf(s).id} ${s.stepId}`)
   const items = loads?.settled && s.settled ? loads.items : drawn
   const { layers } = designOf(s)
   const packs = usePacks()
@@ -465,7 +465,7 @@ export function Canvas() {
           {snap?.port && <circle cx={snap.port.x} cy={snap.port.y} r={8 * px} className="joined" strokeWidth={2.5 * px} />}
           {marquee && <rect {...rect(marquee)} className="marquee" strokeWidth={px} />}
         </g>
-        {loads && <Forces loads={loads} px={px} drawn={!s.settled} shows={s.shows} />}
+        {loads && <g className={old ? 'old-loads' : undefined}><Forces loads={loads} px={px} drawn={!s.settled} shows={s.shows} /></g>}
         {single && !loading && canEdit.has(single.id) && <Handles item={single} items={items} px={hpx} lit={s.section?.rope === single.id ? s.section.index : null} />}
       </g>
     </svg>

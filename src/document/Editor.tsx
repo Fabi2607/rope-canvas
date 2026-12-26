@@ -12,11 +12,14 @@ import { documentHtml } from '../export/html'
 import { plainText, toggleEmphasis, type Emphasis } from '../model/markup'
 import { isUsual, USUAL_FORCES } from '../model/forces'
 import { ForceKinds } from '../editor/ForceKinds'
-import { bundleOf, designRefs, docRefs, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Forced, type LoadsShown, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
+import { bundleOf, designRefs, docRefs, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, untranslated, withText, type Block, type BlockType, type CalloutTone, type Forced, type Library, type LoadsShown, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
 import { DEFAULT_NUMBERING, NAMES_IN, exampleNumbers, patternProblem, type Numbered } from '../model/numbering'
 import { toBundle } from '../model/file-format'
 import { markExported } from '../storage/db'
 import { usePacks } from '../packs/content'
+import { knownLoads } from '../simulation/loads'
+import { reckon } from '../simulation/reckon'
+import { forcedIn } from './loads'
 import { LANGS, type Design, type Lang, type Words } from '../model/types'
 import { LANG_NAMES } from '../editor/Translate'
 import { useFit } from '../sheet/Sheet'
@@ -177,6 +180,12 @@ const stepTitle = (d: Design, ref: FigureRef) => {
   return i < 0 ? '' : `, step ${i + 1}`
 }
 
+/** Shows a block's place on the pages. */
+const leadTo = (id: string, viewing: boolean) => {
+  const place = viewing ? document.getElementById(anchor(id)) : document.querySelector(`[data-block="${id}"]`)
+  place?.scrollIntoView({ block: viewing ? 'start' : 'nearest', behavior: 'smooth' })
+}
+
 function Outline({ s }: { s: DocState }) {
   const doc = s.history.now
   const [adding, setAdding] = useState(false)
@@ -189,7 +198,7 @@ function Outline({ s }: { s: DocState }) {
       <ol>
         {doc.blocks.map((b) => (
           <li key={b.id}>
-            <button className="outline-item" aria-current={b.id === s.selected || undefined} onClick={() => { selectBlock(b.id); (s.viewing ? document.getElementById(anchor(b.id)) : document.querySelector(`[data-block="${b.id}"]`))?.scrollIntoView({ block: s.viewing ? 'start' : 'nearest', behavior: 'smooth' }); if (s.viewing) setDocState({ panel: null }) }}>
+            <button className="outline-item" aria-current={b.id === s.selected || undefined} onClick={() => { selectBlock(b.id); leadTo(b.id, !!s.viewing); if (s.viewing) setDocState({ panel: null }) }}>
               <b>{NAMES[b.type]}{changed.has(b.id) && <em className="flag changed-flag">Changed</em>}{missing.has(b.id) && <em className="flag missing-flag">No drawing</em>}{toTranslate.has(b.id) && <em className="flag translate-flag">To translate</em>}</b><span>{summary(b, doc, s)}</span>
             </button>
           </li>
@@ -228,14 +237,51 @@ function Pages({ s: now, fit, compact }: { s: DocState; fit: number; compact: bo
   const packs = usePacks()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const options = useMemo(() => ({ screen: true, runningHeader: true, markUntranslated: untranslated, ...(!viewing && { pick: { onPick } }) }), [untranslated, viewing, onPick, packs])
+  const ready = useReckoned(doc, lib, packs)
+  // Picked in the outline before there were pages: they open there.
+  const there = !!ready, picked = useRef(now.selected)
+  useEffect(() => { picked.current = now.selected })
+  useEffect(() => {
+    if (!there || !picked.current) return
+    // The breaks between pages are found in several passes, and move everything below them: wait for the last.
+    let frame = 0, height = -1, same = 0
+    const look = () => {
+      const now = document.querySelector('.doc-desk')?.scrollHeight ?? 0
+      same = now === height ? same + 1 : 0
+      height = now
+      if (same < 3) frame = requestAnimationFrame(look)
+      else if (picked.current) leadTo(picked.current, !!viewing)
+    }
+    look()
+    return () => cancelAnimationFrame(frame)
+  }, [there, viewing])
   const style = useMemo(() => (fit < 1 ? { zoom: fit } : undefined), [fit])
   return (
     <>
       {/* One rule outlines every piece of the picked block, on however many pages. */}
       {now.selected && <style>{`.pickable[data-block="${CSS.escape(now.selected)}"] { outline-color: var(--select); }`}</style>}
-      <DocumentView doc={doc} lib={lib} lang={s.lang} style={style} options={options} />
+      {ready ? <DocumentView doc={ready.doc} lib={ready.lib} lang={s.lang} style={style} options={options} /> : <p className="working" role="status">Working out the forces…</p>}
     </>
   )
+}
+
+/**
+ * The document once the forces in its figures are known, and until then as it was before: pages are laid out around
+ * the forces, and none is shown or printed without them.
+ */
+function useReckoned(doc: Doc, lib: Library, packs: unknown): { doc: Doc; lib: Library } | null {
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- other packs, other forces
+  const now = useMemo(() => ({ doc, lib, drawings: forcedIn(lib, doc) }), [doc, lib, packs])
+  const known = now.drawings.every((d) => knownLoads(d)), last = useRef<typeof now | null>(null)
+  const [, again] = useState(0)
+  useEffect(() => {
+    if (known) { last.current = now; return }
+    let live = true
+    // One that fails is tried again as the page is drawn, and shows its error there.
+    void Promise.allSettled(now.drawings.map((d) => reckon(d))).then(() => { if (live) { last.current = now; again((n) => n + 1) } })
+    return () => { live = false }
+  }, [now, known])
+  return known ? now : last.current?.doc.id === doc.id ? last.current : null
 }
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}</label>

@@ -1,6 +1,6 @@
 import { forcesBox, kN, marksOf, throughOf } from '../draw/Forces'
 import { stepBox } from '../export/render'
-import type { Forced } from '../model/documents'
+import { designFor, readingOrder, type Doc, type FigureRef, type Forced, type Library } from '../model/documents'
 import type { ForceKind } from '../model/forces'
 import { union, type Box } from '../model/geometry'
 import type { Design, Item, Lang, Step } from '../model/types'
@@ -10,6 +10,18 @@ import { wordsIn } from './words'
 /** Forces in the figures of a document: how large they are drawn, the frame that holds them, and what is said under them. */
 
 export interface Shot extends Forced { design: Design; step: Step }
+
+/** The drawings whose forces a document shows, with its chapters. They are to be reckoned before it is laid out. */
+export function forcedIn(lib: Library, doc: Doc): Item[][] {
+  const steps = (ref: FigureRef) => designFor(lib, ref.design, ref.pin).design?.steps.filter((s) => s.id === ref.step) ?? []
+  return [...new Set(readingOrder(lib, doc).flatMap((p): Step[] => {
+    if (p.kind !== 'block') return []
+    const b = p.block
+    if (b.type === 'figure') return b.loads ? steps(b.ref) : []
+    if (b.type === 'compare') return b.figures.flatMap((f) => (f.loads ? steps(f.ref) : []))
+    return b.type === 'method' && b.loads ? designFor(lib, b.design, b.pin).design?.steps ?? [] : []
+  }).map((s) => s.items))]
+}
 
 /** What a figure draws: the step as drawn, or as it hangs under load. */
 export function itemsOf({ step, loads }: Shot): Item[] {

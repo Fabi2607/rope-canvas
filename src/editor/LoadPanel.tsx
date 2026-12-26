@@ -4,14 +4,15 @@ import { gearName, ropeProductOf } from '../model/products'
 import { fromLabel, toLabel } from '../model/stretch'
 import type { Gear, GearLoad, Item, Rope, RopeLoad } from '../model/types'
 import { gearType } from '../model/catalog'
-import { loadsIn, type Loads } from '../simulation/loads'
+import type { Loads } from '../simulation/loads'
+import { useLoads } from './use-loads'
 import type { Hand } from '../simulation/network'
 import { usualStretch, canGrip, canPull, captures, efficiencyOf, grips, isFixed, massOf } from '../simulation/network'
 import { kN, speedUp } from '../draw/Forces'
 import { LeftOut, LoadHelp } from './LoadHelp'
 import { ForceKinds } from './ForceKinds'
 import { RopeKind } from './RopeKind'
-import { editItem, set, showForces, stepOf, useStore } from './store'
+import { designOf, editItem, set, showForces, stepOf, useStore } from './store'
 
 /** A number that may be left empty, for the usual value. */
 function Amount({ label, unit, value, usual, limits, onChange }: { label: string; unit: string; value?: number; usual?: string; limits: readonly [number, number]; onChange: (v?: number) => void }) {
@@ -45,16 +46,16 @@ function names(items: Item[]): (id: string) => string {
 }
 
 export function LoadPanel() {
-  const s = useStore(), { items } = stepOf(s), loads = loadsIn(items), name = names(items)
+  const s = useStore(), { items } = stepOf(s), { loads, old } = useLoads(items, `${designOf(s).id} ${s.stepId}`), name = names(items)
   const one = s.selected.size === 1 ? items.find((i) => s.selected.has(i.id)) : undefined
   return (
-    <aside className="inspector load-panel" aria-label="Simulation">
+    <aside className={`inspector load-panel${old ? ' old' : ''}`} aria-label="Simulation" aria-busy={old || !loads}>
       {one?.type === 'gear' || one?.type === 'rope' ? <>
         <fieldset className="plain" disabled={!!s.viewing}>
           {one.type === 'gear' ? <GearLoads key={one.id} g={one} loads={loads} name={name(one.id)} /> : <RopeLoads key={one.id} r={one} loads={loads} name={name(one.id)} />}
         </fieldset>
         <Back />
-      </> : <Overview loads={loads} name={name} items={items} />}
+      </> : loads ? <Overview loads={loads} name={name} items={items} /> : <><h2>Simulation</h2><Working /></>}
     </aside>
   )
 }
@@ -125,6 +126,9 @@ function Overview({ loads, name, items }: { loads: Loads; name: (id: string) => 
   )
 }
 
+/** Shows only when it takes a moment (see `.working`). */
+const Working = () => <p className="working" role="status">Working out the forces…</p>
+
 /** Whether the force of one item is written on the drawing. */
 function OwnLabel({ value, kind, onChange }: { value?: boolean; kind: string; onChange: (v?: boolean) => void }) {
   return (
@@ -152,12 +156,13 @@ function Lets({ g }: { g: Gear }) {
   )
 }
 
-function GearLoads({ g, loads, name }: { g: Gear; loads: Loads; name: string }) {
-  const force = loads.reactions.find((r) => r.kind === 'gear' && r.id === g.id), through = loads.through.get(g.id) ?? 0, fixed = isFixed(g), moves = loads.moving.find((m) => m.id === g.id), category = gearType(g.kind)?.category
+function GearLoads({ g, loads, name }: { g: Gear; loads: Loads | null; name: string }) {
+  const force = loads?.reactions.find((r) => r.kind === 'gear' && r.id === g.id), through = loads?.through.get(g.id) ?? 0, fixed = isFixed(g), moves = loads?.moving.find((m) => m.id === g.id), category = gearType(g.kind)?.category
   return (
     <>
       <h2>{name}</h2>
-      {loads.settled && <><p>{fixed ? 'Pull on it' : 'Force through it'}</p><p className="big">{kN(force ? Math.hypot(force.force.x, force.force.y) : fixed ? 0 : through)}</p></>}
+      {!loads && <Working />}
+      {loads?.settled && <><p>{fixed ? 'Pull on it' : 'Force through it'}</p><p className="big">{kN(force ? Math.hypot(force.force.x, force.force.y) : fixed ? 0 : through)}</p></>}
       {moves && <p>Not in balance: {kN(Math.hypot(moves.force.x, moves.force.y))} would speed it up by {speedUp(moves.acceleration)}.</p>}
       <label className="check"><input type="checkbox" checked={fixed} onChange={(e) => change(g, { fixed: e.target.checked }, 'fixed')} />Stands firm, such as an anchor</label>
       {!fixed && <Amount label="Weight" unit="kg" value={g.load?.mass} usual={String(massOf({ ...g, load: undefined }))} limits={LOAD_LIMITS.mass} onChange={(mass) => change(g, { mass }, 'mass')} />}
@@ -176,8 +181,8 @@ function GearLoads({ g, loads, name }: { g: Gear; loads: Loads; name: string }) 
 
 /** As a label would say it, without the noise of reckoning. */
 const labelled = (one: number, dynamic?: boolean) => Math.round(toLabel(one, dynamic) * 1000) / 1000
-function RopeLoads({ r, loads, name }: { r: Rope; loads: Loads; name: string }) {
-  const load = r.load ?? {}, stretch = load.stretch ?? usualStretch(r), product = ropeProductOf(r), runs = loads.runs.filter((x) => x.rope === r.id), most = runs.reduce((a, b) => Math.max(a, b.tension), 0)
+function RopeLoads({ r, loads, name }: { r: Rope; loads: Loads | null; name: string }) {
+  const load = r.load ?? {}, stretch = load.stretch ?? usualStretch(r), product = ropeProductOf(r), runs = loads?.runs.filter((x) => x.rope === r.id) ?? [], most = runs.reduce((a, b) => Math.max(a, b.tension), 0)
   // Over the whole rope, of which each stretch has its own tension.
   const whole = runs.reduce((l, x) => l + x.length, 0), longer = whole ? runs.reduce((l, x) => l + x.stretch * x.length, 0) / whole : 0
   const tip = (which: 'start' | 'end') => {
@@ -198,7 +203,8 @@ function RopeLoads({ r, loads, name }: { r: Rope; loads: Loads; name: string }) 
   return (
     <>
       <h2>{name}</h2>
-      {loads.settled && <><p>Highest tension</p><p className="big">{kN(most)}</p><p>{longer.toFixed(1)} % longer in all{load.length ? `: about ${Math.round(longer * load.length)} cm on its ${load.length} m` : ''}</p></>}
+      {!loads && <Working />}
+      {loads?.settled && <><p>Highest tension</p><p className="big">{kN(most)}</p><p>{longer.toFixed(1)} % longer in all{load.length ? `: about ${Math.round(longer * load.length)} cm on its ${load.length} m` : ''}</p></>}
       <RopeKind r={r} />
       <Amount label="Static elongation" unit="%" value={load.stretch === undefined ? undefined : labelled(load.stretch, load.dynamic)} usual={String(labelled(usualStretch(r), load.dynamic))} limits={[0.05, 30]} onChange={(v) => change(r, { stretch: v === undefined ? undefined : fromLabel(v, load.dynamic) }, 'stretch')} />
       <label className="check"><input type="checkbox" checked={!!load.dynamic} onChange={(e) => change(r, { dynamic: e.target.checked || undefined, stretch: load.stretch === undefined ? undefined : fromLabel(labelled(load.stretch, load.dynamic), e.target.checked) }, 'dynamic')} />Dynamic rope</label>
