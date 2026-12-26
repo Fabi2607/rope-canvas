@@ -68,7 +68,8 @@ test('a document fits every width and keeps its place, and its panel can be read
   await expect.poll(at).toBe(3)
   for (const size of [TABLET, NARROW, WIDE]) {
     await page.setViewportSize(size)
-    await expect.poll(async () => (await papers.first().boundingBox())!.width).toBeLessThanOrEqual((await desk.boundingBox())!.width)
+    // Both at once: the desk has its new width only when the layout has changed.
+    await expect.poll(() => desk.evaluate((d) => d.getBoundingClientRect().width - d.querySelector('.paper')!.getBoundingClientRect().width), `page fits at ${size.width}`).toBeGreaterThanOrEqual(0)
     await expect.poll(at, `at ${size.width}`).toBe(3)
   }
   await page.getByRole('button', { name: 'Edit a copy' }).click()
