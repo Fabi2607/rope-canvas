@@ -157,6 +157,15 @@ const ring = (x: number, y: number, rx: number, ry: number): KnotRun => run(`M${
 const tied = (t: Tied, pale?: number, scale?: number): Art => ({ ...(t.behind.length ? { back: <Runs runs={t.behind} pale={pale} scale={scale} /> } : {}), front: <Runs runs={t.runs} pale={pale} scale={scale} /> })
 /** The rope of a knot that is drawn lighter. */
 const PALE: Record<string, number> = { 'flat-overhand': 1, 'eight-bend-loop': 1 }
+/**
+ * A bag that a rope runs into stands open: the rope goes in between the far side of the mouth and the front, which is
+ * drawn over it.
+ */
+export const OPEN_BAG: Art = {
+  back: <><path d="M-8 -21C-9 -44 9 -44 8 -21" fill="none" {...line} strokeWidth={2.4} /><ellipse cy={-19} rx={13} ry={4.6} fill="#6d0e12" {...line} /></>,
+  front: <><path d="M-13 -19A13 4.6 0 0 0 13 -19V24Q0 31 -13 24Z" fill={RED} {...line} /><path d="M-13 -10Q0 -4 13 -10M-13 16Q0 22 13 16" fill="none" stroke="#8d1216" strokeWidth={2.4} /></>,
+}
+
 /** A knot whose loops the author has moved, or a hitch as it lies `on` a connector. */
 export function loopedArt(g: Gear, on?: Tied): Art | undefined {
   const t = on ?? (g.loops && withLoops(g.kind, g.loops))

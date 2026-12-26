@@ -549,6 +549,6 @@ export function onConnectors(kind: string, loops: Record<string, Vec> | undefine
 }
 
 /** Ports that rope runs through or that hold it without a knot. */
-const UNTIED = new Set(['hand', 'rope', 'slot', 'leg1', 'leg2', 'leg3', 'line', 'line1', 'line2', 'tail', 'tail1', 'tail2', 'start-tail', 'end-tail'])
+const UNTIED = new Set(['mouth', 'hand', 'rope', 'slot', 'leg1', 'leg2', 'leg3', 'line', 'line1', 'line2', 'tail', 'tail1', 'tail2', 'start-tail', 'end-tail'])
 export const defaultEnd = (port: { id: string; r: number } | undefined): RopeEnd =>
   port && !port.r && !UNTIED.has(port.id) ? 'eight-loop' : 'none'

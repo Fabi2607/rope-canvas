@@ -160,3 +160,19 @@ it('hangs a coil straight when a slack rope goes on from it', () => {
   expect(Math.abs(got.items.find((i): i is Gear => i.id === 'k')!.rot)).toBeLessThan(1)
   expect(got.reactions.reduce((s, r) => s + r.force.y, 0)).toBeCloseTo(kN(4), 3)
 })
+
+describe('a bag that rope runs into', () => {
+  const b = gear('b', 'hanger', 0, 0), c = seat('c', 'carabiner-lock', 'top', portOf(b, 'eye')), other = gear('o', 'hanger', 60, 0)
+  it('stands on the ground and does not hang from the rope', () => {
+    const bag = gear('bag', 'bag', 0, 200), got = loadsOf([b, c, bag, rope('r', [on(c, 'bottom'), on(bag, 'mouth')], { start: 'eight-loop' })])
+    expect(got.settled).toBe(true)
+    expect(got.items.find((i): i is Gear => i.id === 'bag')).toMatchObject({ x: 0, y: 200 })
+    expect(got.mass).toBe(0)
+  })
+  it('hangs straight by its handle', () => {
+    const bag = seat('bag', 'bag', 'eye', portOf(c, 'bottom')), got = loadsOf([b, c, bag, other, rope('r', [on(bag, 'mouth'), at(50, 120), on(other, 'eye')])])
+    expect(got.settled).toBe(true)
+    expect(Math.abs(got.items.find((i): i is Gear => i.id === 'bag')!.rot)).toBeLessThan(1.5)
+    expect(got.reactions.reduce((s, r) => s + r.force.y, 0)).toBeCloseTo(kN(10), 3)
+  })
+})

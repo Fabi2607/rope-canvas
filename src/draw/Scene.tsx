@@ -11,7 +11,7 @@ import { productOf, shapeOf } from '../model/products'
 import { knotAt, passesOf, type Pass } from '../model/through'
 import type { Arrow, Design, Gear, Inset, Item, Rope, Terrain, Vec } from '../model/types'
 import { productArt, useProductArt } from './products'
-import { ART, loopedArt, type Art } from './symbols'
+import { ART, loopedArt, OPEN_BAG, type Art } from './symbols'
 
 const INK = '#22262b'
 /** A known product's own drawing, else the generic symbol. */
@@ -324,7 +324,9 @@ export const Scene = memo(function Scene({ items, layers }: { items: Item[]; lay
   const marks = gear.filter((g) => gearType(g.kind)?.category === 'Marks')
   // Hitches follow the bar they are on.
   const knots = new Map(solid.map((g) => [g, knotOn(g, solid)]))
-  const art = (g: Gear) => { const on = knots.get(g); return on ? loopedArt(g, on) : artOf(g) }
+  // A bag opens for the rope that ends in it.
+  const open = new Set(of('rope').flatMap((r) => r.nodes.flatMap((n) => (n.attach?.port === 'mouth' ? [n.attach.gear] : []))))
+  const art = (g: Gear) => { const on = knots.get(g); return on ? loopedArt(g, on) : g.kind === 'bag' && open.has(g.id) ? OPEN_BAG : artOf(g) }
   const front = (g: Gear, labels = true) => <Faded key={g.id} item={g}><g transform={gearTransform(g)} color={g.color ?? ROPE_GREY}>{art(g)?.front}</g>{(labels || labelInside(g.kind)) && <GearLabel g={g} />}</Faded>
 
   const ropes = of('rope')

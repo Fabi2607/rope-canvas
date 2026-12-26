@@ -7,7 +7,7 @@ import { gearType } from '../model/catalog'
 import type { Loads } from '../simulation/loads'
 import { useLoads } from './use-loads'
 import type { Hand } from '../simulation/network'
-import { usualStretch, canGrip, canPull, captures, efficiencyOf, grips, isFixed, massOf } from '../simulation/network'
+import { usualStretch, canGrip, canPull, captures, efficiencyOf, grips, massOf, standsFirm } from '../simulation/network'
 import { kN, speedUp } from '../draw/Forces'
 import { LeftOut, LoadHelp } from './LoadHelp'
 import { ForceKinds } from './ForceKinds'
@@ -157,7 +157,7 @@ function Lets({ g }: { g: Gear }) {
 }
 
 function GearLoads({ g, loads, name }: { g: Gear; loads: Loads | null; name: string }) {
-  const force = loads?.reactions.find((r) => r.kind === 'gear' && r.id === g.id), through = loads?.through.get(g.id) ?? 0, fixed = isFixed(g), moves = loads?.moving.find((m) => m.id === g.id), category = gearType(g.kind)?.category
+  const force = loads?.reactions.find((r) => r.kind === 'gear' && r.id === g.id), through = loads?.through.get(g.id) ?? 0, fixed = standsFirm(g, stepOf(useStore()).items), moves = loads?.moving.find((m) => m.id === g.id), category = gearType(g.kind)?.category
   return (
     <>
       <h2>{name}</h2>

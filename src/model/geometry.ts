@@ -23,13 +23,13 @@ export const rotate = (a: Vec, deg: number): Vec => {
 export const gearPoint = (g: Gear, p: Vec): Vec =>
   add(g, rotate({ x: p.x * g.scale * (g.flip ? -1 : 1), y: p.y * g.scale }, g.rot))
 
-export interface WorldPort extends Vec { id: string; r: number; gear: string; bar?: true; hitch?: true; screw?: true; lock?: 'over' | 'behind'; post?: true; lead?: Vec }
+export interface WorldPort extends Vec { id: string; r: number; gear: string; bar?: true; hitch?: true; screw?: true; lock?: 'over' | 'behind'; post?: true; mouth?: true; lead?: Vec }
 
 /** The other way round: a point of the drawing in the coordinates of a symbol. */
 export const gearLocal = (g: Gear, p: Vec): Vec => { const q = rotate(sub(p, g), -g.rot); return { x: (q.x / g.scale) * (g.flip ? -1 : 1), y: q.y / g.scale } }
 
 export const gearPorts = (g: Gear): WorldPort[] =>
-  (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar, ...(p.hitch && { hitch: true as const }), ...(p.screw && { screw: true as const }), ...(p.lock && { lock: p.lock }), ...(p.post && { post: true as const }), ...(p.lead && { lead: unit(sub(gearPoint(g, add(p, p.lead)), gearPoint(g, p))) }) }))
+  (shapeOf(g)?.ports ?? []).map((p) => ({ ...gearPoint(g, p), id: p.id, r: (p.r ?? 0) * g.scale, gear: g.id, bar: p.bar, ...(p.hitch && { hitch: true as const }), ...(p.screw && { screw: true as const }), ...(p.lock && { lock: p.lock }), ...(p.post && { post: true as const }), ...(p.mouth && { mouth: true as const }), ...(p.lead && { lead: unit(sub(gearPoint(g, add(p, p.lead)), gearPoint(g, p))) }) }))
 
 /** Half the thickness of a connector's bar: its port lies as far out as rope in an eye does, 2.5 beyond the bar. */
 export const barHalf = (c: Gear, bar: WorldPort): number => bar.r - 2.5 * c.scale
@@ -127,6 +127,25 @@ function roundPost(g: Gear, port: WorldPort, from: Vec, to: Vec, flip: boolean):
   const [a, b] = [at(way), at(-way)], off = (p: Vec, q: Vec) => add(p, mul(unit(sub(q, p)), 0.5))
   const points = [off(a, from), a, at(way * 0.6, -2), at(0, -3), at(-way * 0.6, -2), b, off(b, to)]
   return { points, layers: ['over', 'behind', 'behind', 'behind', 'behind', 'over', 'over'] }
+}
+/** Where the rim of an open bag ends at the sides. */
+const RIM = { x: 13, y: -19 }
+/**
+ * Out of a bag and over its rim, for a rope that goes on to the side or down. One that goes up leaves the bag freely.
+ */
+function overRim(g: Gear, port: WorldPort, to: Vec): Led | undefined {
+  const q = gearLocal(g, to), start = gearLocal(g, port), s = q.x < 0 ? -1 : 1
+  const r = 1 + 4 / g.scale, far = { x: q.x * s - RIM.x, y: q.y - RIM.y }
+  if (far.y <= -0.6 * Math.abs(far.x) || len(far) <= r) return undefined
+  // It leaves the rim where it points to where it goes, at most straight down.
+  const leaves = Math.min(0, Math.atan2(far.y, far.x) - Math.acos(r / len(far))), comes = Math.min(leaves, -Math.PI / 2)
+  const onRim = (a: number) => ({ x: RIM.x + r * Math.cos(a), y: RIM.y + r * Math.sin(a) }), top = onRim(comes)
+  // Straight up from inside, then in a bend onto the rim.
+  const up = { x: start.x * s, y: top.y + ((top.x - start.x * s) * Math.cos(comes)) / Math.sin(comes) }
+  const rise = [0, 0.2, 0.4, 0.6, 0.8].map((t) => add(add(mul({ x: start.x * s, y: start.y }, (1 - t) ** 2), mul(up, 2 * t * (1 - t))), mul(top, t * t)))
+  const over = comes < leaves ? Array.from({ length: 9 }, (_, i) => onRim(comes + ((leaves - comes) * i) / 8)) : [top]
+  const points = [...rise, ...over, add(over.at(-1)!, mul({ x: -Math.sin(leaves), y: Math.cos(leaves) }, 0.5))].map((p) => gearPoint(g, { x: p.x * s, y: p.y }))
+  return { points, layers: points.map(() => 'over' as const) }
 }
 /** So wide is a post with a knot in front of it. */
 const SLIM = 14
@@ -249,6 +268,11 @@ export function resolveNodes(rope: Rope, items: Item[]): PathNode[] {
       const end = rope.nodes.length - 1, first = by(port, found[1], rope.nodes[0].bend) ?? found[1], final = by(found[end - 1], port, rope.nodes[end - 1].bend) ?? found[end - 1]
       if (sling) return { ...roundPost(post, port, final, first, !!rope.nodes[0].flip).points[i ? 1 : 5], r: 0, bend: n.bend }
       if (LOOPS.has(i ? rope.end : rope.start)) return { ...besidePost(post, port, i ? final : first), r: 0, bend: n.bend }
+    }
+    if (port?.mouth && !inner && rope.nodes.length > 1 && (i ? rope.end : rope.start) === 'none') {
+      const g = items.find((o): o is Gear => o.type === 'gear' && o.id === port.gear)!, k = i ? i - 1 : 0
+      const way = overRim(g, port, by(found[k], found[k + 1], rope.nodes[k].bend) ?? found[i ? k : 1])
+      if (way) return { x, y, r: 0, bend: n.bend, way: i ? { ...way, points: [...way.points].reverse() } : way }
     }
     if (port && inner && (!sling || post)) {
       const g = items.find((o): o is Gear => o.type === 'gear' && o.id === port.gear)
@@ -406,8 +430,8 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
     const most = dist(p, q) * (segs === 1 && room.start && room.end ? 0.45 : 0.85)
     const corner = Math.min(CORNER, dist(p, q) * 0.35)
     const lead = Math.min(LEAD, dist(p, q) * 0.35)
-    const leadIn = i === 0 && !closed && !room.start ? from.lead : from.way ? unit(sub(from.way.points.at(-1)!, from.way.points.at(-2)!)) : undefined
-    const leadOut = i === segs - 1 && !closed && !room.end ? to.lead : to.way ? unit(sub(to.way.points[0], to.way.points[1])) : undefined
+    const leadIn = from.way ? unit(sub(from.way.points.at(-1)!, from.way.points.at(-2)!)) : i === 0 && !closed && !room.start ? from.lead : undefined
+    const leadOut = to.way ? unit(sub(to.way.points[0], to.way.points[1])) : i === segs - 1 && !closed && !room.end ? to.lead : undefined
     const cut0 = rounded(i) ? corner : leadIn ? lead : i === 0 ? Math.min(room.start, most) : 0
     const cut1 = rounded(i + 1) ? corner : leadOut ? lead : i === segs - 1 ? Math.min(room.end, most) : 0
     let t0 = 0, t1 = 1
@@ -424,6 +448,7 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
       return `C${xy(pts[1])} ${xy(pts[2])} ${xy(pts[3])}`
     }
     if (leadIn && from.way) {
+      if (!i) d += `M${xy(from.way.points[0])}`
       turnAt(i, last!, p, i, lastWay, leadIn)
       d += cubic([p, add(p, mul(leadIn, lead * 0.4)), sub(from0, mul(along(t0), lead * 0.4)), from0])
     } else if (leadIn) d += `M${xy(sub(p, mul(leadIn, LAP)))}L${xy(p)}${cubic([p, add(p, mul(leadIn, lead * 0.4)), sub(from0, mul(along(t0), lead * 0.4)), from0])}`
@@ -442,6 +467,7 @@ export function ropeShape(nodes: PathNode[], room = { start: 0, end: 0 }): RopeS
     last = to1
     lastWay = along(t1)
   }
+  if (!closed && nodes[segs].way) turnAt(segs, last!, last!, segs, lastWay, lastWay)
   if (closed && last && first) turnAt(segs, last, first, segs - 1, lastWay, firstWay)
   return { d, mids, samples, segmentOf, startDir, endDir, startCut, endCut }
 }

@@ -61,6 +61,14 @@ export const usualStretch = (r: Rope): number => STRETCH[r.load?.dynamic ? 'dyna
 const PLATES = new Set(['rigging-plate', 'rigging-plate-8', 'rigging-plate-12'])
 const FIRM = new Set(['rescuer-standing', 'rescuer-hauling', 'edge-roller', 'hand', 'person-sitting', 'person-lying', 'person-crawling', 'sled', 'pulka', 'pulka-drawbar', 'stretcher-top', 'helicopter', 'rope-coil-ground'])
 export const isFixed = (g: Gear): boolean => g.load?.fixed ?? (FIRM.has(g.kind) || (gearType(g.kind)?.category === 'Anchors' && !PLATES.has(g.kind)))
+/** Whether it stands firm in this drawing: a bag that rope runs into stands on the ground, unless it hangs by its handle. */
+export function standsFirm(g: Gear, items: Item[]): boolean {
+  if (g.load?.fixed !== undefined || g.kind !== 'bag') return isFixed(g)
+  const there = items.filter((i) => !i.ghost && i.id !== g.id), eye = gearPorts(g).find((p) => p.id === 'eye')!
+  const roped = (port: string) => there.some((i) => i.type === 'rope' && i.nodes.some((n) => n.attach?.gear === g.id && n.attach.port === port))
+  const held = roped('eye') || there.some((i) => (i.type === 'gear' ? gearPorts(i).some((p) => !p.mouth && dist(p, eye) < joinReach(p, eye)) : i.type === 'rope' && [i.nodes[0], i.nodes.at(-1)!].some((n) => !n.attach && dist(n, eye) < KNOTTED)))
+  return roped('mouth') && !held
+}
 /** Its mass in kilograms: as entered, as written on it, or the usual one. */
 export function massOf(g: Gear): number {
   if (g.load?.mass !== undefined) return g.load.mass
@@ -129,7 +137,7 @@ export function networkOf(items: Item[]): Network {
     const at = p.bar ? { x: q.x, y: q.y } : { x: p.x, y: p.y }
     joints.push({ a: placeOn(i, at, p.id), b: placeOn(j, at, q.id) })
   }
-  const solid = (p: WorldPort) => (!p.r || p.bar) && !p.lock && !p.screw
+  const solid = (p: WorldPort) => (!p.r || p.bar) && !p.lock && !p.screw && !p.mouth
   /** An eye that may also hang right in another one, as drawings leave out the connector between them. */
   const plain = (p: WorldPort) => !p.bar && !p.hitch && !p.lead && !['rope', 'hand', 'release', 'tip', 'line'].includes(p.id)
   const eyes = new Map<string, string[]>()
@@ -235,10 +243,10 @@ export function networkOf(items: Item[]): Network {
   const bodies = gear.map((g, i): Body => {
     const at = [...used[i].values()], known = gearType(g.kind)!
     const middle = at.length ? mul(at.reduce(add, { x: 0, y: 0 }), 1 / at.length) : { x: g.x, y: g.y }
-    // What hangs from one point hangs as drawn. A stretcher held at several has its weight in the middle, and so has a coil with the rope that goes on from it.
+    // What hangs from one point hangs as drawn. A stretcher held at several has its weight in the middle, and so has a coil or a bag with the rope that goes on from it.
     const [x0, y0, x1, y1] = known.box, spin = (g.rot * Math.PI) / 180, m = { x: ((x0 + x1) / 2) * g.scale * (g.flip ? -1 : 1), y: ((y0 + y1) / 2) * g.scale }
     const own = { x: m.x * Math.cos(spin) - m.y * Math.sin(spin), y: m.x * Math.sin(spin) + m.y * Math.cos(spin) }
-    return { gear: g, fixed: isFixed(g), weight: (massOf(g) * GRAVITY) / 1000, centre: at.length > 1 && (g.kind.startsWith('stretcher') || g.kind === 'rope-coil') ? own : sub(middle, g), pivot: sub(middle, g) }
+    return { gear: g, fixed: standsFirm(g, items), weight: (massOf(g) * GRAVITY) / 1000, centre: at.length > 1 && (g.kind.startsWith('stretcher') || ['rope-coil', 'bag'].includes(g.kind)) ? own : sub(middle, g), pivot: sub(middle, g) }
   })
   for (const r of rings) bodies.push({ gear: { type: 'gear', id: `knot at ${r.at.x} ${r.at.y}`, kind: 'maillon', x: r.at.x, y: r.at.y, rot: 0, scale: 1 } as Gear, fixed: false, weight: 0, centre: { x: 0, y: 0 }, pivot: { x: 0, y: 0 } })
   return { bodies, joints, runs, holds, hands }

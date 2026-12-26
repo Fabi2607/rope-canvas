@@ -135,3 +135,20 @@ describe('knot tails', async () => {
     expect(() => resolve(a, [a, b])).not.toThrow()
   })
 })
+
+describe('a rope that ends in a bag', () => {
+  const bag = newGear('bag', { x: 0, y: 0 }, { id: 'bag' })
+  const inside = (p: { x: number; y: number }) => Math.abs(p.x) < 13 && p.y > -14
+  it.each([[0, -90], [80, -60], [80, -30], [90, -14], [60, 80], [-90, -14], [-60, 80]])('goes in over the rim, from %i, %i', (x, y) => {
+    for (const nodes of [[{ x, y }, { x: 0, y: 0, attach: { gear: 'bag', port: 'mouth' } }], [{ x: 0, y: 0, attach: { gear: 'bag', port: 'mouth' } }, { x, y }]]) {
+      const s = ropeShape(resolveNodes(newRope(nodes, { start: 'none', end: 'none' }), [bag]))
+      const way = nodes[0].attach ? s.samples : [...s.samples].reverse()
+      expect(s.d).toMatch(/^M/)
+      expect(inside(way[0])).toBe(true)
+      // Once it is out, it never touches the bag again.
+      const out = way.findIndex((p) => !inside(p))
+      expect(way.slice(0, out).every((p) => Math.abs(p.x) < 9)).toBe(true)
+      expect(way.slice(out).some(inside)).toBe(false)
+    }
+  })
+})
