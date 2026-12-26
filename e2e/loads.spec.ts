@@ -95,6 +95,8 @@ test('shows the forces in a notice', async ({ page }) => {
   const paper = page.locator('.document'), forces = paper.locator('.forces')
   await expect(paper.locator('.method')).toBeVisible()
   await expect(forces).toHaveCount(0)
+  // The copy can be edited a moment after it opens, late on a slow machine.
+  await expect(paper.locator('.pickable .method, .method.pickable').first()).toBeVisible()
   await paper.locator('.method').click({ position: { x: 5, y: 5 } })
   await page.getByLabel('Forces').selectOption('On the system under load')
   await expect(forces).toHaveCount(2)
