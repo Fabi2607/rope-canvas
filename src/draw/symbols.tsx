@@ -142,6 +142,17 @@ const Runs = ({ runs, pale, scale = 1 }: { runs: KnotRun[]; pale?: number; scale
     })}
   </g>
 )
+const run = (d: string): KnotRun => ({ strand: 0, d, core: d, from: 0 })
+/**
+ * A loop of a butterfly coil. The rope is laid to one side and the other in turn, and the bundle folded in the middle: so
+ * each loop hangs from the neck to its own side (`s`), and ends `low` with its turn `out` from the middle, `half` wide.
+ */
+const wing = (s: 1 | -1, out: number, half: number, low: number): KnotRun => {
+  const x = (v: number) => s * v, a = out - half, b = out + half
+  return run(`M${x(2)} -14C${x(3)} 2 ${x(a)} 12 ${x(a)} ${low - half}A${half} ${half} 0 0 ${s > 0 ? 0 : 1} ${x(b)} ${low - half}C${x(b)} 8 ${x(7.5)} 0 ${x(5.5)} -14`)
+}
+/** A ring of rope that lies on the ground, seen at a slant. */
+const ring = (x: number, y: number, rx: number, ry: number): KnotRun => run(`M${x - rx} ${y}A${rx} ${ry} 0 1 1 ${x - rx} ${y + 0.1}Z`)
 /** Over the ropes, which end below it. */
 const tied = (t: Tied, pale?: number, scale?: number): Art => ({ ...(t.behind.length ? { back: <Runs runs={t.behind} pale={pale} scale={scale} /> } : {}), front: <Runs runs={t.runs} pale={pale} scale={scale} /> })
 /** The rope of a knot that is drawn lighter. */
@@ -793,6 +804,29 @@ export const ART: Record<string, Art> = {
   },
   bag: {
     back: <><path d="M-8 -20C-9 -44 9 -44 8 -20" fill="none" {...line} strokeWidth={2.4} /><path d="M-13 -20H13V24Q0 31 -13 24Z" fill={RED} {...line} /><path d="M-13 -12H13M-13 16Q0 22 13 16" fill="none" stroke="#8d1216" strokeWidth={2.4} /></>,
+  },
+
+  // A butterfly coil: the fold of the bundle above the turns round its neck, the loops of both sides below them, and a
+  // bight through the fold to hang it by. The rope goes on from the last turn.
+  'rope-coil': {
+    back: (
+      <>
+        <path d="M16.6 -29L17.4 -23.2" stroke={INK} strokeWidth={1.4} />
+        <Runs runs={[
+          run('M-3 -26C-9 -46 -6 -57 0 -57S9 -46 3 -26'),
+          ...([[12.5, 5.5, 50], [7, 4, 57]] as const).flatMap(([out, half, low], n) => [wing(-1, out, half, low - n), wing(1, out, half, low + 2 - n)]),
+        ]} />
+      </>
+    ),
+    front: (
+      <Runs runs={[
+        run('M-8.5 -26C-9.5 -37 -4 -39 0 -39S9.5 -37 8.5 -26'), run('M-4.5 -26C-5 -33 -3 -34.5 0 -34.5S5 -33 4.5 -26'),
+        run('M-7 -15.9Q-10.5 -13.9 -6 -12.5Q0 -10.5 6 -12.5Q10.5 -13.9 7 -15.9'), run('M-7 -20.4Q-10.5 -18.4 -6 -17Q0 -15 6 -17Q10.5 -18.4 7 -20.4'), run('M-7 -24.9Q-10.5 -22.9 -6 -21.5Q0 -19.5 6 -21.5Q10.5 -22.9 7 -24.9'), run('M-7 -29.4Q-10.5 -27.4 -6 -26Q2 -23.5 16.6 -26'),
+      ]} />
+    ),
+  },
+  'rope-coil-ground': {
+    back: <Runs runs={[ring(0, 7, 38, 11), ring(-2, 4, 36, 11), ring(2, 1, 37, 11), ring(-1, -2, 34, 10.5), ring(1, -5, 35, 10.5), run('M-31 -10C-31 -4 -16 1 2 0C24 -1 28 -11 43 -17')]} />,
   },
 
   hand: {

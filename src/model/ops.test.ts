@@ -4,7 +4,7 @@ import { gearPorts, resolveNodes } from './geometry'
 import { addStepAfter, applyToLaterSteps, cloneItems, connectedGear, equipment, moveItems, moveStep, newDesign, newGear, newRope, nearestPort, removeItems, removeStep, snapMove, withGroups } from './ops'
 import { asRope, installRopes } from './products'
 import { fromLabel } from './stretch'
-import type { Design, Gear, Rope } from './types'
+import type { Design, Gear, Item, Rope } from './types'
 
 const hanger = newGear('hanger', { x: 0, y: 0 }, { id: 'hanger' })
 const clip = newGear('carabiner', { x: 0, y: 35.5 }, { id: 'clip' }) // top port sits on the hanger's eye
@@ -75,6 +75,13 @@ describe('steps', () => {
     installRopes([])
     expect(list()).toEqual([{ name: 'Rope', detail: '', count: 1 }])
     expect(asRope(r)).toEqual({ model: undefined, load: { tension: 2 } })
+  })
+  it('lists a coil as a rope, unless it is the rest of a rope that is drawn', () => {
+    const coil = newGear('rope-coil', { x: 0, y: 0 }, { label: '60 m' }), pile = newGear('rope-coil-ground', { x: 90, y: 0 })
+    const r = newRope([{ x: 0, y: 0 }, { x: 9, y: 9, attach: { gear: pile.id, port: 'line' } }])
+    const list = (items: Item[]) => equipment({ ...newDesign(), steps: [{ id: 's', title: '', text: '', items }] })
+    expect(list([coil, pile, r])).toEqual({ gear: [{ name: 'Rope', detail: '', count: 1 }, { name: 'Rope', detail: '60 m', count: 1 }], people: [] })
+    expect(list([pile]).gear).toEqual([{ name: 'Rope', detail: '', count: 1 }])
   })
   it('counts an item used in several steps once, and skips faded ones', () => {
     const { design, stepId } = addStepAfter(d, 'a')

@@ -246,6 +246,17 @@ function loads(): Design {
     const left = end('left', -1), right = end('right', 1)
     return [...left, ...right, ...all, litter, rope('line', [on(left[2] as Gear, 'bottom'), on(wheels[0], 'wheel'), on(wheels[1], 'wheel'), on(right[2] as Gear, 'bottom')], { start: 'eight-loop', end: 'eight-loop' })]
   }
+  const coiled = (): Item[] => {
+    const [b0, c0, spare] = hangs(-110, '0', 'rope-coil', 'carabiner', 'eye', { color: '#3a9d5d' }), [b1, c1, rest] = hangs(58, '1', 'rope-coil', 'carabiner', 'eye', { flip: true, color: ORANGE })
+    const top = seat('top', 'carabiner-lock', 'top', v(0, 0)), pile = gear('pile', 'rope-coil-ground', 100, 236, { color: BLUE }), second = seat('second', 'carabiner-lock', 'top', v(130, 0))
+    return [
+      terrain('roof', 'rock', [[-160, -62], [170, -62], [166, -14], [80, -7], [-46, -11], [-156, -15]]), terrain('floor', 'rock', [[-160, 256], [180, 256], [178, 290], [-158, 290]]),
+      b0, c0, spare, b1, c1, rest, bolt(0, '2'), top, pile,
+      rope('short', [on(top, 'bottom'), at(16, 92), on(rest, 'line')], { start: 'eight-loop', color: ORANGE }),
+      rope('long', [on(second, 'bottom'), at(146, 160), on(pile, 'line')], { start: 'eight-loop', color: BLUE }), second, bolt(130, '3'),
+      ...[[-130, 'On its own'], [-28, 'Rest at the anchor'], [68, 'Rest on the ground']].map(([x, t], n) => text(`name${n}`, x as number, 278, t as string, { size: 10, bold: true })),
+    ]
+  }
   return design('People and loads on a carabiner', [
     step('Harnesses', row(120, 152, [['Standing', worn('rescuer-standing', [['harness', 'carabiner-lock']])], ['Hauling', worn('rescuer-hauling', [['harness', 'carabiner']])], ['On rope, hips', worn('rescuer-hanging', [['harness', 'maillon']])], ['On rope, chest', worn('rescuer-hanging', [['chest', 'carabiner-d']])]], null), 'A carabiner is clipped into the ring of the harness, at the hips or at the chest.'),
     step('Stretchers', [
@@ -266,6 +277,7 @@ function loads(): Design {
       return [machine, top, seat('spare', 'carabiner', 'top', portOf(machine, 'winch'), { scale: 0.7 }), person, low, rope('line', [on(top, 'bottom'), on(low, 'top')], { start: 'eight-loop', end: 'eight-loop', color: BLUE }), gear('pad', 'landing-site', 150, 340)]
     })(), 'A fixed rope hangs from the hook below the cabin, and the cable of a winch from the one beside the door.'),
     step('Load and bag', row(90, 124, [['Load', hung('load', 'eye', 'carabiner-lock')], ['Rope bag', hung('bag', 'eye', 'carabiner')]]), 'A bag hangs by its handle, a load by its ring.'),
+    step('Coiled rope', coiled(), 'A butterfly coil hangs by the bight through its fold. A rope that is longer than needed ends in a coil, which hangs beside the anchor or lies on the ground.'),
   ])
 }
 

@@ -120,6 +120,7 @@ export const TEXT: Record<ChapterId, ReactNode> = {
       <li><b>Add slack:</b> drag a diamond. Close to the straight line, the rope becomes taut again.</li>
       <li><b>Run it around the other side:</b> tick “Other side of …” on the right.</li>
       <li><b>Kind, colour and thickness:</b> on the right. A cord or webbing sling is a rope, too: draw it back to the attachment point where it starts and set both end knots to <b>Plain</b> to close it.</li>
+      <li><b>Show spare rope:</b> end the rope in a <b>Butterfly coil</b> or in <b>Rope in rings on the ground</b>, from the library under <b>People & loads</b>. Set the coil to the colour of the rope.</li>
     </ul>
     <h3>In front or behind</h3>
     <p>Ropes usually pass between the back and the front of a symbol. If that looks wrong, click the number of a section: it goes in front of all gear, then behind it, then back to normal. The list on the right does the same.</p>
@@ -200,7 +201,7 @@ export const TEXT: Record<ChapterId, ReactNode> = {
     <p>The <b>Sheet</b> view lays the steps out on A4 pages, with their instructions, your notes and an equipment list.</p>
     <ul>
       <li>Set the author, notes, figures per row and equipment list on the left.</li>
-      <li>The equipment list counts an item once, even if it appears in several steps.</li>
+      <li>The equipment list counts an item once, even if it appears in several steps. A coiled rope counts as a rope, unless a drawn rope ends in it.</li>
       <li><b>Print or save as PDF</b> opens the browser’s print dialog. Choose “Save as PDF” there for a file.</li>
       <li><b>Save as a web page</b> makes one file that opens in any browser, also offline.</li>
     </ul>
