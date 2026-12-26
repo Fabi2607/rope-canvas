@@ -16,4 +16,6 @@ it('shares the width of a table by what is in its columns', () => {
   // Rows may be shorter than others, or empty.
   expect(columnWidths([['a'], ['b', 'c', 'd'], []])).toHaveLength(3)
   expect(columnWidths([])).toEqual([100])
+  // A column of symbols has room for them.
+  expect(columnWidths([['Symbol', 'Meaning'], ['', 'word '.repeat(80)]], [0.25])[0]).toBeGreaterThan(24)
 })

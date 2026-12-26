@@ -323,8 +323,11 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .document .block-picture.wide { width: 67%; }
 .document .block-picture.half { width: 50%; }
 .document .block-picture .shots { display: flex; gap: 3mm; align-items: flex-start; }
-.document .block-picture .shot { position: relative; display: block; flex: 1 1 0; min-width: 0; overflow: hidden; }
-.document .block-picture .shot img { position: absolute; display: block; max-width: none; height: auto; }
+.document .shot { position: relative; display: block; min-width: 0; overflow: hidden; }
+.document .block-picture .shot { flex: 1 1 0; }
+.document .cell-shots { display: flex; flex-wrap: wrap; gap: 1mm 2mm; align-items: center; }
+.document .cell-shots .shot { flex: none; max-width: 100%; }
+.document .shot img { position: absolute; display: block; max-width: none; height: auto; }
 .document .block-picture figcaption { margin-top: 2mm; font-size: 9.5pt; }
 .block-picture figcaption > b { margin-right: 1.5mm; }
 .block-picture .credit { color: var(--soft); white-space: nowrap; }
@@ -413,8 +416,10 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .doc-panel .buttons + .field { margin-top: 10px; }
 .figure-slot .thumb, .doc-panel > p .thumb { display: block; width: 100%; height: 120px; margin-bottom: 6px; background: #fff; border: 1px solid var(--line); border-radius: 5px; }
 .table-edit { display: grid; gap: 3px; margin-bottom: 4px; }
-.table-edit input { padding: 4px 5px; min-width: 0; }
-.table-edit input.head { font-weight: 600; }
+.table-edit textarea { padding: 4px 5px; min-width: 0; min-height: 0; resize: vertical; }
+.table-edit textarea.head { font-weight: 600; }
+.table-edit textarea.picked { border-color: var(--accent, #1769aa); }
+.table-edit textarea.shows { border-left-width: 4px; }
 .pickable { cursor: pointer; border-radius: 1mm; outline: 2px solid transparent; outline-offset: 1.5mm; }
 .pickable:hover { outline-color: #b8d4f2; }
 .pickable.inside { cursor: default; }

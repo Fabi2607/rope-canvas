@@ -12,7 +12,7 @@ import { documentHtml } from '../export/html'
 import { plainText, toggleEmphasis, type Emphasis } from '../model/markup'
 import { isUsual, USUAL_FORCES } from '../model/forces'
 import { ForceKinds } from '../editor/ForceKinds'
-import { bundleOf, designRefs, docRefs, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, todosOf, untranslated, withText, type Block, type BlockType, type CalloutTone, type Forced, type Library, type LoadsShown, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
+import { bundleOf, designRefs, docRefs, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, todosOf, untranslated, trimShots, withShots, withText, type Block, type BlockType, type CalloutTone, type Forced, type Library, type Picture, type ShotSize, type LoadsShown, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
 import { DEFAULT_NUMBERING, NAMES_IN, exampleNumbers, patternProblem, type Numbered } from '../model/numbering'
 import { toBundle } from '../model/file-format'
 import { markExported } from '../storage/db'
@@ -480,17 +480,48 @@ const stepName = (lib: ReturnType<typeof libraryNow>, ref: FigureRef, lang: Lang
 
 type Put = (fn: (x: Block) => Block, key?: string | null) => void
 
-function PictureEditor({ b, s, put }: { b: Extract<Block, { type: 'picture' }>; s: DocState; put: Put }) {
-  const doc = s.history.now
+/** Asks for a picture file and hands over what it holds, scaled down. */
+function ChoosePicture({ label, place }: { label: string; place: (p: Picture) => Promise<boolean> }) {
   const [error, setError] = useState('')
   const file = useRef<HTMLInputElement>(null)
-  const shown = b.pictures.map((x) => s.lib.pictures.find((p) => p.id === x.picture))
   const choose = async (f: File | undefined) => {
     if (!f) return
     setError('')
-    try { if (!(await placePicture(b.id, await readPicture(f)))) setError('The picture could not be stored on this device.') }
+    try { if (!(await place(await readPicture(f)))) setError('The picture could not be stored on this device.') }
     catch (e) { setError(e instanceof Error ? e.message : 'That file is not a picture.') }
   }
+  return (
+    <>
+      <button className="wide" onClick={() => file.current?.click()}>{label}</button>
+      <input ref={file} type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" aria-label="Picture file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void choose(f) }} />
+      {error && <p className="error" role="alert">{error}</p>}
+    </>
+  )
+}
+
+/** The pictures in one cell of a table. */
+function CellPictures({ b, at, s, put }: { b: Extract<Block, { type: 'table' }>; at: { row: number; col: number }; s: DocState; put: Put }) {
+  const shots = b.shots?.[at.row]?.[at.col] ?? []
+  return (
+    <fieldset className="slot">
+      <legend>Row {at.row + 1}, column {at.col + 1}</legend>
+      {shots.map((x, i) => {
+        const pic = s.lib.pictures.find((p) => p.id === x.picture)
+        return (
+          <div key={i} className="picture-slot">
+            {pic ? <img className="picture-preview" src={pic.src} alt="" /> : <p className="hint">This picture is not stored on this device.</p>}
+            <button onClick={() => put((y) => (y.type === 'table' ? withShots(y, at.row, at.col, (now) => now.filter((_, k) => k !== i)) : y))}>Remove picture {shots.length > 1 ? i + 1 : ''}</button>
+          </div>
+        )
+      })}
+      <ChoosePicture label={shots.length ? 'Add another picture to this cell…' : 'Put a picture in this cell…'} place={(p) => placePicture(b.id, p, at)} />
+    </fieldset>
+  )
+}
+
+function PictureEditor({ b, s, put }: { b: Extract<Block, { type: 'picture' }>; s: DocState; put: Put }) {
+  const doc = s.history.now
+  const shown = b.pictures.map((x) => s.lib.pictures.find((p) => p.id === x.picture))
   return (
     <>
       {b.pictures.map((x, i) => (
@@ -503,9 +534,7 @@ function PictureEditor({ b, s, put }: { b: Extract<Block, { type: 'picture' }>; 
           </div>
         </div>
       ))}
-      <button className="wide" onClick={() => file.current?.click()}>{b.pictures.length ? 'Add a picture beside it…' : 'Choose a picture…'}</button>
-      <input ref={file} type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,image/bmp" aria-label="Picture file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void choose(f) }} />
-      {error && <p className="error" role="alert">{error}</p>}
+      <ChoosePicture label={b.pictures.length ? 'Add a picture beside it…' : 'Choose a picture…'} place={(p) => placePicture(b.id, p)} />
       <p className="hint">Pictures are scaled down to 2000 pixels and stored without their camera data. Several pictures stand side by side as one figure.</p>
       <WordsField label="Caption" area refs value={b.caption} doc={doc} keyName="caption" onChange={(caption) => put((x) => ({ ...x, caption }) as Block, `${b.id} caption`)} />
       <Field label="Picture by"><input value={b.credit} placeholder="Who took or made it" onChange={(e) => put((x) => ({ ...x, credit: e.target.value }) as Block, `${b.id} credit`)} /></Field>
@@ -652,7 +681,7 @@ function BlockPanel({ b, s, onEditDrawing, onOpenDoc }: { b: Block; s: DocState;
           </>
         )
       }
-      case 'table': return <TableEditor b={b} doc={doc} put={put} />
+      case 'table': return <TableEditor b={b} s={s} put={put} />
       case 'equipment': return <p className="hint">Lists the equipment of every drawing in the document.</p>
       case 'contents': {
         const levels = doc.kind === 'handbook' ? ['Chapters', 'Chapters and sections', 'Chapters, sections and subsections'] : ['Sections', 'Sections and subsections', 'Headings of all levels']
@@ -834,17 +863,20 @@ function Approval({ doc, s }: { doc: Doc; s: DocState }) {
   )
 }
 
-function TableEditor({ b, doc, put }: { b: Extract<Block, { type: 'table' }>; doc: Doc; put: (fn: (x: Block) => Block, key?: string | null) => void }) {
-  const lang = useDocStore()?.lang ?? doc.languages[0]
+function TableEditor({ b, s, put }: { b: Extract<Block, { type: 'table' }>; s: DocState; put: Put }) {
+  const doc = s.history.now, lang = s.lang
+  const [cell, setCell] = useState<{ row: number; col: number } | null>(null)
   const original = doc.languages[0]
   const cols = Math.max(1, ...b.rows.map((r) => r.length))
-  const rows = (fn: (r: Words[][]) => Words[][]) => put((x) => (x.type === 'table' ? { ...x, rows: fn(x.rows) } : x))
+  const rows = (fn: (r: Words[][]) => Words[][]) => put((x) => (x.type === 'table' ? trimShots({ ...x, rows: fn(x.rows) }) : x))
+  const at = cell && cell.row < b.rows.length && cell.col < cols ? cell : null
   return (
     <>
       <div className="table-edit" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {b.rows.map((r, i) => Array.from({ length: cols }, (_, j) => (
-          <input
-            key={`${i} ${j}`} aria-label={`Row ${i + 1}, column ${j + 1}`} className={i === 0 ? 'head' : ''} value={r[j]?.[lang] ?? ''} placeholder={lang === original ? '' : r[j]?.[original] ?? ''}
+          <textarea
+            key={`${i} ${j}`} aria-label={`Row ${i + 1}, column ${j + 1}`} rows={Math.max(1, (r[j]?.[lang] ?? '').split('\n').length)} onFocus={() => setCell({ row: i, col: j })}
+            className={`${i === 0 ? 'head' : ''}${at?.row === i && at.col === j ? ' picked' : ''}${b.shots?.[i]?.[j]?.length ? ' shows' : ''}`} value={r[j]?.[lang] ?? ''} placeholder={lang === original ? '' : r[j]?.[original] ?? ''}
             onChange={(e) => put((x) => (x.type === 'table' ? { ...x, rows: x.rows.map((rr, k) => (k === i ? Array.from({ length: cols }, (_, c) => (c === j ? withText(rr[c] ?? {}, lang, e.target.value) : rr[c] ?? {})) : rr)) } : x), `${b.id} cell ${i} ${j}`)}
           />
         )))}
@@ -856,6 +888,14 @@ function TableEditor({ b, doc, put }: { b: Extract<Block, { type: 'table' }>; do
         {b.rows.length > 1 && <button onClick={() => rows((r) => r.slice(0, -1))}>Remove last row</button>}
         {cols > 1 && <button onClick={() => rows((r) => r.map((row) => row.slice(0, cols - 1)))}>Remove last column</button>}
       </div>
+      {at ? <CellPictures key={`${at.row} ${at.col}`} b={b} at={at} s={s} put={put} /> : <p className="hint">Pick a cell to put a picture in it.</p>}
+      {b.shots && (
+        <Field label="Size of the pictures">
+          <select value={b.shotSize ?? 'medium'} onChange={(e) => put((x) => ({ ...x, shotSize: e.target.value as ShotSize }) as Block)}>
+            <option value="small">Small, for symbols</option><option value="medium">Medium</option><option value="large">Large</option>
+          </select>
+        </Field>
+      )}
     </>
   )
 }

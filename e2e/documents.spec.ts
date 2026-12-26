@@ -751,3 +751,36 @@ test.describe('on a phone', () => {
     await shot(page, 'doc-phone')
   })
 })
+
+test('puts pictures into the cells of a table', async ({ page }) => {
+  await page.goto("./")
+  await newNotice(page)
+  await add(page, 'Table')
+  const cell = (r: number, c: number) => panel(page).getByRole('textbox', { name: `Row ${r}, column ${c}` })
+  await cell(1, 1).fill('Symbol')
+  await cell(1, 2).fill('Meaning')
+  await cell(2, 2).fill('Entrance\nof the cave')
+  await cell(2, 1).click()
+  const symbol = await page.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 400; c.height = 200
+    const g = c.getContext('2d')!; g.fillStyle = '#245'; g.fillRect(0, 0, 400, 200)
+    return c.toDataURL('image/png').split(',')[1]
+  })
+  await panel(page).getByLabel('Picture file').setInputFiles({ name: 'symbol.png', mimeType: 'image/png', buffer: Buffer.from(symbol, 'base64') })
+  const img = paper(page).locator('.doc-table tbody td').first().locator('img')
+  await expect(img).toHaveAttribute('alt', 'Entrance\nof the cave')
+  const width = async () => (await img.boundingBox())!.width
+  const medium = await width()
+  expect(medium).toBeGreaterThan(30)
+  await panel(page).getByLabel('Size of the pictures').selectOption('small')
+  await expect.poll(width).toBeLessThan(medium * 0.7)
+  await saved(page)
+  await page.reload()
+  await expect(img).toBeVisible()
+  // The picture goes with its row.
+  await paper(page).locator('.doc-table').click()
+  await panel(page).getByRole('button', { name: 'Remove last row' }).click()
+  await expect(paper(page).locator('.doc-table img')).toHaveCount(0)
+  await page.keyboard.press('Control+z')
+  await expect(img).toBeVisible()
+})

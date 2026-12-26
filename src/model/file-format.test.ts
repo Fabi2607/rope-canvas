@@ -54,6 +54,16 @@ it('drops unknown languages and unsafe document values', async () => {
   expect(doc.title).toEqual({ en: 'A' })
   expect(doc.blocks[0]).toEqual({ type: 'figure', id: expect.any(String), ref: { design: 'x', step: 'y' }, caption: {} })
   expect(doc.blocks[1]).toMatchObject({ tone: 'note' })
+  // A crop may cut a symbol out of a map, but must leave something.
+  const cropped = (left: number) => parseLibrary(JSON.stringify({ format: 'ropecanvas', version: 22, documents: [{ blocks: [{ type: 'picture', id: 'p', pictures: [{ picture: 'p1', crop: { left, right: 0.2 } }] }] }] })).docs[0].blocks[0]
+  expect(cropped(0.75)).toMatchObject({ pictures: [{ crop: { left: 0.75, right: 0.2 } }] })
+  expect(cropped(0.8)).toMatchObject({ pictures: [{ picture: 'p1' }] })
+  expect(JSON.stringify(cropped(0.8))).not.toContain('crop')
+  // Pictures in cells: those that can be read, in cells the table has.
+  const cells = parseLibrary(JSON.stringify({ format: 'ropecanvas', version: 22, documents: [{ blocks: [
+    { type: 'table', id: 't', rows: [[{ en: 'A' }], [{ en: 'B' }]], shotSize: 'small', shots: [null, [[{ picture: 'p1' }, { crop: {} }], [{ picture: 'p2' }]], [[{ picture: 'p3' }]]] },
+    { type: 'table', id: 'u', rows: [[{ en: 'A' }]], shotSize: 'huge', shots: 'x' }] }] })).docs[0].blocks
+  expect(cells).toEqual([{ type: 'table', id: 't', rows: [[{ en: 'A' }], [{ en: 'B' }]], shotSize: 'small', shots: [[], [[{ picture: 'p1' }]]] }, { type: 'table', id: 'u', rows: [[{ en: 'A' }]] }])
   expect(() => parseLibrary(JSON.stringify({ format: 'ropecanvas', version: 3, documents: [{ blocks: [{ type: 'video' }] }] }))).toThrow('unknown document part')
 })
 

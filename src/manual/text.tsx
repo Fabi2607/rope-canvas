@@ -243,7 +243,7 @@ export const TEXT: Record<ChapterId, ReactNode> = {
         <tr><td>Picture</td><td>Your own photos, one or several side by side</td></tr>
         <tr><td>Callout</td><td>A warning, note or tip</td></tr>
         <tr><td>TODO</td><td>What is still to be written or settled. It stands out on the page and prints with it, so delete it when it is done. The outline of a handbook counts the TODOs in each chapter, and <To c="approval">approval</To> says how many are open</td></tr>
-        <tr><td>Table, Facts</td><td>Rows of text, or labelled facts for the head of a chapter</td></tr>
+        <tr><td>Table, Facts</td><td>Rows of text, or labelled facts for the head of a chapter. A cell of a table can also hold pictures, such as the symbols of a legend: pick the cell, then <b>Put a picture in this cell…</b></td></tr>
         <tr><td>Equipment list, Contents, Revisions</td><td>They fill themselves in</td></tr>
         <tr><td>Glossary</td><td>Terms and their meaning, in alphabetical order</td></tr>
         <tr><td>Page break</td><td>Starts a new page</td></tr>
