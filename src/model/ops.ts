@@ -205,7 +205,7 @@ const gearById = (gear: Gear[], id: string): Gear => gear.find((g) => g.id === i
 export function snapMove(items: Item[], ids: ReadonlySet<string>, delta: Vec, reach: number, grid: number): MoveSnap {
   const moving = items.filter((i): i is Gear => i.type === 'gear' && ids.has(i.id))
   const still = items.filter((i): i is Gear => i.type === 'gear' && !ids.has(i.id))
-  const targets = still.flatMap(gearPorts).filter((p) => !p.r || p.bar)
+  const targets = still.flatMap(gearPorts).filter((p) => (!p.r || p.bar) && !p.mouth)
   let best: { d: number; shift: Vec; port: Vec } | null = null
   // The long side of a connector goes across a device that it holds the rope in.
   const across = (connectors: Gear[], devices: Gear[]) => devices.flatMap(gearPorts).filter((p) => p.lock).flatMap((lock) => connectors.flatMap((c) => { const s = gearPorts(c).some((p) => p.bar) && spineOf(c); return s ? [{ s, lock }] : [] }))
@@ -214,7 +214,7 @@ export function snapMove(items: Item[], ids: ReadonlySet<string>, delta: Vec, re
     if (d < reach && (!best || d < best.d)) best = { d, shift, port: { x: to.x, y: to.y } }
   }
   for (const a of moving.flatMap(gearPorts)) {
-    if (a.r && !a.bar) continue
+    if ((a.r && !a.bar) || a.mouth) continue
     const at = add(a, delta)
     for (const b of targets) {
       // A hitch goes onto a bar, and onto nothing else.

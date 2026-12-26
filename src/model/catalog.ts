@@ -26,6 +26,8 @@ export interface Port extends Vec {
   behind?: true
   /** Where the connector that holds the rope lies across a device: over it, or behind it. It takes nothing else. */
   lock?: 'over' | 'behind'
+  /** The opening of a bag: rope ends in it, and nothing is clipped into it. */
+  mouth?: true
   /** The way a strand leaves here. A rope that is attached goes on in this direction. */
   lead?: Vec
 }
@@ -220,7 +222,7 @@ export const CATALOG: GearType[] = [
   { kind: 'person-lying', name: 'Person, lying', category: 'People & loads', box: [-60, -20, 84, 16], ports: [eye('harness', 7, -4, 4.2)], also: 'patient injured' },
   { kind: 'person-crawling', name: 'Person, crawling', category: 'People & loads', box: [-62, -46, 52, 24], ports: [eye('harness', -20, -10, 4.2)], also: 'narrow passage' },
   { kind: 'load', name: 'Load', category: 'People & loads', box: [-22, -29, 22, 22], ports: [eye('eye', 0, -21, 4.5)], also: 'mass weight' },
-  { kind: 'bag', name: 'Rope bag', category: 'People & loads', box: [-15, -42, 15, 30], ports: [eye('eye', 0, -32, 5)], also: 'tackle sack' },
+  { kind: 'bag', name: 'Rope bag', category: 'People & loads', box: [-15, -42, 15, 30], ports: [{ ...eye('eye', 0, -32, 5), behind: true }, { ...p('mouth', 3.5, -10), mouth: true, lead: { x: 0.12, y: -0.99 } }], also: 'tackle sack stuff' },
   // Rope that is put away, or what is left of a rope that is in use: a drawn rope ends in it at `line`.
   { kind: 'rope-coil', name: 'Butterfly coil', category: 'People & loads', rope: true, box: [-21, -60, 21, 61], ports: [{ ...eye('eye', 0, -49, 5), behind: true }, { ...p('line', 16, -26), lead: { x: 0.95, y: -0.3 } }], also: 'coiled rope bundle hank mountaineers alpine backpack spare surplus put away' },
   { kind: 'rope-coil-ground', name: 'Rope in rings on the ground', category: 'People & loads', rope: true, box: [-42, -25, 46, 21], ports: [{ ...p('line', 43, -17), lead: { x: 0.93, y: -0.37 } }], also: 'coiled coil pile heap spare surplus flaked' },

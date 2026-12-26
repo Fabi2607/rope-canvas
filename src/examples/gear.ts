@@ -257,6 +257,16 @@ function loads(): Design {
       ...[[-130, 'On its own'], [-28, 'Rest at the anchor'], [68, 'Rest on the ground']].map(([x, t], n) => text(`name${n}`, x as number, 278, t as string, { size: 10, bold: true })),
     ]
   }
+  const bagged = (): Item[] => {
+    const [b0, c0, hung] = hangs(-70, '0', 'bag', 'carabiner', 'eye'), first = seat('first', 'carabiner-lock', 'top', v(-120, 0)), second = seat('second', 'carabiner-lock', 'top', v(60, 0)), stood = gear('stood', 'bag', 84, 227)
+    return [
+      terrain('roof', 'rock', [[-160, -62], [130, -62], [126, -14], [40, -7], [-46, -11], [-156, -15]]), terrain('floor', 'rock', [[-160, 256], [140, 256], [138, 290], [-158, 290]]),
+      b0, c0, hung, bolt(-120, '1'), first, bolt(60, '2'), second, stood,
+      rope('short', [on(first, 'bottom'), at(-102, 128), on(hung, 'mouth')], { start: 'eight-loop', color: ORANGE }),
+      rope('long', [on(second, 'bottom'), on(stood, 'mouth')], { start: 'eight-loop', color: BLUE }),
+      ...[[-126, 'Hung at the anchor'], [44, 'On the ground']].map(([x, t], n) => text(`name${n}`, x as number, 278, t as string, { size: 10, bold: true })),
+    ]
+  }
   return design('People and loads on a carabiner', [
     step('Harnesses', row(120, 152, [['Standing', worn('rescuer-standing', [['harness', 'carabiner-lock']])], ['Hauling', worn('rescuer-hauling', [['harness', 'carabiner']])], ['On rope, hips', worn('rescuer-hanging', [['harness', 'maillon']])], ['On rope, chest', worn('rescuer-hanging', [['chest', 'carabiner-d']])]], null), 'A carabiner is clipped into the ring of the harness, at the hips or at the chest.'),
     step('Stretchers', [
@@ -278,6 +288,7 @@ function loads(): Design {
     })(), 'A fixed rope hangs from the hook below the cabin, and the cable of a winch from the one beside the door.'),
     step('Load and bag', row(90, 124, [['Load', hung('load', 'eye', 'carabiner-lock')], ['Rope bag', hung('bag', 'eye', 'carabiner')]]), 'A bag hangs by its handle, a load by its ring.'),
     step('Coiled rope', coiled(), 'A butterfly coil hangs by the bight through its fold. A rope that is longer than needed ends in a coil, which hangs beside the anchor or lies on the ground.'),
+    step('Rope in a bag', bagged(), 'Spare rope runs into a bag, which hangs beside the anchor by its handle or stands on the ground.'),
   ])
 }
 

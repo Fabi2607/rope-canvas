@@ -16,7 +16,7 @@ Forces are in kN and lengths in units of the drawing. In the drawing y points do
 
 The drawing is taken as a flat system in its own proportions.
 
-- **Bodies.** Each piece of gear is rigid, with three unknowns: a shift $(x, y)$ and a turn $\varphi$ about the middle of what holds it. Only people and loads have weight, unless the author enters one for other gear. Anchors, people on the ground and edge rollers are fixed, unless told otherwise.
+- **Bodies.** Each piece of gear is rigid, with three unknowns: a shift $(x, y)$ and a turn $\varphi$ about the middle of what holds it. Only people and loads have weight, unless the author enters one for other gear. Anchors, people on the ground and edge rollers are fixed, unless told otherwise. A bag that a rope ends in stands on the ground, unless something holds its handle.
 - **Joints.** Ports that lie on each other are pinned together. They pass on a force and no torque.
 - **Ropes.** A rope is cut into *runs* at everything that grips it (knots, descenders, rope grabs, hands). A run has a fixed unstretched length. It passes over *passes* (pulleys, carabiners, rock edges), which divide it into *stretches*. Each stretch is straight and has one tension $T_k \ge 0$. Rope has no weight and no bending stiffness, and cannot push.
 - **Hands.** A hand holds its end of the rope where it is drawn, or pulls with a given force $P$. $P = 0$ is letting go.
