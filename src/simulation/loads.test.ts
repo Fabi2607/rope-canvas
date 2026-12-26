@@ -152,3 +152,11 @@ it.each(['rope', 'locked'])('hangs a Radeberger Haken straight, also with turns 
   expect(got.runs[0].tension).toBeCloseTo(0.98, 2)
   expect(got.items.find((i): i is Gear => i.id === 'g')!.rot).toBeCloseTo(0, 1)
 })
+
+it('hangs a coil straight when a slack rope goes on from it', () => {
+  const b = gear('b', 'hanger', 0, 0), c = seat('c', 'carabiner', 'top', portOf(b, 'eye')), k = seat('k', 'rope-coil', 'eye', portOf(c, 'bottom')), other = gear('o', 'hanger', 60, 0)
+  const got = loadsOf([b, c, k, other, rope('r', [on(k, 'line'), at(45, 160), on(other, 'eye')])])
+  expect(got.settled).toBe(true)
+  expect(Math.abs(got.items.find((i): i is Gear => i.id === 'k')!.rot)).toBeLessThan(1)
+  expect(got.reactions.reduce((s, r) => s + r.force.y, 0)).toBeCloseTo(kN(4), 3)
+})

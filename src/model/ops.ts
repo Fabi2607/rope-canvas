@@ -284,12 +284,15 @@ export function applyToLaterSteps(d: Design, stepId: string, ids: ReadonlySet<st
 
 // ---------------------------------------------------------------- equipment list
 
+const COILS = new Set(['rope-coil', 'rope-coil-ground'])
 export interface PartRow { name: string; detail: string; count: number }
 
 /** Everything used anywhere in the method. An item that appears in several steps counts once. */
 export function equipment(d: Design): { gear: PartRow[]; people: PartRow[] } {
   const unique = new Map<string, Item>()
   for (const s of d.steps) for (const i of s.items) if (!i.ghost) unique.set(i.id, i)
+  // A coil that a drawn rope ends in is the rest of that rope, which is counted already.
+  const tiedTo = new Set([...unique.values()].flatMap((i) => (i.type === 'rope' ? i.nodes.flatMap((n) => (n.attach ? [n.attach.gear] : [])) : [])))
   const gear = new Map<string, PartRow>()
   const people = new Map<string, PartRow>()
   const count = (to: Map<string, PartRow>, name: string, detail: string) => {
@@ -304,6 +307,7 @@ export function equipment(d: Design): { gear: PartRow[]; people: PartRow[] } {
     }
     if (i.type !== 'gear') continue
     const t = gearType(i.kind)
+    if (COILS.has(i.kind) && !tiedTo.has(i.id)) count(gear, 'Rope', i.label)
     if (!t || t.category === 'Marks' || t.rope || t.kind === 'rock' || t.kind === 'hand') continue
     if (['boulder', 'tree', 'tree-tall', 'rock-spike', 'rock-thread', 'stalagmite'].includes(t.kind)) count(gear, `Natural anchor (${(t.listed ?? t.name).toLowerCase()})`, i.spec)
     else count(t.category === 'People & loads' && t.kind !== 'bag' ? people : gear, listedName(i), i.spec || (productOf(i)?.spec ?? ''))

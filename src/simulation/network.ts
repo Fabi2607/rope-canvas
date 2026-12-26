@@ -43,7 +43,7 @@ export interface Network { bodies: Body[]; joints: Joint[]; runs: Run[]; holds: 
 export const GRAVITY = 9.81
 /** Usual values, all to be changed by the author. */
 export const PERSON = 90
-const MASS: Record<string, number> = { 'rescuer-hanging': PERSON, stretcher: 100, 'stretcher-plain': 100, 'stretcher-vertical': 100, 'stretcher-inclined': 100, 'stretcher-tyrolean': 100, 'stretcher-top': 100, sled: 100, pulka: 100, 'pulka-drawbar': 100, 'rescue-bag': 100, 'patient-triangle': PERSON, 'patient-sling': PERSON, load: 100, bag: 10 }
+const MASS: Record<string, number> = { 'rescuer-hanging': PERSON, stretcher: 100, 'stretcher-plain': 100, 'stretcher-vertical': 100, 'stretcher-inclined': 100, 'stretcher-tyrolean': 100, 'stretcher-top': 100, sled: 100, pulka: 100, 'pulka-drawbar': 100, 'rescue-bag': 100, 'patient-triangle': PERSON, 'patient-sling': PERSON, load: 100, bag: 10, 'rope-coil': 4 }
 /** Usual stretch in per cent at 1 kN. For ropes it follows from what their labels say: 3.5 % for semi-static nylon. */
 export const STRETCH = { rope: fromLabel(3.5), low: fromLabel(2.5), dynamic: fromLabel(8, true), cord: 5, tape: 2 }
 /**
@@ -59,7 +59,7 @@ export const usualStretch = (r: Rope): number => STRETCH[r.load?.dynamic ? 'dyna
 
 /** What is fixed unless the author says otherwise: anchors, whoever stands on the ground, and an edge roller. */
 const PLATES = new Set(['rigging-plate', 'rigging-plate-8', 'rigging-plate-12'])
-const FIRM = new Set(['rescuer-standing', 'rescuer-hauling', 'edge-roller', 'hand', 'person-sitting', 'person-lying', 'person-crawling', 'sled', 'pulka', 'pulka-drawbar', 'stretcher-top', 'helicopter'])
+const FIRM = new Set(['rescuer-standing', 'rescuer-hauling', 'edge-roller', 'hand', 'person-sitting', 'person-lying', 'person-crawling', 'sled', 'pulka', 'pulka-drawbar', 'stretcher-top', 'helicopter', 'rope-coil-ground'])
 export const isFixed = (g: Gear): boolean => g.load?.fixed ?? (FIRM.has(g.kind) || (gearType(g.kind)?.category === 'Anchors' && !PLATES.has(g.kind)))
 /** Its mass in kilograms: as entered, as written on it, or the usual one. */
 export function massOf(g: Gear): number {
@@ -235,10 +235,10 @@ export function networkOf(items: Item[]): Network {
   const bodies = gear.map((g, i): Body => {
     const at = [...used[i].values()], known = gearType(g.kind)!
     const middle = at.length ? mul(at.reduce(add, { x: 0, y: 0 }), 1 / at.length) : { x: g.x, y: g.y }
-    // What hangs from one point hangs as drawn. A stretcher held at several has its weight in the middle.
+    // What hangs from one point hangs as drawn. A stretcher held at several has its weight in the middle, and so has a coil with the rope that goes on from it.
     const [x0, y0, x1, y1] = known.box, spin = (g.rot * Math.PI) / 180, m = { x: ((x0 + x1) / 2) * g.scale * (g.flip ? -1 : 1), y: ((y0 + y1) / 2) * g.scale }
     const own = { x: m.x * Math.cos(spin) - m.y * Math.sin(spin), y: m.x * Math.sin(spin) + m.y * Math.cos(spin) }
-    return { gear: g, fixed: isFixed(g), weight: (massOf(g) * GRAVITY) / 1000, centre: at.length > 1 && g.kind.startsWith('stretcher') ? own : sub(middle, g), pivot: sub(middle, g) }
+    return { gear: g, fixed: isFixed(g), weight: (massOf(g) * GRAVITY) / 1000, centre: at.length > 1 && (g.kind.startsWith('stretcher') || g.kind === 'rope-coil') ? own : sub(middle, g), pivot: sub(middle, g) }
   })
   for (const r of rings) bodies.push({ gear: { type: 'gear', id: `knot at ${r.at.x} ${r.at.y}`, kind: 'maillon', x: r.at.x, y: r.at.y, rot: 0, scale: 1 } as Gear, fixed: false, weight: 0, centre: { x: 0, y: 0 }, pivot: { x: 0, y: 0 } })
   return { bodies, joints, runs, holds, hands }
