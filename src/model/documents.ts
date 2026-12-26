@@ -55,6 +55,8 @@ export type Block =
   /** A whole design, laid out as the sheet lays it out. */
   | { type: 'method'; id: string; design: string; pin?: number } & Forced
   | { type: 'callout'; id: string; tone: CalloutTone; text: Words }
+  /** What is still to be written or settled, for the authors: a missing text or picture, an open question. */
+  | { type: 'todo'; id: string; text: Words }
   | { type: 'table'; id: string; rows: Words[][] }
   /** A notice as a chapter of a handbook. With `endsModule` it stands after the module before it, not in it.
    * `number` is the author's own, as for parts and modules. */
@@ -141,7 +143,7 @@ export function newBlock(type: BlockType, at: { design?: string; step?: string; 
     case 'list': return { type, id, ordered: false, items: [{ text: {}, level: 0 }] }
     case 'facts': return { type, id, rows: [{ label: {}, value: {} }] }
     case 'include': return { type, id, doc: at.doc ?? '' }
-    case 'part': case 'module': return { type, id, text: {} }
+    case 'part': case 'module': case 'todo': return { type, id, text: {} }
     case 'glossary': return { type, id, entries: [{ term: {}, text: {} }] }
     default: return { type, id }
   }
@@ -180,7 +182,7 @@ export function withText(t: Words, lang: Lang, value: string): Words {
 /** Every text a block holds. */
 export function textsOf(b: Block): Words[] {
   switch (b.type) {
-    case 'heading': case 'paragraph': case 'callout': case 'part': case 'module': return [b.text]
+    case 'heading': case 'paragraph': case 'callout': case 'todo': case 'part': case 'module': return [b.text]
     case 'figure': case 'picture': return [b.caption]
     case 'compare': return b.figures.map((f) => f.caption)
     case 'table': return b.rows.flat()
@@ -191,9 +193,9 @@ export function textsOf(b: Block): Words[] {
   }
 }
 
-/** Blocks with text written in the original but not yet in `lang`. */
+/** Blocks with text written in the original but not yet in `lang`. A TODO goes before a document is done: it needs no translation. */
 export const untranslated = (d: Doc, lang: Lang): Block[] =>
-  d.blocks.filter((b) => textsOf(b).some((t) => t[d.languages[0]] && !t[lang]))
+  d.blocks.filter((b) => b.type !== 'todo' && textsOf(b).some((t) => t[d.languages[0]] && !t[lang]))
 
 /** A word of a design in a language: its translation, else the original. Keys are described on `Design.translations`. */
 export function designText(d: Design, lang: Lang, key: string, original: string): string {
@@ -575,6 +577,16 @@ export function targetsOf(order: Placed[]): Map<string, Target> {
     else if (p.figures.length) out.set(id, { kind: 'figure', key: p.key, numbers: p.chapter ? p.figures.map((n) => inPart(p.part, n)) : p.figures, block: p.block, doc: p.doc })
     else if ((p.block.type === 'part' || p.block.type === 'module') && p.number) out.set(id, { kind: p.block.type, key: p.key, number: p.block.type === 'module' ? inPart(p.part, p.number) : p.number, text: p.block.text, doc: p.doc })
     else if (p.block.type === 'heading') out.set(id, { kind: 'heading', key: p.key, text: p.block.text, doc: p.doc })
+  }
+  return out
+}
+
+/** How many TODOs each block brings: one for a TODO, and for a chapter all of its notice's. Blocks without any are left out. */
+export function todosOf(lib: Library, d: Doc): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const b of d.blocks) {
+    const n = b.type === 'todo' ? 1 : b.type === 'include' ? docFor(lib, b.doc, b.pin).doc?.blocks.filter((x) => x.type === 'todo').length : 0
+    if (n) out.set(b.id, n)
   }
   return out
 }

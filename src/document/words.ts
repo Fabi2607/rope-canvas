@@ -4,7 +4,7 @@ import type { Lang } from '../model/types'
 const WORDS = {
   en: {
     figure: 'Fig.', figureLong: 'Figure', credit: 'Picture', missingPicture: 'Picture missing', step: 'Step', notes: 'Notes', equipment: 'Equipment', people: 'People and loads', contents: 'Contents',
-    warning: 'Warning', note: 'Note', tip: 'Tip', revision: 'Revision', validFrom: 'Valid from', approvedBy: 'Approved by', draft: 'Draft',
+    warning: 'Warning', note: 'Note', tip: 'Tip', todo: 'TODO', revision: 'Revision', validFrom: 'Valid from', approvedBy: 'Approved by', draft: 'Draft',
     missing: 'Drawing not found', unchosen: 'No drawing chosen yet', missingDoc: 'Document not found', unchosenDoc: 'No notice chosen yet', changed: 'Changed since release', pageBreak: 'Page break',
     untitled: 'Untitled method', untitledPart: 'Untitled', drawnWith: 'Drawn with RopeCanvas',
     part: 'Part', module: 'Module', chapter: 'Chapter', chapters: 'Chapters', page: 'p.', glossary: 'Glossary', brokenRef: 'missing reference', quoteOpen: '“', quoteClose: '”',
@@ -15,7 +15,7 @@ const WORDS = {
   },
   de: {
     figure: 'Abb.', figureLong: 'Abbildung', credit: 'Bild', missingPicture: 'Bild fehlt', step: 'Schritt', notes: 'Hinweise', equipment: 'Ausrüstung', people: 'Personen und Lasten', contents: 'Inhalt',
-    warning: 'Warnung', note: 'Hinweis', tip: 'Tipp', revision: 'Revision', validFrom: 'Gültig ab', approvedBy: 'Freigegeben von', draft: 'Entwurf',
+    warning: 'Warnung', note: 'Hinweis', tip: 'Tipp', todo: 'TODO', revision: 'Revision', validFrom: 'Gültig ab', approvedBy: 'Freigegeben von', draft: 'Entwurf',
     missing: 'Zeichnung nicht gefunden', unchosen: 'Noch keine Zeichnung gewählt', missingDoc: 'Dokument nicht gefunden', unchosenDoc: 'Noch kein Dokument gewählt', changed: 'Seit der Freigabe geändert', pageBreak: 'Seitenumbruch',
     untitled: 'Unbenannte Methode', untitledPart: 'Ohne Titel', drawnWith: 'Gezeichnet mit RopeCanvas',
     part: 'Teil', module: 'Modul', chapter: 'Kapitel', chapters: 'Kapitel', page: 'S.', glossary: 'Glossar', brokenRef: 'fehlender Verweis', quoteOpen: '„', quoteClose: '“',

@@ -64,7 +64,7 @@ describe('pictures, lists and facts', () => {
     const other: Picture = { ...pic, src: `${src.slice(0, -2)}A=`, id: pictureId(`${src.slice(0, -2)}A=`) }
     const bundle = bundleOf({ ...lib, pictures: [pic, other] }, chapter)
     expect(bundle.pictures).toEqual([pic])
-    expect(FILE_VERSION).toBe(20)
+    expect(FILE_VERSION).toBe(21)
     expect(parseLibrary(toBundle(bundle))).toEqual(JSON.parse(JSON.stringify(bundle)))
   })
   it('refuses a picture that is not held in the file', () => {

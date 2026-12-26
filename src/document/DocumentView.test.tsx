@@ -48,6 +48,10 @@ describe('document view', () => {
       expect(out).toContain(text)
     expect(out).toContain('lang="de"')
   })
+  it('shows a TODO in print as on screen, with its words', () => {
+    const doc: Doc = { ...notice, blocks: [{ type: 'todo', id: 't', text: { en: 'Picture of the knot' } }] }
+    expect(html(doc, lib, 'en')).toContain('<aside class="callout todo"><b>TODO</b><p>Picture of the knot</p></aside>')
+  })
   it('marks figures changed since release on screen only', () => {
     const { doc, releases } = approve(lib, notice, 'Chief')
     const later: Library = { designs: [{ ...de, updated: de.updated + 1 }], docs: [doc], releases, pictures: [] }

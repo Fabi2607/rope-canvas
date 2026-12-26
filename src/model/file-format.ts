@@ -23,8 +23,9 @@ import { LANGS, type Design, type Item, type Lang, type LayerId, type RopeEnd, t
  * 18: a progress capture may say which way it lets the rope run.
  * 19: ropes may be webbing, and their ends may be sewn.
  * 20: figures, gear and ropes may say which forces are shown.
+ * 21: documents may hold TODO blocks.
  */
-export const FILE_VERSION = 20
+export const FILE_VERSION = 21
 
 /**
  * Of each design and document, by `design:<id>` or `doc:<id>`: the fingerprints of the states it has been exchanged in,
@@ -289,6 +290,7 @@ function parseBlock(v: unknown): Block {
     case 'compare': return { type: 'compare', id, figures: (Array.isArray(v.figures) ? v.figures : []).map((f: unknown) => ({ ref: figureRef(isObj(f) ? f.ref : {}), caption: words(isObj(f) ? f.caption : {}), ...loadsShown(f) })) }
     case 'method': return { type: 'method', id, design: str(v.design), ...pin(v), ...loadsShown(v) }
     case 'callout': return { type: 'callout', id, tone: oneOf(v.tone, ['warning', 'note', 'tip'] as const, 'note'), text: words(v.text) }
+    case 'todo': return { type: 'todo', id, text: words(v.text) }
     case 'table': return { type: 'table', id, rows: (Array.isArray(v.rows) ? v.rows : []).map((r: unknown) => (Array.isArray(r) ? r.map(words) : [])) }
     case 'include': return { type: 'include', id, doc: str(v.doc), ...pin(v), ...(v.endsModule === true ? { endsModule: true as const } : {}), ...ownNumber(v) }
     case 'part': case 'module': return { type: v.type, id, text: words(v.text), ...ownNumber(v) }

@@ -413,6 +413,7 @@ function BlockView({ b, doc, figures, order, c, lead }: { b: Block; doc: Doc; fi
     case 'callout': return (
       <aside className={`callout ${b.tone}`}><b>{c.words[b.tone]}</b><p>{shown(c, b.text, doc, 'Empty callout')}</p></aside>
     )
+    case 'todo': return <aside className="callout todo"><b>{c.words.todo}</b><p>{shown(c, b.text, doc, 'Empty TODO')}</p></aside>
     case 'table': {
       const [head, ...rows] = b.rows
       return (
