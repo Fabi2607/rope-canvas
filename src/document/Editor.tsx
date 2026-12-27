@@ -15,7 +15,12 @@ import { ForceKinds } from '../editor/ForceKinds'
 import { bundleOf, designRefs, docRefs, brokenRefs, changedRefs, designFor, designText, docFor, readingOrder, refToken, targetsOf, latestRelease, missingRefs, missingWords, releasesOf, textIn, todosOf, untranslated, trimShots, withShots, withText, type Block, type BlockType, type CalloutTone, type Forced, type Library, type Picture, type ShotSize, type LoadsShown, type Doc, type FigureRef, type ListItem, type PictureWidth } from '../model/documents'
 import { DEFAULT_NUMBERING, NAMES_IN, exampleNumbers, patternProblem, type Numbered } from '../model/numbering'
 import { toBundle } from '../model/file-format'
-import { markExported } from '../storage/db'
+import { listFolderLinks, markExported, saveDoc, saveFolderLink, type FolderLink } from '../storage/db'
+import { FolderError, canUseFolders, chooseFolder, folderAt, mayWrite } from '../storage/folders'
+import { ZipError } from '../storage/zip'
+import { askInDialog } from '../editor/importing'
+import { say } from '../editor/store'
+import { folderOwner, placeIn, saveInFolder, savedReport, showAgain, zipOf } from './folders'
 import { usePacks } from '../packs/content'
 import { knownLoads } from '../simulation/loads'
 import { reckon } from '../simulation/reckon'
@@ -28,7 +33,7 @@ import { styleOf, styles } from './styles'
 import { readPicture } from './pictures'
 import { wordsIn } from './words'
 import {
-  approveDoc, deleteBlock, showLanguage, editBlock, editDoc, insertBlock, libraryNow, placeCover, placePicture, redoDoc, selectBlock, setDocState, shiftBlock, showCurrentDrawings, undoDoc, useDocStore,
+  approveDoc, deleteBlock, showLanguage, editBlock, editDoc, insertBlock, libraryNow, placeCover, placePicture, redoDoc, selectBlock, setDocState, getDocState, shiftBlock, showCurrentDrawings, undoDoc, useDocStore,
   type DocState,
 } from './store'
 
@@ -120,6 +125,33 @@ function DocBar({ s, onDesigns, onKeep }: { s: DocState } & Pick<EditorProps, 'o
     const known = await markExported([...lib.designs.map((item) => ({ of: 'design' as const, item })), ...lib.docs.map((item) => ({ of: 'doc' as const, item }))])
     download(`${name}.ropecanvas.json`, new Blob([toBundle(lib, known)], { type: 'application/json' }))
   }
+  const exportZip = async () => {
+    try { download(`${name}.zip`, await zipOf(libraryNow(s), doc, shown || 'document')) } catch (e) { say(e instanceof ZipError ? e.message : 'The zip file could not be created.') }
+  }
+  // The folders on this computer that documents are saved in. A chapter is saved with its handbook.
+  const [links, setLinks] = useState<FolderLink[]>([])
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (canUseFolders()) void listFolderLinks().then(setLinks, () => undefined) }, [doc.id])
+  const owner = folderOwner(libraryNow(s), doc.id, new Set(links.map((l) => l.id))), link = links.find((l) => l.id === owner)
+  const saveFolder = async (to?: FolderLink) => {
+    setBusy(true)
+    try {
+      // The browser lets the page ask only right after the click.
+      if (to && !(await mayWrite(to.handle))) { say('The browser may not write to this folder. Choose “Save in another folder…” to pick it again.'); return }
+      const chosen = to?.handle ?? await chooseFolder('readwrite')
+      if (!chosen) return
+      await saveDoc(getDocState()?.history.now ?? doc)
+      const id = to?.id ?? doc.id, handle = to?.handle ?? await placeIn(chosen, id, shown || doc.kind)
+      try {
+        const done = await saveInFolder(folderAt(handle), id, askInDialog)
+        if (done) { await saveFolderLink({ id, handle }); setLinks(await listFolderLinks()) }
+        say(done ? savedReport(handle.name, done) : 'Not saved in the folder.')
+      } finally { await showAgain(doc.id, lang) }
+    } catch (e) {
+      if (!(e instanceof FolderError)) console.error(e)
+      say(e instanceof FolderError ? e.message : 'The folder could not be saved. Your work is still on this device.')
+    } finally { setBusy(false) }
+  }
   const exportHtml = async () => {
     const html = await documentHtml(doc, libraryNow(s), lang, shown || 'Document')
     download(`${name}${lang === original ? '' : `-${lang}`}.html`, new Blob([html], { type: 'text/html' }))
@@ -149,6 +181,11 @@ function DocBar({ s, onDesigns, onKeep }: { s: DocState } & Pick<EditorProps, 'o
         <button onClick={() => window.print()}>Print or save as PDF</button>
         <button onClick={() => void exportHtml()}>Web page (HTML), to read anywhere</button>
         <button onClick={() => void exportBundle()}>Document file, with its drawings</button>
+        <button onClick={() => void exportZip()}>Folder as a zip file</button>
+        {canUseFolders() && !s.viewing && <>
+          {link && <button disabled={busy} onClick={() => void saveFolder(link)}>Save in the folder “{link.handle.name}”</button>}
+          <button disabled={busy} onClick={() => void saveFolder()}>{link ? 'Save in another folder…' : 'Save in a folder…'}</button>
+        </>}
         {!roomy && <button onClick={openManual}>User manual</button>}
       </Menu>
       <ManualButton />
