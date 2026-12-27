@@ -99,6 +99,7 @@ function relax(net: Network, falling: Set<number>, limit: number): Omit<Rest, 'f
     let l = 0
     // What the smoothing adds to a stretch as drawn is no stretch of the rope.
     for (let k = 1; k < pts.length; k++) l += long(pts[k - 1], pts[k]) - Math.hypot(r.parts[k - 1], TIP) + r.parts[k - 1]
+    if (r.held !== undefined) return { e: r.held * l, t: r.held }
     const { force: t, work } = pullAt(r.give, (100 * (l - r.length)) / r.length)
     return { e: (work * r.length) / 100, t }
   }

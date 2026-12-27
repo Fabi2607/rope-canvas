@@ -1,5 +1,5 @@
 import { dist, itemsBox } from '../model/geometry'
-import { pullAt } from '../model/stretch'
+import { pullAt, stretchAt } from '../model/stretch'
 import type { Item, Vec } from '../model/types'
 import { networkOf, type Hand, type Network, type Run } from './network'
 import { cholesky, placeAt, settle, unsupported, type Rest } from './solve'
@@ -53,7 +53,7 @@ interface State { tension: number[][]; friction: number[][] }
 interface Step { rest: Rest; drive: (Vec | null)[]; state: State; holding: string[] }
 
 export function momentOf(items: Item[]): Moment {
-  const read = networkOf(items), net = { ...read, runs: rigged(read, items) }, pose = poseOf(net, items), none = net.bodies.map(() => null)
+  const drawn = networkOf(items), read = { ...drawn, runs: tightened(drawn, items) }, net = { ...read, runs: rigged(read, items) }, pose = poseOf(net, items), none = net.bodies.map(() => null)
   if (!pose) return { net, rest: { moves: net.bodies.map(() => ({ x: 0, y: 0, turn: 0 })), tension: net.runs.map((r) => r.parts.map(() => 0)), joint: net.joints.map(() => ({ x: 0, y: 0 })), settled: false, falling: unsupported(net) }, drive: none, shifted: false, pulls: new Map(), holding: [] }
   const laden = step(net, pose, new Map()), hanging = follow(net, laden), pulls = pullsOf(net, hanging.state)
   // Of what does not rest without the pulls, they take hold where it is drawn.
@@ -92,6 +92,37 @@ function follow(net: Network, first: Step, pulls = new Map<Hand, number>()): Ste
     now = next
   }
   return gone < NEAR ? now : even
+}
+
+/**
+ * Lines have the tension entered for them once they hang on their anchors, before anything weighs on them. Slings
+ * stretch and gear lines up with the pull, so the ends of a line come closer than drawn. This finds where they are while
+ * the line is pulled with that force, and from the way that is left how long its rope is.
+ */
+function tightened(net: Network, items: Item[]): Run[] {
+  const light = net.bodies.map((b) => ({ ...b, weight: 0 })), apart = jointed(net), over = new Set<number>()
+  // Rope between two pieces of gear that are joined, such as the tail of a line, cannot be tightened.
+  net.runs.forEach((r, i) => { const [a, b] = [r.places[0].body, r.places.at(-1)!.body]; if (!r.line || (a !== undefined && b !== undefined && apart(a) === apart(b) && !net.bodies[a].fixed)) over.add(i) })
+  while (over.size < net.runs.length) {
+    const pose = poseOf({ ...net, bodies: light, runs: net.runs.map((r, i) => (over.has(i) ? r : { ...r, held: r.line })) }, items)
+    if (!pose) break
+    const still = { moves: net.bodies.map(() => ({ x: 0, y: 0, turn: 0 })) }
+    // Nothing holds against a line whose end runs off: it keeps the length that fits the drawing.
+    const lost = net.runs.flatMap((r, i) => (!over.has(i) && (r.places.some((p) => p.body !== undefined && pose.falling.has(p.body)) || [r.places[0], r.places.at(-1)!].some((p) => dist(placeAt(net, pose, p), placeAt(net, still, p)) > NEAR)) ? [i] : []))
+    if (lost.length) { lost.forEach((i) => over.add(i)); continue }
+    return net.runs.map((r, i) => {
+      if (over.has(i)) return r
+      const line = r.places.map((p) => placeAt(net, pose, p)), way = line.slice(1).reduce((l, p, k) => l + dist(line[k], p), 0), length = way / (1 + stretchAt(r.give, r.line!) / 100)
+      return { ...r, length, parts: r.parts.map((p) => (p * length) / r.length) }
+    })
+  }
+  return net.runs
+}
+/** For each body, one number for all that are joined with it without rope. */
+function jointed({ bodies, joints }: Network): (i: number) => number {
+  const root = bodies.map((_, i) => i), find = (i: number): number => (root[i] === i ? i : (root[i] = find(root[i])))
+  for (const { a, b } of joints) if (a.body !== undefined && b.body !== undefined && !bodies[a.body].fixed && !bodies[b.body].fixed) root[find(a.body)] = find(b.body)
+  return find
 }
 
 /**

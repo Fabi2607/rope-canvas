@@ -184,7 +184,7 @@ export const TEXT: Record<ChapterId, ReactNode> = {
     <h3>Try something</h3>
     <ul>
       <li><b>Pull:</b> click someone who holds the rope and enter <b>Pulls with</b>. Empty means they hold, 0 means they let go. For a free rope end, choose how it is held.</li>
-      <li><b>Rope:</b> click a rope to choose its kind or enter the elongation on its label, a line tension, and its real length.</li>
+      <li><b>Rope:</b> click a rope to choose its kind or enter the elongation on its label, the tension of a line before anything hangs on it, and its real length.</li>
       <li><b>Device:</b> click it to set its efficiency, or whether it holds the rope.</li>
       <li><b>Anchor:</b> tick <b>Stands firm</b> for anything that should hold like one.</li>
     </ul>

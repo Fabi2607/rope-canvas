@@ -30,6 +30,10 @@ export interface Run {
   parts: number[]
   /** Its stretch at 1 kN, in per cent (see `model/stretch.ts`). */
   give: number
+  /** The tension it is pulled to before anything hangs on it, in kN. `length` then fits the line as drawn, until `tightened` lets its ends give way. */
+  line?: number
+  /** Pulled with this force however long its way is, in kN. */
+  held?: number
   /** What rope passes between its ends: how much of its tension is left after it has turned back there, and whether it stops rope from running back. */
   passes: Pass[]
 }
@@ -234,7 +238,7 @@ export function networkOf(items: Item[]): Network {
       if (length > 0.5) {
         const drawnLong = part.slice(1).reduce((l, s) => l + s.way, 0) || 1
         for (const [s, last] of [[part[0], false], [part.at(-1)!, true]] as const) if (s.hand) hands.push({ ...s.hand, run: runs.length, last })
-        runs.push({ rope, places: part.map((s) => s.place), length, parts: part.slice(1).map((s) => (length * s.way) / drawnLong), give, passes: part.slice(1, -1).map((s, k) => ({ keeps: 1, ...s.pass, id: `${rope.id}/${a + 1 + k}` })) })
+        runs.push({ rope, places: part.map((s) => s.place), length, parts: part.slice(1).map((s) => (length * s.way) / drawnLong), give, ...(load.tension && { line: load.tension }), passes: part.slice(1, -1).map((s, k) => ({ keeps: 1, ...s.pass, id: `${rope.id}/${a + 1 + k}` })) })
       }
       a = b
     }

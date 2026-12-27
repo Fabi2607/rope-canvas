@@ -109,14 +109,15 @@ With fixed friction limits and without turning bodies, $\Phi$ is convex, so ther
 
 ## 6. The order of steps
 
-1. **Hang.** The pose of section 4.
-2. **Load.** Steps without pulls until nothing moves. Friction starts from the rope as it lies under a twentieth of the weight, when all gear hangs straight and each run is equally tight all along (`rigged`). In these steps it depends on how far rope has slipped since then in all, as if the full load came on in one go. Rope that ran towards the load as it stretched leaves friction that helps to hold it.
-3. **Pull.** All pulls together, from the tensions and friction of part 2. From here on friction carries over from step to step, and loads marked as stuck are fixed.
-4. **Follow.** The step is repeated, each time from rest, with $\delta$ chosen so that the fastest load goes about 6 units (`follow`).
+1. **Tighten.** Only for ropes with a line tension $T_0$. It is the tension on the finished anchors, before anything weighs on the line. The pose of section 4 is worked out without any weights, with each such run pulling with $T_0$ whatever its length. Slings stretch and gear lines up with the pull, so the way $\ell$ of the line gets shorter than drawn. Its unstretched length is then $\ell / (1 + \varepsilon(T_0)/100)$ (`tightened`). Where nothing holds against the line and an end runs off by more than 60 units, and for rope between two pieces of joined gear, such as the tail of a line, the length follows from the line as drawn.
+2. **Hang.** The pose of section 4.
+3. **Load.** Steps without pulls until nothing moves. Friction starts from the rope as it lies under a twentieth of the weight, when all gear hangs straight and each run is equally tight all along (`rigged`). In these steps it depends on how far rope has slipped since then in all, as if the full load came on in one go. Rope that ran towards the load as it stretched leaves friction that helps to hold it.
+4. **Pull.** All pulls together, from the tensions and friction of part 3. From here on friction carries over from step to step, and loads marked as stuck are fixed.
+5. **Follow.** The step is repeated, each time from rest, with $\delta$ chosen so that the fastest load goes about 6 units (`follow`).
    - Motion dies out: the system came to rest nearby and is shown there. A last long step uses up what force is left over.
    - A load goes further than 60 units: it sets off, and is shown once its motion is *even*.
 
-Without pulls that were entered, parts 3 and 4 follow what the system does by itself.
+Without pulls that were entered, parts 4 and 5 follow what the system does by itself.
 
 ### Why the first moment is not shown
 
@@ -223,7 +224,7 @@ As a rule: figures to two digits, as the app shows them, are precise for the dra
 - The angle at each pass is taken at the start of a step.
 - Pulls act in the direction of the drawn rope end, which stays where it is.
 - A load that sets off is shown a little way from where it starts, usually less than 60 units.
-- Friction at rest starts from one assumed way of loading (section 6, part 2).
+- Friction at rest starts from one assumed way of loading (section 6, part 3).
 - The wheel of a pulley is a point: rope runs through its centre, and the size of the wheel does not count.
 - Turning gear has a made-up moment of inertia. This affects how gear without balance begins to turn, not where it rests.
 - The limit of 60 units between "comes to rest nearby" and "sets off" is a choice for the display and has no physical meaning.
