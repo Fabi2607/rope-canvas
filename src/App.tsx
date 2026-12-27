@@ -3,6 +3,7 @@ import { DocumentEditor } from './document/Editor'
 import { closeDoc, getDocState, libraryNow, openDoc, refreshLibrary, setDocState, showLanguage, useDocStore } from './document/store'
 import { Canvas } from './editor/Canvas'
 import { DesignsDialog } from './editor/DesignsDialog'
+import { ConflictDialog } from './editor/importing'
 import { Dock, Drawer } from './editor/Dock'
 import { useCompact } from './editor/device'
 import { Inspector } from './editor/Inspector'
@@ -270,6 +271,7 @@ export function App() {
       </>}
       {designs && <DesignsDialog onClose={close} onOpen={open} onOpenDoc={openDocument} onView={async (id) => { await viewExample(id) }} currentDoc={doc && !drawing ? doc.history.now.id : undefined} tab={designs} />}
       {manual !== null && <Suspense><Manual /></Suspense>}
+      <ConflictDialog />
       {message && <p className="toast" role="status">{message}</p>}
     </div>
   )

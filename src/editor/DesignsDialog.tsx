@@ -1,19 +1,21 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { newDoc, type Doc } from '../model/documents'
-import { importReport, planImport, resolveImport, type Choice, type ImportPlan } from '../model/exchange'
-import { FileError, knownIn, parseLibrary } from '../model/file-format'
+import { newDoc, type Doc, type Library } from '../model/documents'
+import type { Choice, ImportPlan } from '../model/exchange'
+import { FileError, knownIn, parseLibrary, type Known } from '../model/file-format'
 import { newDesign } from '../model/ops'
-import { closeDoc, getDocState } from '../document/store'
 import { PackError, isPackFile } from '../model/packs'
 import { importPack, usePacks } from '../packs/content'
 import { find, wordsOf } from '../model/search'
 import { ContentList } from './ContentList'
-import { MyDesigns, findableDesign, when } from './MyDesigns'
+import { Conflicts, importVersions, readAll, reportOf, type Ask } from './importing'
+import { MyDesigns, findableDesign } from './MyDesigns'
 import { MyDocuments, findableDoc } from './MyDocuments'
-import { byHandbook, byName, docTitle, topicsOf } from './shelves'
+import { byHandbook, byName, topicsOf } from './shelves'
 import type { Design } from '../model/types'
-import { listDesigns, listDocs, listVersions, loadDesign, loadKnown, loadLibrary, saveDesign, saveDoc, storeImport, type Version } from '../storage/db'
-import { getState, openDesign, say } from './store'
+import { listDesigns, listDocs, listVersions, loadDesign, saveFolderLink, type Version } from '../storage/db'
+import { FolderError, canUseFolders, chooseFolder, folderAt, folderOf, folderOfFiles, type Folder } from '../storage/folders'
+import { ZipError, isZip, unzip } from '../storage/zip'
+import { getState, say } from './store'
 
 const ExamplesList = lazy(() => import('./ExamplesList'))
 
@@ -27,12 +29,14 @@ export interface DesignsProps {
   currentDoc?: string
   tab?: Tab
 }
+// Phones and tablets choose files, not folders: there a folder comes as a zip file.
+const FOLDERS = canUseFolders() || ('webkitdirectory' in HTMLInputElement.prototype && !matchMedia('(pointer: coarse)').matches)
 type Tab = 'mine' | 'docs' | 'examples' | 'content'
 const TABS: Record<Tab, string> = { mine: 'My designs', docs: 'Documents', examples: 'Examples', content: 'Content' }
 
 export function DesignsDialog({ onClose, onOpen, onOpenDoc, onView, currentDoc, tab: first = 'mine' }: DesignsProps) {
   const ref = useRef<HTMLDialogElement>(null)
-  const file = useRef<HTMLInputElement>(null)
+  const file = useRef<HTMLInputElement>(null), files = useRef<HTMLInputElement>(null)
   const [designs, setDesigns] = useState<Design[] | null>(null)
   const [versions, setVersions] = useState<Version[]>([])
   const [docs, setDocs] = useState<Doc[] | null>(null)
@@ -43,7 +47,7 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, onView, currentDoc, 
   const packs = usePacks()
   const [examples, setExamples] = useState<typeof import('../cases/examples') | null>(null)
   // An import with designs or documents changed both here and in the file: what to do with each.
-  const [pending, setPending] = useState<ImportPlan | null>(null)
+  const [pending, setPending] = useState<{ plan: ImportPlan; answer: (c: Record<string, Choice> | null) => void } | null>(null)
   const [choices, setChoices] = useState<Record<string, Choice>>({})
   const current = currentDoc ? null : getState().history.now.id
 
@@ -59,41 +63,49 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, onView, currentDoc, 
   const open = async (d: Design) => { await onOpen(d); onClose() }
   const openDoc = async (d: Doc) => { await onOpenDoc(d); onClose() }
   const view = async (id: string) => { await onView(id); onClose() }
-  const importFile = async (f: File) => {
+  // Where both sides changed, the person importing chooses, here in the dialog.
+  const ask: Ask = (plan) => new Promise((answer) => { setChoices({}); setPending({ plan, answer: (c) => { setPending(null); answer(c) } }) })
+  const importVersionsOf = async (versions: { lib: Library; known: Known }[], note = '') => {
     try {
-      const text = await f.text()
-      // A content pack opened as a project file is installed.
-      if (isPackFile(text)) {
-        const p = await importPack(text)
-        say(`Installed the content pack “${p.name}”.`)
-        setTab('content')
-        return
-      }
-      // A design, or a document with its drawings. What is here already is updated only where the file builds on it;
-      // where both changed, the person importing chooses (see model/exchange.ts).
-      const plan = planImport(await loadLibrary(), await loadKnown(), parseLibrary(text), knownIn(text))
-      if (plan.items.some((x) => x.action === 'conflict')) { setChoices({}); setPending(plan); return }
-      await finish(plan, {})
-    } catch (e) { say(e instanceof FileError || e instanceof PackError ? e.message : 'The file could not be opened.') }
-  }
-  const finish = async (plan: ImportPlan, chosen: Record<string, Choice>) => {
-    try {
-      const r = resolveImport(plan, chosen)
-      await storeImport(r)
-      setPending(null)
-      // Where the import replaced the open drawing or document, the editors must not save the old one over it. They may
-      // have done so while the import was stored: once they are off the old one, what the import brought is saved again.
-      const drawing = r.designs.find((x) => x.id === getState().history.now.id)
-      if (drawing) { openDesign(drawing); await saveDesign(drawing) }
-      const shown = getDocState()?.history.now.id, replaced = r.docs.find((x) => x.id === shown)
-      if (replaced) { closeDoc(); await saveDoc(replaced) }
-      say(importReport(r))
-      const first = plan.file.docs[0] ?? plan.file.designs[0]
-      const id = r.idOf.get(first.id) ?? first.id
-      if (plan.file.docs.length) { const d = (await listDocs()).find((x) => x.id === id); if (d) await openDoc(d) }
+      const results = await importVersions(versions, ask)
+      if (!results) return false
+      say(reportOf(results) + note)
+      const { lib } = versions[0], first = lib.docs[0] ?? lib.designs[0]
+      const id = results[0].idOf.get(first.id) ?? first.id
+      if (lib.docs.length) { const d = (await listDocs()).find((x) => x.id === id); if (d) await openDoc(d) }
       else { const d = await loadDesign(id); if (d) await open(d) }
-    } catch { say('The file could not be imported.') }
+      return true
+    } catch { say('The file could not be imported.'); return false }
   }
+  const importFolder = async (folder: Folder, handle?: FileSystemDirectoryHandle) => {
+    const { versions, roots, missing, unreadable } = await readAll(folder)
+    if (!versions.length) { say(unreadable[0] ? `“${unreadable[0].path}” cannot be read. ${unreadable[0].reason}` : 'There is no RopeCanvas document in this folder.'); return }
+    const gone = missing + unreadable.length
+    const done = await importVersionsOf(versions, gone ? ` ${gone} ${gone === 1 ? 'part is' : 'parts are'} missing or cannot be read. If the folder is still syncing, import it again later.` : '')
+    if (done && handle) await saveFolderLink({ id: roots[0], handle })
+  }
+  const orSay = async (job: () => Promise<void>) => {
+    try { await job() } catch (e) { say(e instanceof FileError || e instanceof PackError || e instanceof ZipError || e instanceof FolderError ? e.message : 'The file could not be opened.') }
+  }
+  const importFile = (f: File) => orSay(async () => {
+    if (isZip(new Uint8Array(await f.slice(0, 4).arrayBuffer()))) { await importFolder(folderOf(f.name, unzip(new Uint8Array(await f.arrayBuffer())))); return }
+    const text = await f.text()
+    // A content pack opened as a project file is installed.
+    if (isPackFile(text)) {
+      const p = await importPack(text)
+      say(`Installed the content pack “${p.name}”.`)
+      setTab('content')
+      return
+    }
+    // A design, or a document with its drawings. What is here already is updated only where the file builds on it
+    // (see model/exchange.ts).
+    await importVersionsOf([{ lib: parseLibrary(text), known: knownIn(text) }])
+  })
+  const pickFolder = () => orSay(async () => {
+    if (!canUseFolders()) { files.current!.click(); return }
+    const handle = await chooseFolder('read')
+    if (handle) await importFolder(folderAt(handle), handle)
+  })
   const searching = words.length > 0
   useEffect(() => { void import('../cases/examples').then(setExamples) }, [])
   // How many there are, or how many the search finds, in each list.
@@ -123,11 +135,13 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, onView, currentDoc, 
             ? <><button className="primary" onClick={() => openDoc(newDoc())}>New notice</button><button onClick={() => openDoc(newDoc('handbook'))}>New handbook</button></>
             : <button className="primary" onClick={() => open(newDesign())}>New design</button>}
           <button onClick={() => file.current!.click()}>Import project file</button>
+          {tab === 'docs' && FOLDERS && <button onClick={() => void pickFolder()}>Import folder</button>}
         </div>
-        <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Project file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f) }} />
+        <input ref={file} type="file" accept=".json,.zip,application/json,application/zip" hidden aria-label="Project file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void importFile(f) }} />
+        <input ref={(el) => { files.current = el; if (el) el.webkitdirectory = true }} type="file" hidden aria-label="Document folder" onChange={(e) => { const all = [...e.target.files ?? []]; e.target.value = ''; if (all.length) void orSay(() => importFolder(folderOfFiles(all))) }} />
       </div>
       {pending
-        ? <div className="dialog-body"><Conflicts plan={pending} choices={choices} onChoose={(key, c) => setChoices((x) => ({ ...x, [key]: c }))} onImport={() => void finish(pending, choices)} onCancel={() => setPending(null)} /></div>
+        ? <div className="dialog-body"><Conflicts plan={pending.plan} choices={choices} onChoose={(key, c) => setChoices((x) => ({ ...x, [key]: c }))} onImport={() => pending.answer(choices)} onCancel={() => pending.answer(null)} /></div>
         : <>
             {tab === 'content' && <div className="dialog-body"><ContentList /></div>}
             {tab === 'examples' && <Suspense fallback={<p className="hint">Loading examples…</p>}><ExamplesList query={query} onQuery={setQuery} onOpen={view} /></Suspense>}
@@ -141,40 +155,5 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, onView, currentDoc, 
             )}
           </>}
     </dialog>
-  )
-}
-
-const titleOf = (x: Design | Doc) => ('steps' in x ? x.title : docTitle(x))
-
-/** The designs and documents changed both here and in the file being imported, each with what to keep. */
-function Conflicts({ plan, choices, onChoose, onImport, onCancel }: {
-  plan: ImportPlan; choices: Record<string, Choice>; onChoose: (key: string, c: Choice) => void; onImport: () => void; onCancel: () => void
-}) {
-  const both = plan.items.filter((x) => x.action === 'conflict')
-  const others = plan.items.length - both.length
-  return (
-    <section className="import-conflicts" aria-label="Changed on both sides">
-      <h2>Changed here and in the file</h2>
-      <p className="hint">
-        {both.length === 1 ? 'This was' : 'These were'} changed on this device and in the file since {both.length === 1 ? 'it was' : 'they were'} last
-        exchanged, or the file does not say what it builds on. Choose what to keep.{others ? ` The file’s ${others} other ${others === 1 ? 'part is' : 'parts are'} imported as usual.` : ''}
-      </p>
-      <ul>
-        {both.map((x) => (
-          <li key={x.key}>
-            <span>
-              <b>{x.title || (x.of === 'design' ? 'Untitled method' : 'Untitled document')}</b> {x.of === 'design' ? 'Drawing' : 'Document'}
-              {titleOf(x.mine!) !== titleOf(x.theirs) && <>, here “{titleOf(x.mine!)}”</>}; saved here {when(x.mine!.updated)}, in the file {when(x.theirs.updated)}
-            </span>
-            <select aria-label={`What to keep of “${x.title}”`} value={choices[x.key] ?? 'both'} onChange={(e) => onChoose(x.key, e.target.value as Choice)}>
-              <option value="both">Keep both: the file’s as a copy</option>
-              <option value="theirs">Use the file’s</option>
-              <option value="mine">Keep this device’s</option>
-            </select>
-          </li>
-        ))}
-      </ul>
-      <div className="buttons"><button className="primary" onClick={onImport}>Import</button><button onClick={onCancel}>Cancel</button></div>
-    </section>
   )
 }

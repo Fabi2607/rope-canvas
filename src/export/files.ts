@@ -1,9 +1,10 @@
 import { toFile } from '../model/file-format'
+import { slug } from '../model/folder'
 import { markExported } from '../storage/db'
 import type { Design, Step } from '../model/types'
 import { stepBox, stepSvg } from './render'
 
-export const slug = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'ropecanvas'
+export { slug }
 
 export function download(name: string, data: Blob): void {
   const url = URL.createObjectURL(data)

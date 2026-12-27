@@ -308,6 +308,15 @@ export const TEXT: Record<ChapterId, ReactNode> = {
       <li><b>A notice or handbook:</b> Export → <b>Document file, with its drawings</b>. It includes chapters and pictures.</li>
       <li><b>Open a file:</b> Designs → <b>Import project file</b>.</li>
     </ul>
+    <h3>A folder instead of one file</h3>
+    <p>A document can also be a folder, with a file for each chapter and drawing, and each picture once. This suits long handbooks and folders that a program such as Nextcloud keeps in sync: only what changed is written.</p>
+    <ul>
+      <li><b>Export → Save in a folder…</b> (Chrome and Edge on a computer) asks for a folder. If other things are in it, the document gets a new folder there. Later, <b>Save in the folder “…”</b> saves again. A chapter is saved with its handbook.</li>
+      <li>Saving first brings in what others changed in the folder. If you both changed the same chapter, you choose what to keep.</li>
+      <li><b>Export → Folder as a zip file</b> works in every browser.</li>
+      <li><b>Open it:</b> Designs → Documents → <b>Import folder</b>, or <b>Import project file</b> for the zip file.</li>
+    </ul>
+    <p>Do not rename or change the pictures in the folder. Saving deletes no chapters: one you take out of a handbook stays in the folder, unused, until you delete it there.</p>
     <h3>Work on the same thing in turns</h3>
     <p>Import updates your copy if only the file has changed. If both sides have changed, you choose for each item: the file’s, your own, or both.</p>
     <h3>Backup</h3>

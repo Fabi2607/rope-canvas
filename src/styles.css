@@ -226,6 +226,9 @@ fieldset.plain { margin: 0; padding: 0; border: 0; min-width: 0; }
 .dialog-top .segments { margin: 0 0 0 8px; }
 .dialog-top .buttons { order: 1; margin-left: auto; }
 .dialog-top .close { order: 2; }
+/* Four buttons do not fit beside the tabs: they get a row of their own, and Close stays at the top. */
+.dialog-top:has(.buttons > :nth-child(4)) .close { order: 1; margin-left: auto; }
+.dialog-top:has(.buttons > :nth-child(4)) .buttons { order: 2; flex-basis: 100%; margin-left: 0; }
 .dialog-top .segments button { padding: 5px 14px; white-space: nowrap; }
 .picker .dialog-top h1 { flex: 1; }
 .versions summary { cursor: pointer; font-weight: 500; }
