@@ -480,6 +480,9 @@ export function bundleOf(lib: Library, root: Doc): Library {
   const walk = (d: Doc) => {
     if (docs.has(d.id)) return
     docs.set(d.id, d)
+    follow(d)
+  }
+  const follow = (d: Doc) => {
     for (const id of picturesOf(d)) { const p = lib.pictures.find((x) => x.id === id); if (p) pictures.set(id, p) }
     for (const { design, pin } of designRefs(d)) {
       const now = lib.designs.find((x) => x.id === design)
@@ -488,12 +491,13 @@ export function bundleOf(lib: Library, root: Doc): Library {
     }
     for (const { doc, pin } of docRefs(d)) {
       const now = lib.docs.find((x) => x.id === doc)
-      if (pin !== undefined) {
-        const r = releaseOf(lib, 'doc', doc, pin)
-        keep(r)
-        if (r?.of === 'doc') walk(r.doc)
-      }
       if (now) walk(now)
+      const r = pin === undefined ? undefined : releaseOf(lib, 'doc', doc, pin)
+      if (r?.of !== 'doc' || releases.has(`doc ${doc} ${pin}`)) continue
+      keep(r)
+      // The document is in as it is now; what its release shows has to come along, too.
+      if (now) follow(r.doc)
+      else walk(r.doc)
     }
   }
   walk(root)
