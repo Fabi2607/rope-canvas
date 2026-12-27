@@ -59,6 +59,7 @@ export function LoadHelp({ onClose }: { onClose: () => void }) {
 
         <h2>The steps of the calculation</h2>
         <ol>
+          <li><b>Tighten.</b> A rope with a line tension is pulled to it on its anchors, with nothing weighing on it. Slings stretch and gear lines up with the pull, and the line still has the tension you entered.</li>
           <li><b>Hang.</b> All hands hold. The system settles where its energy is least, as a real one does.</li>
           <li><b>Load.</b> Friction is added, as if the full load came on once and slowly.</li>
           <li><b>Pull.</b> All pulls you entered act together. A pull of 0 lets go.</li>

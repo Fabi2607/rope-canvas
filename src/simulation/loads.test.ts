@@ -87,6 +87,34 @@ describe('forces, against cases worked out by hand', () => {
     expect(tensions([a, b, rope('line', [on(a, 'eye'), on(b, 'eye')], { load: { tension: 2 } })], 'line')[0]).toBeCloseTo(2, 5)
   })
 
+  describe('a line on slings that give way', () => {
+    /** Two slings at each end, drawn at angles at which they never hang, and a line between them. */
+    const rig = (line: Partial<Rope['load'] & object>, more: Item[] = [], through: Rope['nodes'] = []): Item[] => {
+      const ends = [-1, 1].map((side) => {
+        const ring = load(`ring${side}`, 'carabiner-lock', 'top', side * 300, 0, { rot: side * 90 }), bolts = [-40, 60].map((y) => load(`bolt${side}${y}`, 'hanger', 'eye', side * 380, y))
+        return { ring, all: [ring, ...bolts, ...bolts.map((b) => rope(`sling-${b.id}`, [on(b, 'eye'), on(ring, 'top')], { weight: 'cord' }))] as Item[] }
+      })
+      return [...ends.flatMap((e) => e.all), ...more, rope('line', [on(ends[0].ring, 'bottom'), ...through, on(ends[1].ring, 'bottom')], { load: line })]
+    }
+    it.each([[0.3, undefined], [2.5, undefined], [2.5, 0.3], [8, 0.3]])('has the tension entered before it is loaded: %s kN, stretch %s', (tension, stretch) => {
+      const l = loadsOf(rig({ tension, stretch }))
+      expect(l.settled).toBe(true)
+      expect(l.runs.find((r) => r.rope === 'line')!.tension).toBeCloseTo(tension, 3)
+    })
+    it('has it with a trolley that weighs nothing, and more with a load', () => {
+      const trolley = newGear('trolley', { x: 0, y: 20 }, { id: 't' }), m = (mass: number) => seat('m', 'load', 'eye', portOf(trolley, 'eye'), { load: { mass } })
+      const t = (mass: number) => tensions(rig({ tension: 2.5 }, [trolley, m(mass)], [on(trolley, 'left'), on(trolley, 'right')]), 'line')[0]
+      expect(t(0)).toBeCloseTo(2.5, 2)
+      expect(t(100)).toBeGreaterThan(2.6)
+    })
+    it('keeps the length drawn where nothing holds against the line', () => {
+      const top = load('top', 'hanger', 'eye', 0, 0), side = load('side', 'hanger', 'eye', 400, 200), m = load('m', 'load', 'eye', 0, 200)
+      const l = loadsOf([top, side, m, rope('up', [on(top, 'eye'), on(m, 'eye')]), rope('line', [on(m, 'eye'), on(side, 'eye')], { load: { tension: 0.5 } })])
+      expect(l.settled).toBe(true)
+      expect(l.runs.find((r) => r.rope === 'line')!.length).toBeGreaterThan(380)
+    })
+  })
+
   it('gives the stiffer of two ropes more of the load', () => {
     const a = load('a', 'hanger', 'eye', -2, 0), b = load('b', 'hanger', 'eye', 2, 0), m = load('m', 'load', 'eye', 0, 300)
     const items = [a, b, m, rope('soft', [on(a, 'eye'), on(m, 'eye')], { load: { stretch: 9 } }), rope('firm', [on(b, 'eye'), on(m, 'eye')], { load: { stretch: 3 } })]
