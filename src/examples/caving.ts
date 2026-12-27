@@ -111,28 +111,29 @@ function natural(): Design {
 /**
  * A stretcher raised out of a deep pit by three stations, one above the other, each with a person as counterweight.
  * The pulleys of the stations hang to the left and to the right in turn, so that the stretcher passes beside each one.
- * At the top a 3:1 haul draws it into the passage, which runs on out of the picture.
+ * At the top a 3:1 haul draws it into the passage, which runs on out of the picture. There the stretcher hangs on the
+ * side of the passage, so that neither the haul nor the stretcher crosses the counterweight's strand.
  */
 export function stagedHaul(): Design {
   const FLOOR = 1700
   const rock = [
-    terrain('roof', 'rock', [[-880, -310], [340, -310], [336, -176], [190, -190], [20, -178], [-110, -188], [-150, -150], [-172, -60], [-210, 2], [-390, -8], [-560, 6], [-720, -6], [-880, 4]]),
+    terrain('roof', 'rock', [[-880, -380], [340, -380], [336, -246], [190, -260], [20, -248], [-110, -258], [-150, -220], [-172, -90], [-210, 2], [-390, -8], [-560, 6], [-720, -6], [-880, 4]]),
     terrain('left', 'rock', [
       [-880, 200], [-136, 200], [-128, 232], [-150, 296], [-232, 350], [-264, 480], [-240, 640], [-264, 760], [-150, 838], [2, 868], [12, 912], [4, 962],
       [-120, 952], [-260, 964], [-390, 954], [-390, 1160], [-136, 1160], [-128, 1192], [-152, 1260], [-214, 1310], [-236, 1450], [-222, 1600], [-240, FLOOR], [340, FLOOR], [340, FLOOR + 50], [-880, FLOOR + 50],
     ]),
     terrain('right', 'rock', [
-      [340, -310], [420, -310], [420, FLOOR + 50], [340, FLOOR + 50], [340, FLOOR], [252, 1640], [230, 1500], [260, 1300], [236, 1100], [264, 960], [226, 826], [150, 780], [128, 712], [136, 680], [390, 680], [390, 474], [260, 484], [120, 472], [-4, 482],
-      [-12, 432], [-2, 386], [150, 342], [258, 300], [240, 200], [264, 60], [246, -70], [336, -176],
+      [340, -380], [420, -380], [420, FLOOR + 50], [340, FLOOR + 50], [340, FLOOR], [252, 1640], [230, 1500], [260, 1300], [236, 1100], [264, 960], [226, 826], [150, 780], [128, 712], [136, 680], [390, 680], [390, 474], [260, 484], [120, 472], [-4, 482],
+      [-12, 432], [-2, 386], [150, 342], [258, 300], [240, 200], [264, 60], [246, -110], [336, -246],
     ]),
   ]
-  /** A station whose roof is at a height, with its ledge below on the left (-1) or the right (1): three anchors that share the load, a pulley, and the controller, who hangs there and has the counterweight's strand in hand. */
-  const station = (n: number, y: number, side: 1 | -1, floor = y + 200) => {
-    const x = side * 63, spots = [-1, 0, 1].map((k) => { const p = v(x + k * 44, y - 66); return anchor(`s${n}-${'abc'[k + 1]}`, p, aim(p, v(x, y + 34))) })
+  /** A station whose roof is at a height, with its ledge below on the left (-1) or the right (1): three anchors that share the load, a pulley, and the controller, who hangs there and has the counterweight's strand in hand. That strand runs down on the side of the ledge, or on the other one (`free`). */
+  const station = (n: number, y: number, side: 1 | -1, floor = y + 200, x = side * 63, free = side) => {
+    const spots = [-1, 0, 1].map((k) => { const p = v(x + k * 44, y - 66); return anchor(`s${n}-${'abc'[k + 1]}`, p, aim(p, v(x, y + 34))) })
     const master = seat(`s${n}-master`, 'carabiner-lock', 'top', v(x, y + 34), { scale: 0.9 }), pulley = seat(`s${n}-pulley`, 'pulley', 'eye', portOf(master, 'bottom'), { scale: 1.2 })
     const slings = spots.map(([, clip], i) => cord(`s${n}-sling${i}`, [on(clip, 'bottom'), on(master, 'top')], { color: ORANGE }))
-    const wheel = portOf(pulley, 'wheel'), inner = wheel.x - side * 17, outer = wheel.x + side * 17
-    const controller = seat(`s${n}-controller`, 'rescuer-hanging', 'hand', v(outer, wheel.y + 50), { flip: side > 0 })
+    const wheel = portOf(pulley, 'wheel'), inner = wheel.x - free * 17, outer = wheel.x + free * 17
+    const controller = seat(`s${n}-controller`, 'rescuer-hanging', 'hand', v(outer, wheel.y + 40), { flip: free > 0 })
     const own = cord(`s${n}-controller-own`, [on(master, 'bottom'), on(controller, 'harness')], { color: ORANGE })
     /** Somebody on the ledge, who is the counterweight until it is their turn. */
     const ledge = (id: string, x = 280, own = bolt): Item[] => {
@@ -142,19 +143,19 @@ export function stagedHaul(): Design {
     const bolt = seat(`s${n}-bolt`, 'hanger', 'eye', v(side * 289, floor - 226), { scale: 0.8 })
     /** The person on the free strand at a height, who weighs it down. */
     const riding = (at: number) => {
-      const chest = seat(`s${n}-chest`, 'chest-ascender', 'rope', v(outer, at), { scale: 0.6, flip: side < 0 }), link = seat(`s${n}-link`, 'maillon-half', 'top', portOf(chest, 'eye'), { scale: 0.5 })
-      const person = seat(`s${n}-counterweight`, 'rescuer-hanging', 'harness', portOf(link, 'bottom'), { flip: side < 0 })
+      const chest = seat(`s${n}-chest`, 'chest-ascender', 'rope', v(outer, at), { scale: 0.6, flip: free < 0 }), link = seat(`s${n}-link`, 'maillon-half', 'top', portOf(chest, 'eye'), { scale: 0.5 })
+      const person = seat(`s${n}-counterweight`, 'rescuer-hanging', 'harness', portOf(link, 'bottom'), { flip: free < 0 })
       return { on: [on(controller, 'hand'), on(chest, 'rope')], all: [person, link, chest] as Item[] }
     }
-    return { base: [...spots.flat(), ...slings, controller, master, pulley, own] as Item[], idle: ledge(`s${n}-counterweight`), ledge, bolt, pulley, controller, riding, near: spots[side < 0 ? 2 : 0][1], inner, outer, y, side }
+    return { base: [...spots.flat(), ...slings, controller, master, pulley, own] as Item[], idle: ledge(`s${n}-counterweight`), ledge, bolt, pulley, controller, riding, near: spots[side < 0 ? 2 : 0][1], inner, outer, y, side, free }
   }
-  const one = station(1, 960, -1), two = station(2, 480, 1), three = station(3, -180, -1, 200), all = [one, two, three]
+  const one = station(1, 960, -1), two = station(2, 480, 1), three = station(3, -250, -1, 200, -80, 1), all = [one, two, three]
   type Station = typeof one
   const stretcherAt = (x: number, head: number, over: Partial<Gear> = {}) => seat('stretcher', 'stretcher-vertical', 'head', v(x, head), over)
   const hook = (n: number, s: Gear, rot = 0) => seat(`hook${n}`, 'carabiner-lock', 'bottom', portOf(s, 'head'), { scale: 0.7, rot })
   /** The rope of a station: from the stretcher, or an end that waits, over the pulley and down on the other side, held by a counterweight and the controller, or by a bobbin. */
   const haul = (n: number, s: Station, from: Rope['nodes'], tail: Vec, held?: Rope['nodes']) => rope(`rope${n}`, [...from, on(s.pulley, 'wheel'), ...(held ?? []), at(tail.x, tail.y)], { start: 'eight-loop', end: 'barrel-stopper', color: BLUE })
-  const below = (s: Station, y: number) => v(s.outer + s.side * 3, y)
+  const below = (s: Station, y: number) => v(s.outer + s.free * 3, y)
   const waiting = (n: number, s: Station, end: number) => haul(n, s, [at(s.inner, end)], below(s, s === three ? 500 : s.y + 500))
   /** The bobbin at the harness of somebody who has changed over from the ascender. The strand runs down past the controller. */
   const bobbin = (n: number, s: Station, person: Gear) => {
@@ -177,9 +178,9 @@ export function stagedHaul(): Design {
   const foot = gear('s1-counterweight', 'rescuer-standing', one.outer + 7, FLOOR - 74, { flip: true }), d1 = bobbin(1, one, foot)
   const s4 = stretcherAt(two.inner, 1040), h4 = hook(2, s4), r4 = two.riding(900)
   const s5 = stretcherAt(two.inner, 810), a5 = hook(2, s5), b5 = hook(3, s5, -34), r5 = two.riding(1010)
-  const s6 = stretcherAt(three.inner, 690), a6 = hook(2, s6, 40), b6 = hook(3, s6), r6 = three.riding(386)
+  const s6 = stretcherAt(three.inner, 660), a6 = hook(2, s6, 40), b6 = hook(3, s6), r6 = three.riding(386)
   const hung1 = attached(2, two, one, v(2, 1130)), d2 = bobbin(2, two, hung1.person)
-  const s7 = stretcherAt(three.inner, 112), h7 = hook(3, s7), r7 = three.riding(640)
+  const s7 = stretcherAt(three.inner, 36), h7 = hook(3, s7), r7 = three.riding(640)
   const s8 = stretcherAt(-368, 182, { rot: -90, load: { fixed: true } }), h8 = hook(3, s8, 50), hung2 = attached(3, three, two, v(-2, 650)), d3 = bobbin(3, three, hung2.person)
 
   // The 3:1 haul in the passage: the rope runs from the stretcher round a progress capture at the boulder, back round a pulley on a rope clamp, and to the hand.
@@ -195,7 +196,7 @@ export function stagedHaul(): Design {
     const hauler = seat('hauler', 'rescuer-hauling', 'hand', v(x, 96))
     return [...pullBase, tied, clamp, held, moving, hauler, rope('pull', [on(tied, 'top'), on(fixed, 'wheel'), on(moving, 'wheel'), on(hauler, 'hand', v(-20, 14)), at(x - 110, 194)], { start: 'eight-loop', color: GREEN })] as Item[]
   }
-  const base = [...rock, ...all.flatMap((x) => x.base), ...names, boulder], receiver = three.ledge('receiver', 186, seat('receiver-bolt', 'hanger', 'eye', v(-206, -26), { scale: 0.8 }))
+  const base = [...rock, ...all.flatMap((x) => x.base), ...names, boulder], receiver = (x: number, bolt = -222) => three.ledge('receiver', x, seat('receiver-bolt', 'hanger', 'eye', v(bolt, -26), { scale: 0.8 }))
   // Where the counterweights stay when their part is done.
   const done1 = [one.bolt, foot], done2 = [two.bolt, ...hung1.all]
   return design('Raising a stretcher out of a deep pit in stages', [
@@ -204,11 +205,11 @@ export function stagedHaul(): Design {
     step('Clip in the rope of station 2', [...base, one.bolt, ...two.idle, ...three.idle, s2, a2, b2, ...r2.all, haul(1, one, [on(a2, 'top')], below(one, FLOOR - 30), r2.on), haul(2, two, [on(b2, 'top', v(6, -20)), at(52, 1156, v(0, 30))], below(two, two.y + 500)), waiting(3, three, 650), inset('detail', v(-28, 1256), v(258, 1470), 128, 2.3)], 'The stretcher hangs just below station 1. Its counterweight and controller hold it there, and the rope of station 2 is clipped to it as well.'),
     step('Transfer the load to station 2', [...base, one.bolt, foot, ...d1.all, ...r3.all, two.bolt, ...three.idle, s3, a3, b3, haul(1, one, [on(a3, 'top', v(-16, 10)), at(-24, 1262, v(-20, 0))], v(-150, FLOOR - 12), d1.on), haul(2, two, [on(b3, 'top')], below(two, two.y + 500), r3.on), waiting(3, three, 650), down('down', -180, 1450)], 'The counterweight of station 2 is now on their rope. The one of station 1 changes over from the ascender to the bobbin and goes down to the ground.\nStanding there, they let rope run through the bobbin until the stretcher hangs from station 2. Only then is the rope of station 1 unclipped.'),
     step('Second stage', [...base, ...done1, two.bolt, ...three.idle, s4, h4, ...r4.all, waiting(1, one, 1340), haul(2, two, [on(h4, 'top')], below(two, two.y + 860), r4.on), waiting(3, three, 650), up('up', -4, 1250), down('down', 180, 960)], 'The counterweight of station 2 raises the stretcher past station 1. The controller of station 1 guides it past.\nAs the strand runs down, the counterweight climbs up it, and so stays above station 1.'),
-    step('Clip in the rope of station 3', [...base, ...done1, two.bolt, ...three.idle, s5, a5, b5, ...r5.all, waiting(1, one, 1340), haul(2, two, [on(a5, 'top')], below(two, two.y + 860), r5.on), haul(3, three, [on(b5, 'top', v(-6, -20)), at(-52, 676, v(0, 30))], below(three, 500)), inset('detail', v(28, 776), v(-262, 640), 128, 2.3)], 'Station 2 holds the stretcher, and the rope of station 3 is clipped to it as well.'),
-    step('Transfer the load to station 3', [...base, ...done1, two.bolt, ...hung1.all, ...d2.all, three.bolt, ...r6.all, s6, a6, b6, waiting(1, one, 1340), haul(2, two, [on(a6, 'top', v(16, 10)), at(20, 700, v(18, 0))], v(52, two.y + 860), d2.on), haul(3, three, [on(b6, 'top')], below(three, 500), r6.on), down('down', 180, 960)], 'The counterweight of station 2 changes over to the bobbin, goes down to station 1 and attaches to its anchor with a lanyard.\nHanging there, they let rope run through the bobbin until the stretcher hangs from station 3.'),
-    step('Last stage', [...base, ...done1, ...done2, three.bolt, ...pullBase, ...receiver, s7, h7, ...r7.all, waiting(1, one, 1340), waiting(2, two, 940), haul(3, three, [on(h7, 'top')], below(three, 840), r7.on), up('up', 50, 250), down('down', -180, 640)], 'Station 3 raises the stretcher until about half of it is above the edge. Its pulley hangs high enough for that.\nIn the passage a pulley with a progress capture is ready at a boulder, and a helper waits at the edge.'),
-    step('Clip in the 3:1 haul', [...base, ...done1, ...done2, three.bolt, ...receiver, s7, h7, ...r7.all, ...pull(s7, -240, -440), waiting(1, one, 1340), waiting(2, two, 940), haul(3, three, [on(h7, 'top')], below(three, 840), r7.on), inset('detail', v(-280, 140), v(-600, 520), 190, 2.6)], 'The rope of the haul is tied to the head end of the stretcher. It runs through the progress capture at the boulder, back round a pulley on a rope clamp, and to the hands of the person who pulls. The clamp grips the strand to the stretcher, so three strands draw on it.\nStation 3 still carries it.'),
-    step('Draw the stretcher in', [...base, ...done1, ...done2, three.bolt, ...receiver, s8, h8, ...pull(s8, -500, -640), ...hung2.all, ...d3.all, waiting(1, one, 1340), waiting(2, two, 940), haul(3, three, [on(h8, 'top', v(30, -10)), at(-150, 150, v(50, 40))], v(-60, 800), d3.on), arrow('in', v(-250, 110), v(-340, 110)), inset('detail', v(-530, 170), v(-600, 520), 190, 2.6)], 'The counterweight of station 3 changes over to the bobbin, goes down to station 2 and attaches to its anchor.\nThey let rope run through the bobbin while the haul draws the stretcher over the edge and into the passage. When the clamp reaches the boulder, the progress capture holds, and the clamp is moved forward again. The helper keeps it clear of the edge. The ropes are unclipped only when it lies on firm ground.'),
+    step('Clip in the rope of station 3', [...base, ...done1, two.bolt, ...three.idle, s5, a5, b5, ...r5.all, waiting(1, one, 1340), haul(2, two, [on(a5, 'top')], below(two, two.y + 860), r5.on), haul(3, three, [on(b5, 'top', v(-6, -20)), at(-100, 676, v(0, 30))], below(three, 500)), inset('detail', v(28, 776), v(-262, 640), 128, 2.3)], 'Station 2 holds the stretcher, and the rope of station 3 is clipped to it as well.'),
+    step('Transfer the load to station 3', [...base, ...done1, two.bolt, ...hung1.all, ...d2.all, three.bolt, ...r6.all, s6, a6, b6, waiting(1, one, 1340), haul(2, two, [on(a6, 'top', v(16, 10)), at(20, 670, v(18, 0))], v(52, two.y + 860), d2.on), haul(3, three, [on(b6, 'top')], below(three, 500), r6.on), down('down', 180, 960)], 'The counterweight of station 2 changes over to the bobbin, goes down to station 1 and attaches to its anchor with a lanyard.\nHanging there, they let rope run through the bobbin until the stretcher hangs from station 3.'),
+    step('Last stage', [...base, ...done1, ...done2, three.bolt, ...pullBase, ...receiver(222), s7, h7, ...r7.all, waiting(1, one, 1340), waiting(2, two, 940), haul(3, three, [on(h7, 'top')], below(three, 840), r7.on), up('up', three.inner, 330), down('down', -150, 640)], 'Station 3 raises the stretcher until all of it is above the edge. Its pulley hangs high enough for that, and the stretcher hangs on the side of the passage, clear of the strand of the counterweight.\nIn the passage a pulley with a progress capture is ready at a boulder, and a helper waits at the edge.'),
+    step('Clip in the 3:1 haul', [...base, ...done1, ...done2, three.bolt, ...receiver(330, -345), s7, h7, ...r7.all, ...pull(s7, -420, -590), waiting(1, one, 1340), waiting(2, two, 940), haul(3, three, [on(h7, 'top')], below(three, 840), r7.on), inset('detail', v(-460, 110), v(-600, 520), 190, 2.6)], 'The rope of the haul is tied to the head end of the stretcher. It runs through the progress capture at the boulder, back round a pulley on a rope clamp, and to the hands of the person who pulls. The clamp grips the strand to the stretcher, so three strands draw on it.\nStation 3 still carries it.'),
+    step('Draw the stretcher in', [...base, ...done1, ...done2, three.bolt, ...receiver(186), s8, h8, ...pull(s8, -500, -640), ...hung2.all, ...d3.all, waiting(1, one, 1340), waiting(2, two, 940), haul(3, three, [on(h8, 'top', v(30, -10)), at(-170, 150, v(26, 40))], v(-60, 800), d3.on), arrow('in', v(-250, 110), v(-340, 110)), inset('detail', v(-530, 170), v(-600, 520), 190, 2.6)], 'The counterweight of station 3 changes over to the bobbin, goes down to station 2 and attaches to its anchor.\nThey let rope run through the bobbin while the haul draws the stretcher into the passage. When the clamp reaches the boulder, the progress capture holds, and the clamp is moved forward again. The helper guides the stretcher over the edge. The ropes are unclipped only when it lies on firm ground.'),
   ])
 }
 
