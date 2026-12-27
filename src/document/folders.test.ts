@@ -5,7 +5,7 @@ import { exported } from '../model/exchange'
 import { fingerprint, parseLibrary, type Known } from '../model/file-format'
 import { newFolder, partsOf } from '../model/folder'
 import { importLibrary, loadDoc, loadKnown, loadLibrary, saveDoc } from '../storage/db'
-import { folderOf, type OpenFolder } from '../storage/folders'
+import { FolderChanged, folderOf, type OpenFolder } from '../storage/folders'
 import { unzip } from '../storage/zip'
 import { folderOwner, saveInFolder, zipOf } from './folders'
 
@@ -126,4 +126,18 @@ it('saves a chapter with the handbook it belongs to', () => {
   expect(folderOwner(lib, two.id, new Set([book.id]))).toBe(book.id)
   expect(folderOwner(lib, two.id, new Set([book.id, two.id]))).toBe(two.id)
   expect(folderOwner(lib, book.id, new Set([two.id]))).toBeNull()
+})
+
+it('reads again where the place says that a file changed just before it was written', async () => {
+  const m = memory()
+  await saveInFolder(m.folder, book.id, never)
+  await saveDoc(titled(one, 'One by Anna'))
+  let first = true
+  const folder: OpenFolder = { ...m.folder, write: async (path, data) => {
+    if (first) { first = false; await others(m, two, titled(two, 'Two by Ben')); throw new FolderChanged() }
+    await m.folder.write(path, data)
+  } }
+  expect(await saveInFolder(folder, book.id, never)).toEqual({ written: 1, brought: 1, copies: 0 })
+  expect((await loadDoc(two.id))?.title.en).toBe('Two by Ben')
+  expect(m.log).toEqual([expect.stringMatching(/^chapters\/one-/)])
 })

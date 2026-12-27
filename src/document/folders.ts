@@ -4,7 +4,7 @@ import { exported } from '../model/exchange'
 import { itemsOf, newFolder, partsOf, slug } from '../model/folder'
 import { importVersions, readAll, type Ask } from '../editor/importing'
 import { loadKnown, loadLibrary, saveKnown } from '../storage/db'
-import { FolderError, folderAt, isEmpty, type Handle, type OpenFolder } from '../storage/folders'
+import { FolderChanged, FolderError, each, folderAt, isEmpty, type Handle, type OpenFolder } from '../storage/folders'
 import { zip } from '../storage/zip'
 import { getDocState, openDoc, refreshLibrary, showLanguage } from './store'
 
@@ -47,9 +47,13 @@ export async function saveInFolder(folder: OpenFolder, id: string, ask: Ask): Pr
     })
     const mark = (files: typeof read.files) => files.map((f) => `${f.path} ${f.size} ${f.modified}`).sort().join('\n')
     if (mark(await folder.list()) !== mark(read.files)) continue
-    for (const p of parts) await folder.write(p.path, p.content())
-    // Their content is here now, and in the folder where it was kept.
-    for (const path of read.copies) await folder.remove(path)
+    try {
+      // Nothing refers to a picture before the documents are written, so those may go in any order.
+      await each(parts.filter((p) => p.size !== undefined), (p) => folder.write(p.path, p.content()), 4)
+      for (const p of parts) if (p.size === undefined) await folder.write(p.path, p.content())
+      // Their content is here now, and in the folder where it was kept.
+      for (const path of read.copies) await folder.remove(path)
+    } catch (e) { if (e instanceof FolderChanged) continue; throw e }
     await saveKnown(known)
     return { ...done, written: parts.length, copies: read.copies.length }
   }

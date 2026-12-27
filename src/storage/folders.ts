@@ -5,15 +5,23 @@ import { DIRS, isProjectFile, type FolderFile } from '../model/folder'
 export interface Folder {
   name: string
   /** The files at the top and in the folders of the format. `modified` changes when a file is written. */
-  list(): Promise<(FolderFile & { modified: number })[]>
+  list(): Promise<(FolderFile & { modified: number | string })[]>
   read(path: string): Promise<Uint8Array>
 }
 export interface OpenFolder extends Folder {
+  /** Throws `FolderChanged` where the place can tell that somebody else wrote the file since it was listed. */
   write(path: string, data: Uint8Array): Promise<void>
   remove(path: string): Promise<void>
 }
 /** With a message meant for the user. */
 export class FolderError extends Error {}
+export class FolderChanged extends Error {}
+
+/** Does something with each, a few at a time: a folder on a server answers slowly, but several at once. */
+export async function each<T>(all: readonly T[], job: (x: T) => Promise<void>, atOnce = 6): Promise<void> {
+  const rest = all.values()
+  await Promise.all(Array.from({ length: Math.min(atOnce, all.length) }, async () => { for (const x of rest) await job(x) }))
+}
 
 // What Chrome and Edge have, and TypeScript does not know yet.
 type Access = { mode: 'read' | 'readwrite' }
