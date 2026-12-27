@@ -18,6 +18,7 @@
 | `src/simulation` | The load view's forces: `network.ts` reads a step as bodies, joints and runs of rope, `solve.ts` finds where it hangs while all hands hold, `moment.ts` what happens when they pull or let go, `loads.ts` turns that into forces and the drawing under load. Pure functions. |
 | `src/editor` | Store, canvas interaction, panels. |
 | `tools/knots` | Ties knots and pulls them tight; runs on the developer's machine, not in the app. |
+| `tools/folder` | `writeFolder`: writes a document that a program builds as a folder, only what changed, and never over what somebody edited there. The converters in the handbooks' repositories use it. |
 | `src/manual` | The user manual in the app, loaded on demand: `chapters.ts` (ids and titles), `text.tsx` (the words), `figures.tsx` (drawn by the app itself, no screenshots). |
 | `src/document` | `DocumentView`, the one renderer of documents (notices, handbooks) and of the sheet; the document editor and its store (own undo history); the words documents write themselves in each language. |
 | `src/sheet` | Printable instruction sheet: the design as a document with one method in it. |
