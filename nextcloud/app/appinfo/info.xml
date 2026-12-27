@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+    <id>ropecanvas</id>
+    <name>RopeCanvas</name>
+    <summary>Draw rope systems for mountain and cave rescue</summary>
+    <description>Opens RopeCanvas drawings and documents from Files, and saves them there.</description>
+    <version>0.1.0</version>
+    <licence>MIT</licence>
+    <author>RopeCanvas</author>
+    <namespace>RopeCanvas</namespace>
+    <category>files</category>
+    <bugs>https://rope-canvas.pages.dev</bugs>
+    <dependencies>
+        <nextcloud min-version="33" max-version="35"/>
+    </dependencies>
+    <navigations>
+        <navigation>
+            <name>RopeCanvas</name>
+            <route>ropecanvas.page.index</route>
+            <icon>app.svg</icon>
+        </navigation>
+    </navigations>
+</info>

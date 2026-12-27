@@ -22,6 +22,7 @@
 | `src/document` | `DocumentView`, the one renderer of documents (notices, handbooks) and of the sheet; the document editor and its store (own undo history); the words documents write themselves in each language. |
 | `src/sheet` | Printable instruction sheet: the design as a document with one method in it. |
 | `src/export`, `src/storage` | SVG/PNG/project files; IndexedDB designs and versions. |
+| `nextcloud` | Prototype of a Nextcloud app that contains this one, with a build, tests and README of its own. The only code that makes network requests, to the Nextcloud it runs in; nothing outside the folder imports it. |
 
 ## Things to know
 

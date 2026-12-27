@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import { DocumentEditor } from './document/Editor'
 import { closeDoc, getDocState, libraryNow, openDoc, refreshLibrary, setDocState, showLanguage, useDocStore } from './document/store'
 import { Canvas } from './editor/Canvas'
@@ -95,7 +95,10 @@ async function start(): Promise<Design> {
   return zRigExample()
 }
 
-export function App() {
+/** What a host that the app is built into (nextcloud/) shows above the app, and how it opens what it brings. */
+export interface HostProps { onOpen: (d: Design) => Promise<void>; onOpenDoc: (d: Doc) => Promise<void> }
+
+export function App({ host: Host }: { host?: ComponentType<HostProps> }) {
   // Installing or removing a content pack changes what devices and styles look like: everything renders again.
   usePacks()
   const store = useStore()
@@ -249,6 +252,7 @@ export function App() {
   if (!ready) return <p className="loading">Opening your last design…</p>
   return (
     <div className="app">
+      {Host && <Host onOpen={open} onOpenDoc={openDocument} />}
       {doc && !drawing ? <DocumentEditor onKeep={keepDoc} onDesigns={showDesigns} onEditDrawing={editDrawing} onOpenDoc={openDocById} /> : <>
       <TopBar onDesigns={showDesigns} onBack={doc ? back : undefined} />
       {mode === 'sheet' ? <Sheet /> : (

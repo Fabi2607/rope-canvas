@@ -1,0 +1,7 @@
+{
+  "name": "rope-canvas-nextcloud",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "dependencies": { "@nextcloud/files": "^4.2.1" }
+}

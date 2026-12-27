@@ -1,0 +1,13 @@
+.nc-bar { display: flex; align-items: center; gap: 12px; padding: 4px 12px; background: #fff; border-bottom: 1px solid var(--line); }
+.nc-bar > a { color: inherit; font-weight: 500; white-space: nowrap; }
+.nc-file { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-state { flex: 1; min-width: 0; color: var(--soft); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-bar > button { flex: none; }
+.nc-dialog { width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; padding: 20px; border: 0; border-radius: 10px; color: var(--ink); }
+.nc-dialog.wide { width: min(760px, calc(100vw - 24px)); }
+.nc-dialog::backdrop { background: rgb(29 35 41 / 0.5); }
+.nc-dialog label { display: grid; gap: 4px; margin: 0 0 10px; font-weight: 500; }
+.nc-error { color: var(--red); }
+.nc-buttons { display: flex; gap: 8px; }
+@media (max-width: 900px) { .nc-bar { gap: 8px; padding: 4px 8px; } .nc-bar > button { min-height: 40px; } }
+@media print { .nc-bar { display: none; } }

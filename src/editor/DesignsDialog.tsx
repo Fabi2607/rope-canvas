@@ -1,19 +1,19 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { newDoc, type Doc } from '../model/documents'
-import { importReport, planImport, resolveImport, type Choice, type ImportPlan } from '../model/exchange'
+import { importReport, planImport, type Choice, type ImportPlan } from '../model/exchange'
 import { FileError, knownIn, parseLibrary } from '../model/file-format'
 import { newDesign } from '../model/ops'
-import { closeDoc, getDocState } from '../document/store'
 import { PackError, isPackFile } from '../model/packs'
 import { importPack, usePacks } from '../packs/content'
 import { find, wordsOf } from '../model/search'
 import { ContentList } from './ContentList'
-import { MyDesigns, findableDesign, when } from './MyDesigns'
+import { Conflicts, storePlan } from './importing'
+import { MyDesigns, findableDesign } from './MyDesigns'
 import { MyDocuments, findableDoc } from './MyDocuments'
-import { byHandbook, byName, docTitle, topicsOf } from './shelves'
+import { byHandbook, byName, topicsOf } from './shelves'
 import type { Design } from '../model/types'
-import { listDesigns, listDocs, listVersions, loadDesign, loadKnown, loadLibrary, saveDesign, saveDoc, storeImport, type Version } from '../storage/db'
-import { getState, openDesign, say } from './store'
+import { listDesigns, listDocs, listVersions, loadDesign, loadKnown, loadLibrary, type Version } from '../storage/db'
+import { getState, say } from './store'
 
 const ExamplesList = lazy(() => import('./ExamplesList'))
 
@@ -78,15 +78,8 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, onView, currentDoc, 
   }
   const finish = async (plan: ImportPlan, chosen: Record<string, Choice>) => {
     try {
-      const r = resolveImport(plan, chosen)
-      await storeImport(r)
+      const r = await storePlan(plan, chosen)
       setPending(null)
-      // Where the import replaced the open drawing or document, the editors must not save the old one over it. They may
-      // have done so while the import was stored: once they are off the old one, what the import brought is saved again.
-      const drawing = r.designs.find((x) => x.id === getState().history.now.id)
-      if (drawing) { openDesign(drawing); await saveDesign(drawing) }
-      const shown = getDocState()?.history.now.id, replaced = r.docs.find((x) => x.id === shown)
-      if (replaced) { closeDoc(); await saveDoc(replaced) }
       say(importReport(r))
       const first = plan.file.docs[0] ?? plan.file.designs[0]
       const id = r.idOf.get(first.id) ?? first.id
@@ -141,40 +134,5 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, onView, currentDoc, 
             )}
           </>}
     </dialog>
-  )
-}
-
-const titleOf = (x: Design | Doc) => ('steps' in x ? x.title : docTitle(x))
-
-/** The designs and documents changed both here and in the file being imported, each with what to keep. */
-function Conflicts({ plan, choices, onChoose, onImport, onCancel }: {
-  plan: ImportPlan; choices: Record<string, Choice>; onChoose: (key: string, c: Choice) => void; onImport: () => void; onCancel: () => void
-}) {
-  const both = plan.items.filter((x) => x.action === 'conflict')
-  const others = plan.items.length - both.length
-  return (
-    <section className="import-conflicts" aria-label="Changed on both sides">
-      <h2>Changed here and in the file</h2>
-      <p className="hint">
-        {both.length === 1 ? 'This was' : 'These were'} changed on this device and in the file since {both.length === 1 ? 'it was' : 'they were'} last
-        exchanged, or the file does not say what it builds on. Choose what to keep.{others ? ` The file’s ${others} other ${others === 1 ? 'part is' : 'parts are'} imported as usual.` : ''}
-      </p>
-      <ul>
-        {both.map((x) => (
-          <li key={x.key}>
-            <span>
-              <b>{x.title || (x.of === 'design' ? 'Untitled method' : 'Untitled document')}</b> {x.of === 'design' ? 'Drawing' : 'Document'}
-              {titleOf(x.mine!) !== titleOf(x.theirs) && <>, here “{titleOf(x.mine!)}”</>}; saved here {when(x.mine!.updated)}, in the file {when(x.theirs.updated)}
-            </span>
-            <select aria-label={`What to keep of “${x.title}”`} value={choices[x.key] ?? 'both'} onChange={(e) => onChoose(x.key, e.target.value as Choice)}>
-              <option value="both">Keep both: the file’s as a copy</option>
-              <option value="theirs">Use the file’s</option>
-              <option value="mine">Keep this device’s</option>
-            </select>
-          </li>
-        ))}
-      </ul>
-      <div className="buttons"><button className="primary" onClick={onImport}>Import</button><button onClick={onCancel}>Cancel</button></div>
-    </section>
   )
 }

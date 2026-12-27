@@ -15,3 +15,6 @@ playwright-report
 
 # Content packs from other repositories (npm run pack), private to this machine
 packs/local/
+
+# The Nextcloud app as built (nextcloud/build.sh)
+nextcloud/build/
