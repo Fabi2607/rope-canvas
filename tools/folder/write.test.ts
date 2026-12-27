@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { newDoc, pictureId, type Doc, type Library, type Picture } from '../../src/model/documents'
 import { planImport } from '../../src/model/exchange'
 import { knownIn, parseLibrary, toBundle } from '../../src/model/file-format'
-import { writeFolder } from './write'
+import { unzip } from '../../src/storage/zip'
+import { writeFolder, writeZip } from './write'
 
 let at: string, dir: string
 beforeEach(() => { at = mkdtempSync(join(tmpdir(), 'rope-folder-')); dir = join(at, 'book') })
@@ -46,4 +47,13 @@ it('writes nothing over what was changed in the folder', () => {
   expect(read(`chapters/${chapters()[0]}`)).not.toContain('New')
   // Once the sources say the same, there is nothing to lose.
   expect(writeFolder(dir, ...book(one, { ...two, title: { en: 'Mine' } })).written).toEqual([])
+})
+
+it('packs the folder as it is now in a zip file beside it', async () => {
+  writeFolder(dir, ...book(one, two))
+  await writeZip(dir)
+  writeFolder(dir, ...book(two))
+  const files = unzip(new Uint8Array(readFileSync(await writeZip(dir))))
+  expect(files.map((f) => f.path)).toEqual([`book/chapters/${chapters()[0]}`, 'book/handbook.ropecanvas.json'])
+  expect(new TextDecoder().decode(await files[1].read())).toBe(read('handbook.ropecanvas.json'))
 })

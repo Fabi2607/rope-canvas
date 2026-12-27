@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { bundleOf, type Doc, type Library } from '../../src/model/documents'
 import { exported } from '../../src/model/exchange'
 import type { Known } from '../../src/model/file-format'
+import { zip } from '../../src/storage/zip'
 import { DIRS, isProjectFile, itemsOf, partsOf, readFolder } from '../../src/model/folder'
 
 /** What the last build wrote, beside the folder: the fingerprint of each part, and the files. */
@@ -42,4 +43,12 @@ export function writeFolder(dir: string, lib: Library, root: Doc): { written: st
   for (const f of removed) rmSync(join(dir, f))
   writeFileSync(note, JSON.stringify({ prints: Object.fromEntries(parts.flatMap((p) => (p.print ? [[p.key, p.print]] : []))), files } satisfies Built, null, 1))
   return { written, removed }
+}
+
+/** Packs what `writeFolder` wrote into a zip file beside the folder, for browsers that cannot open folders. Returns its path. */
+export async function writeZip(dir: string): Promise<string> {
+  const { files } = JSON.parse(readFileSync(`${dir}.built.json`, 'utf8')) as Built, out = `${dir}.zip`
+  const packed = zip(files.map((path) => ({ path: `${basename(dir)}/${path}`, data: new Uint8Array(readFileSync(join(dir, path))) })))
+  writeFileSync(out, new Uint8Array(await packed.arrayBuffer()))
+  return out
 }
