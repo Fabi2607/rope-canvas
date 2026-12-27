@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
 import { DocumentEditor } from './document/Editor'
 import { closeDoc, getDocState, libraryNow, openDoc, refreshLibrary, setDocState, showLanguage, useDocStore } from './document/store'
 import { Canvas } from './editor/Canvas'
@@ -96,7 +96,15 @@ async function start(): Promise<Design> {
   return zRigExample()
 }
 
-export function App() {
+/** For a program that the app is built into: what it shows above the app gets these, to open what it brings. */
+export interface HostProps {
+  onOpen: (d: Design) => Promise<void>
+  onOpenDoc: (d: Doc) => Promise<void>
+  /** One of the drawings of the open document. */
+  onEditDrawing: (id: string) => Promise<void>
+}
+
+export function App({ host: Host }: { host?: ComponentType<HostProps> }) {
   // Installing or removing a content pack changes what devices and styles look like: everything renders again.
   usePacks()
   const store = useStore()
@@ -250,6 +258,7 @@ export function App() {
   if (!ready) return <p className="loading">Opening your last design…</p>
   return (
     <div className="app">
+      {Host && <Host onOpen={open} onOpenDoc={openDocument} onEditDrawing={editDrawing} />}
       {doc && !drawing ? <DocumentEditor onKeep={keepDoc} onDesigns={showDesigns} onEditDrawing={editDrawing} onOpenDoc={openDocById} /> : <>
       <TopBar onDesigns={showDesigns} onBack={doc ? back : undefined} />
       {mode === 'sheet' ? <Sheet /> : (

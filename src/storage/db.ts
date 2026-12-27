@@ -10,10 +10,14 @@ export interface Version { key: number; designId: string; saved: number; design:
 const KEEP_VERSIONS = 20
 
 let opening: Promise<IDBDatabase> | null = null
+let name = 'rope-canvas-studio'
+
+/** Another database, chosen before anything is read: where one address serves several people, each has their own. */
+export const nameDatabase = (n: string): void => { name = n; opening = null }
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open('rope-canvas-studio', 6)
+    const req = indexedDB.open(name, 6)
     req.onupgradeneeded = (e) => {
       const db = req.result
       if (e.oldVersion < 1) {
