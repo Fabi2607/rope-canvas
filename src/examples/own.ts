@@ -118,7 +118,7 @@ function guidedLower(): Design {
     const load = seat('stretcher', 'stretcher', 'master', add(portOf(car, 'eye'), v(0, 26)), { scale: 0.85 })
     const [clip, device] = braked('control', v(-296, -236), portOf(car, 'eye'))
     return [...land, ...top, a, b, boulder, slung('far-sling', b, boulder), operator, receiver, clip, device, car, load,
-      rope('line', [on(a, 'bottom'), { ...on(car, 'left'), flip: true }, { ...on(car, 'right'), flip: true }, on(b, 'bottom')], { start: 'eight-loop', end: 'eight-loop' }),
+      rope('line', [on(a, 'bottom'), { ...on(car, 'left'), flip: true }, { ...on(car, 'right'), flip: true }, on(b, 'bottom')], { start: 'eight-loop', end: 'eight-loop', load: { tension: 1 } }),
       rope('control', [on(car, 'eye'), on(device, 'cam'), on(operator, 'hand', v(-8, 30)), at(-204, -4)], { start: 'eight-loop', color: BLUE }),
       cord('hang', [on(car, 'eye'), on(load, 'master')])]
   }
