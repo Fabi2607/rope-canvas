@@ -49,7 +49,7 @@ export default defineConfig({
   // React is found from here for a pack's sources in another repository (npm run pack).
   resolve: { dedupe: ['react', 'react-dom'] },
   test: {
-    include: ['*.test.ts', 'src/**/*.test.{ts,tsx}', 'packs/**/*.test.{ts,tsx}', ...(process.env.PACK ? [`${resolve(process.env.PACK)}/**/*.test.{ts,tsx}`] : [])],
+    include: ['*.test.ts', 'tools/folder/*.test.ts', 'src/**/*.test.{ts,tsx}', 'packs/**/*.test.{ts,tsx}', ...(process.env.PACK ? [`${resolve(process.env.PACK)}/**/*.test.{ts,tsx}`] : [])],
     exclude: ['**/node_modules/**'],
   },
 } as Parameters<typeof defineConfig>[0])

@@ -17,7 +17,7 @@ export const nameDatabase = (n: string): void => { name = n; opening = null }
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open(name, 5)
+    const req = indexedDB.open(name, 6)
     req.onupgradeneeded = (e) => {
       const db = req.result
       if (e.oldVersion < 1) {
@@ -32,6 +32,8 @@ function open(): Promise<IDBDatabase> {
       if (e.oldVersion < 4) db.createObjectStore('pictures', { keyPath: 'id' })
       // The states each design and document was exchanged in, apart from them: the editors save those as they are.
       if (e.oldVersion < 5) db.createObjectStore('exchange', { keyPath: 'key' })
+      // The folders on this computer that documents are saved in.
+      if (e.oldVersion < 6) db.createObjectStore('folders', { keyPath: 'id' })
     }
     req.onsuccess = () => {
       // A newer version of the app in another tab needs to upgrade: step aside, and open again when next needed.
@@ -109,8 +111,9 @@ export async function listDocs(): Promise<Doc[]> {
 }
 /** Deletes a document. Its releases stay: handbooks may be pinned to them. */
 export async function deleteDoc(id: string): Promise<void> {
-  const tx = (await open()).transaction('documents', 'readwrite')
+  const tx = (await open()).transaction(['documents', 'folders'], 'readwrite')
   tx.objectStore('documents').delete(id)
+  tx.objectStore('folders').delete(id)
   await finished(tx)
 }
 
@@ -183,6 +186,15 @@ export async function storeImport(r: ImportResult): Promise<void> {
   for (const [key, list] of Object.entries(r.known)) tx.objectStore('exchange').put({ key, known: list })
   await finished(tx)
   await saveReleases(r.releases)
+}
+
+/** The folder a document was last saved in or opened from, by the document's id. The browser may ask before it is used again. */
+export interface FolderLink { id: string; handle: FileSystemDirectoryHandle }
+export const listFolderLinks = async (): Promise<FolderLink[]> => result((await open()).transaction('folders').objectStore('folders').getAll())
+export async function saveFolderLink(link: FolderLink): Promise<void> {
+  const tx = (await open()).transaction('folders', 'readwrite')
+  tx.objectStore('folders').put(link)
+  await finished(tx)
 }
 
 /** Pictures that documents show. They are kept when a document is deleted: another document or a release may show them. */

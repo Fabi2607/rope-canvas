@@ -3,6 +3,7 @@ import { DocumentEditor } from './document/Editor'
 import { closeDoc, getDocState, libraryNow, openDoc, refreshLibrary, setDocState, showLanguage, useDocStore } from './document/store'
 import { Canvas } from './editor/Canvas'
 import { DesignsDialog } from './editor/DesignsDialog'
+import { ConflictDialog } from './editor/importing'
 import { Dock, Drawer } from './editor/Dock'
 import { useCompact } from './editor/device'
 import { Inspector } from './editor/Inspector'
@@ -96,7 +97,7 @@ async function start(): Promise<Design> {
 }
 
 /** What a host that the app is built into (nextcloud/) shows above the app, and how it opens what it brings. */
-export interface HostProps { onOpen: (d: Design) => Promise<void>; onOpenDoc: (d: Doc) => Promise<void> }
+export interface HostProps { onOpen: (d: Design) => Promise<void>; onOpenDoc: (d: Doc) => Promise<void>; /** One of the drawings of the open document. */ onEditDrawing: (id: string) => Promise<void> }
 
 export function App({ host: Host }: { host?: ComponentType<HostProps> }) {
   // Installing or removing a content pack changes what devices and styles look like: everything renders again.
@@ -252,7 +253,7 @@ export function App({ host: Host }: { host?: ComponentType<HostProps> }) {
   if (!ready) return <p className="loading">Opening your last design…</p>
   return (
     <div className="app">
-      {Host && <Host onOpen={open} onOpenDoc={openDocument} />}
+      {Host && <Host onOpen={open} onOpenDoc={openDocument} onEditDrawing={editDrawing} />}
       {doc && !drawing ? <DocumentEditor onKeep={keepDoc} onDesigns={showDesigns} onEditDrawing={editDrawing} onOpenDoc={openDocById} /> : <>
       <TopBar onDesigns={showDesigns} onBack={doc ? back : undefined} />
       {mode === 'sheet' ? <Sheet /> : (
@@ -274,6 +275,7 @@ export function App({ host: Host }: { host?: ComponentType<HostProps> }) {
       </>}
       {designs && <DesignsDialog onClose={close} onOpen={open} onOpenDoc={openDocument} onView={async (id) => { await viewExample(id) }} currentDoc={doc && !drawing ? doc.history.now.id : undefined} tab={designs} />}
       {manual !== null && <Suspense><Manual /></Suspense>}
+      <ConflictDialog />
       {message && <p className="toast" role="status">{message}</p>}
     </div>
   )

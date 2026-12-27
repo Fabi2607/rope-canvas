@@ -11,7 +11,7 @@ RopeCanvas is a drawing tool. Its simulation estimates the forces in a system at
 - **Knots:** rope ends take a figure-eight by default, or another knot such as a slip knot. Knots in the middle of a system (butterfly, clove hitch, load-sharing knot and others) are in the library under Knots.
 - The **Sheet** view turns the steps into an A4 instruction sheet with an equipment list, ready to print or save as PDF.
 - **Examples:** Designs → Examples holds ready-made drawings and example notices and handbooks; content packs add their own. They open to look at; “Edit a copy” makes one your own. While an example is open, the address of the page is a link to it.
-- Figures export as SVG and PNG. Project files (`.ropecanvas.json`) move designs between devices.
+- Figures export as SVG and PNG. Project files (`.ropecanvas.json`) move designs between devices. A document can also be saved as a [folder](docs/folder-format.md) with a file for each chapter, drawing and picture, or as a zip file of it.
 
 - Symbols come as **generic** or as a **specific product** from a content pack. Choose the set at the top of the library, search by product name, or switch a placed item under "Version"; its ropes stay attached.
 - **Content packs** (`*.ropecanvas-pack.json`, Designs → Content) bring other people's devices, document styles and examples. They hold data only and are checked when imported. Each lives in a repository of its own, such as `rope-canvas-petzl`; with it checked out next to this one, `PACK=../rope-canvas-petzl npm run pack` builds it into `packs/local/`, which the full build then has built in.
