@@ -10,6 +10,7 @@ import { ContentList } from './ContentList'
 import { Conflicts, importVersions, readAll, reportOf, type Ask } from './importing'
 import { MyDesigns, findableDesign } from './MyDesigns'
 import { MyDocuments, findableDoc } from './MyDocuments'
+import { placesNow, type Places } from './places'
 import { byHandbook, byName, topicsOf } from './shelves'
 import type { Design } from '../model/types'
 import { listDesigns, listDocs, listVersions, loadDesign, saveFolderLink, type Version } from '../storage/db'
@@ -40,6 +41,7 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, onView, currentDoc, 
   const [designs, setDesigns] = useState<Design[] | null>(null)
   const [versions, setVersions] = useState<Version[]>([])
   const [docs, setDocs] = useState<Doc[] | null>(null)
+  const [places, setPlaces] = useState<Places>(new Map())
   const [tab, setTab] = useState<Tab>(first)
   // One search for all lists: what is not in one may be in another.
   const [query, setQuery] = useState('')
@@ -57,6 +59,8 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, onView, currentDoc, 
       setDocs(await listDocs())
       setVersions(current ? await listVersions(current) : [])
     } catch { setDesigns([]); setDocs([]); say('Stored designs could not be read.') }
+    // The lists do not wait for it.
+    setPlaces(await placesNow())
   }, [current])
   useEffect(() => { if (!ref.current!.open) ref.current!.showModal(); void refresh() }, [refresh])
 
@@ -145,8 +149,8 @@ export function DesignsDialog({ onClose, onOpen, onOpenDoc, onView, currentDoc, 
         : <>
             {tab === 'content' && <div className="dialog-body"><ContentList /></div>}
             {tab === 'examples' && <Suspense fallback={<p className="hint">Loading examples…</p>}><ExamplesList query={query} onQuery={setQuery} onOpen={view} /></Suspense>}
-            {tab === 'mine' && designs && <MyDesigns designs={designs} docs={docs ?? []} topics={topics} known={known} versions={versions} query={query} words={words} onQuery={setQuery} current={current} onOpen={open} onChanged={refresh} />}
-            {tab === 'docs' && docs && <MyDocuments docs={docs} topics={topics} known={known} query={query} words={words} onQuery={setQuery} current={currentDoc} onOpen={openDoc} onChanged={refresh} />}
+            {tab === 'mine' && designs && <MyDesigns places={places} designs={designs} docs={docs ?? []} topics={topics} known={known} versions={versions} query={query} words={words} onQuery={setQuery} current={current} onOpen={open} onChanged={refresh} />}
+            {tab === 'docs' && docs && <MyDocuments places={places} docs={docs} topics={topics} known={known} query={query} words={words} onQuery={setQuery} current={currentDoc} onOpen={openDoc} onChanged={refresh} />}
             {searching && tab !== 'content' && counts[tab] === 0 && (
               <div className="nothing" role="status">
                 <p>Nothing here matches “{query.trim()}”.</p>

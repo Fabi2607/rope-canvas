@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
 import { textIn, type Doc } from '../model/documents'
+import { knownKey } from '../model/exchange'
 import { find, type Findable } from '../model/search'
 import { deleteDoc } from '../storage/db'
 import { Arrange, Chevron, FoldAll, Found, Group, SearchBar, TopicButton, useFolds, useKept } from './Browse'
 import { when } from './MyDesigns'
+import type { Places } from './places'
 import { byDate, byHandbook, byName, byTopic, docTitle, type Chapter } from './shelves'
 import { fileDoc } from './topics'
 
@@ -17,8 +19,8 @@ const ARRANGE = { handbook: 'Handbook', topic: 'Topic', changed: 'Last changed',
 /** A handbook with more chapters than this starts folded. */
 const FEW = 8
 
-export function MyDocuments({ docs, topics, known, query, words, onQuery, current, onOpen, onChanged }: {
-  docs: Doc[]; topics: Map<string, string>; known: string[]; query: string; words: string[]; onQuery: (q: string) => void; current?: string
+export function MyDocuments({ places, docs, topics, known, query, words, onQuery, current, onOpen, onChanged }: {
+  places: Places; docs: Doc[]; topics: Map<string, string>; known: string[]; query: string; words: string[]; onQuery: (q: string) => void; current?: string
   onOpen: (d: Doc) => void; onChanged: () => Promise<void>
 }) {
   const [arrange, setArrange] = useKept('documents', ARRANGE, 'handbook')
@@ -30,7 +32,7 @@ export function MyDocuments({ docs, topics, known, query, words, onQuery, curren
   const hit = (d: Doc, number?: string) => find(words, findableDoc(d, number, topics.get(d.id)))
 
   const row = (d: Doc, number?: string) => {
-    const at = searching ? hit(d, number)?.at : undefined, book = inBooks.get(d.id)
+    const at = searching ? hit(d, number)?.at : undefined, book = inBooks.get(d.id), place = places.get(knownKey('doc', d.id))
     const chapters = d.blocks.filter((b) => b.type === 'include').length
     const about = [
       d.id === current && 'Open now',
@@ -44,6 +46,7 @@ export function MyDocuments({ docs, topics, known, query, words, onQuery, curren
           <b>{number && <span className="number"><Found text={number} words={words} /></span>}<Found text={docTitle(d)} words={words} /></b>
           {at && <span><Found text={at} words={words} /></span>}
           <span>{about}</span>
+          {place && <span title={place}>{place}</span>}
         </button>
         <TopicButton name={docTitle(d)} own={d.topic} usual={topics.get(d.id)} known={known} onSet={async (t) => { await fileDoc(d, t); await onChanged() }} />
         {d.id !== current && (confirming === d.id

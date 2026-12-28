@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react'
 import type { Doc } from '../model/documents'
+import { knownKey } from '../model/exchange'
 import { newId } from '../model/ops'
 import { find, type Findable } from '../model/search'
 import type { Design } from '../model/types'
 import { deleteDesign, saveDesign, type Version } from '../storage/db'
 import { Arrange, FoldAll, Found, Group, SearchBar, Thumb, TopicButton, useFolds, useKept } from './Browse'
+import type { Places } from './places'
 import { byDate, byDocument, byName, byTopic, designTitle, docTitle, usersOf } from './shelves'
 import { fileDesign } from './topics'
 
@@ -13,8 +15,8 @@ export const findableDesign = (d: Design, topic = d.topic): Findable => ({ title
 
 const ARRANGE = { changed: 'Last changed', topic: 'Topic', document: 'Document', name: 'Name only' }
 
-export function MyDesigns({ designs, docs, topics, known, versions, query, words, onQuery, current, onOpen, onChanged }: {
-  designs: Design[]; docs: Doc[]; topics: Map<string, string>; known: string[]; versions: Version[]; query: string; words: string[]; onQuery: (q: string) => void; current: string | null
+export function MyDesigns({ places, designs, docs, topics, known, versions, query, words, onQuery, current, onOpen, onChanged }: {
+  places: Places; designs: Design[]; docs: Doc[]; topics: Map<string, string>; known: string[]; versions: Version[]; query: string; words: string[]; onQuery: (q: string) => void; current: string | null
   onOpen: (d: Design) => void; onChanged: () => Promise<void>
 }) {
   const [arrange, setArrange] = useKept('designs', ARRANGE, 'changed')
@@ -27,7 +29,7 @@ export function MyDesigns({ designs, docs, topics, known, versions, query, words
   const shelves = arrange === 'changed' ? byDate(here) : arrange === 'topic' ? byTopic(here, topics) : arrange === 'document' ? byDocument(here, docs, users) : [{ key: 'all', title: 'All', items: byName(here, designTitle) }]
 
   const card = (d: Design) => {
-    const used = users.get(d.id) ?? [], at = found.get(d)?.at
+    const used = users.get(d.id) ?? [], place = places.get(knownKey('design', d.id)), at = found.get(d)?.at
     return (
       <li key={d.id}>
         <button className="design" onClick={() => onOpen(d)} aria-current={d.id === current || undefined} title={designTitle(d)}>
@@ -35,6 +37,7 @@ export function MyDesigns({ designs, docs, topics, known, versions, query, words
           <b><Found text={designTitle(d)} words={words} /></b>
           {at && <span><Found text={at} words={words} /></span>}
           <span>{d.id === current && 'Open now, '}{d.steps.length} {d.steps.length === 1 ? 'step' : 'steps'}, {when(d.updated)}</span>
+          {place && <span title={place}>{place}</span>}
         </button>
         <div className="buttons">
           <button className="quiet" onClick={async () => { await saveDesign({ ...d, id: newId(), title: `${d.title} (copy)`, updated: Date.now() }); await onChanged() }}>Duplicate</button>
