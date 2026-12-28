@@ -1,10 +1,10 @@
 import { bundleOf, docRefs, type Doc, type Library } from '../model/documents'
 import type { Lang } from '../model/types'
 import { exported } from '../model/exchange'
-import { itemsOf, newFolder, partsOf, slug } from '../model/folder'
+import { itemsOf, newFolder, partsOf, slug, type Part } from '../model/folder'
 import { importVersions, readAll, type Ask } from '../editor/importing'
 import { loadKnown, loadLibrary, saveKnown } from '../storage/db'
-import { FolderChanged, FolderError, each, folderAt, isEmpty, type Handle, type OpenFolder } from '../storage/folders'
+import { FolderChanged, FolderError, each, folderAt, isEmpty, type Handle, type OpenFolder, type Progress } from '../storage/folders'
 import { zip } from '../storage/zip'
 import { getDocState, openDoc, refreshLibrary, showLanguage } from './store'
 
@@ -17,17 +17,17 @@ export async function zipOf(lib: Library, root: Doc, title: string): Promise<Blo
   return file
 }
 
-export interface FolderSaved { written: number; brought: number; copies: number }
+export interface FolderSaved { written: number; brought: number; copies: number; /** Files of parts that the document no longer uses. */ removed: number }
 
 /**
  * Saves a document in a folder, as it is stored on this device. What others changed there is brought in first, and
- * then only what differs is written. Null if the user cancels.
+ * then only what differs is written. Files of what the document no longer uses are removed. Null if the user cancels.
  */
-export async function saveInFolder(folder: OpenFolder, id: string, ask: Ask): Promise<FolderSaved | null> {
-  const done: FolderSaved = { written: 0, brought: 0, copies: 0 }
+export async function saveInFolder(folder: OpenFolder, id: string, ask: Ask, progress?: Progress): Promise<FolderSaved | null> {
+  const done: FolderSaved = { written: 0, brought: 0, copies: 0, removed: 0 }
   // Again only if a file changes between reading and writing, as when a sync client is at work.
   for (let turn = 0; turn < 4; turn++) {
-    const read = await readAll(folder)
+    const read = await readAll(folder, progress)
     // A part that cannot be read may be one that somebody else changed: writing over it would lose that.
     if (read.unreadable.length) throw new FolderError(`“${read.unreadable[0].path}” in the folder cannot be read. ${read.unreadable[0].reason} If the folder is still syncing, try again when it is done.`)
     if (read.roots.length && !read.roots.includes(id)) throw new FolderError('This folder holds another document. Choose another folder.')
@@ -40,7 +40,7 @@ export async function saveInFolder(folder: OpenFolder, id: string, ask: Ask): Pr
     if (!root) throw new FolderError('This document is no longer stored on this device.')
     const known = exported(await loadKnown(), itemsOf(bundleOf(lib, root)))
     const sizes = new Map(read.files.map((f) => [f.path, f.size]))
-    const parts = partsOf(lib, root, known, read.paths).filter((p) => {
+    const all = partsOf(lib, root, known, read.paths), parts = all.filter((p) => {
       if (p.print) return read.prints.get(p.key) !== p.print
       // Releases and pictures never change; a picture of another size has arrived only in part.
       return !read.paths.has(p.key) || (p.size !== undefined && sizes.get(p.path) !== p.size)
@@ -49,13 +49,22 @@ export async function saveInFolder(folder: OpenFolder, id: string, ask: Ask): Pr
     if (mark(await folder.list()) !== mark(read.files)) continue
     try {
       // Nothing refers to a picture before the documents are written, so those may go in any order.
-      await each(parts.filter((p) => p.size !== undefined), (p) => folder.write(p.path, p.content()), 4)
-      for (const p of parts) if (p.size === undefined) await folder.write(p.path, p.content())
+      let written = 0
+      const write = async (p: Part) => { await folder.write(p.path, p.content()); done.written++; progress?.('write', ++written, parts.length) }
+      await each(parts.filter((p) => p.size !== undefined), write, 4)
+      for (const p of parts) if (p.size === undefined) await write(p)
       // Their content is here now, and in the folder where it was kept.
-      for (const path of read.copies) await folder.remove(path)
+      for (const path of read.copies) { await folder.remove(path); done.copies++ }
+      // What the document in the folder used until now, and no longer does. All of it was brought in above, so it is
+      // still here. What it never used stays: somebody may be about to save a chapter that they have just added.
+      const keep = new Set(all.map((p) => p.key))
+      for (const key of read.used) {
+        const path = read.paths.get(key)
+        if (path && !keep.has(key)) { await folder.remove(path); done.removed++ }
+      }
     } catch (e) { if (e instanceof FolderChanged) continue; throw e }
     await saveKnown(known)
-    return { ...done, written: parts.length, copies: read.copies.length }
+    return done
   }
   throw new FolderError('The folder keeps changing. Wait until it has been synced, then try again.')
 }
@@ -92,10 +101,14 @@ export async function showAgain(id: string, lang: Lang): Promise<void> {
   if (d.languages.includes(lang)) showLanguage(lang)
 }
 
-export function savedReport(name: string, { written, brought, copies }: FolderSaved): string {
+/** What to show while a folder is read and written. */
+export const progressText = (...[what, done, of]: Parameters<Progress>): string => `${what === 'read' ? 'Reading' : 'Writing'} ${done} of ${of} files…`
+
+export function savedReport(name: string, { written, brought, copies, removed }: FolderSaved): string {
   const did = [
     written && `${written} ${written === 1 ? 'file' : 'files'} written`, brought && `${brought} ${brought === 1 ? 'change' : 'changes'} of others brought in`,
     copies && `${copies} ${copies === 1 ? 'second version' : 'second versions'} cleared up`,
+    removed && `${removed} unused ${removed === 1 ? 'file' : 'files'} removed`,
   ].filter(Boolean)
   return did.length ? `Saved in the folder “${name}”: ${did.join(', ')}.` : `The folder “${name}” is up to date.`
 }

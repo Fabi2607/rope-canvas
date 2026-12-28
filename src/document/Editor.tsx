@@ -20,7 +20,7 @@ import { FolderError, canUseFolders, chooseFolder, folderAt, mayWrite } from '..
 import { ZipError } from '../storage/zip'
 import { askInDialog } from '../editor/importing'
 import { say } from '../editor/store'
-import { folderOwner, placeIn, saveInFolder, savedReport, showAgain, zipOf } from './folders'
+import { folderOwner, placeIn, progressText, saveInFolder, savedReport, showAgain, zipOf } from './folders'
 import { usePacks } from '../packs/content'
 import { knownLoads } from '../simulation/loads'
 import { reckon } from '../simulation/reckon'
@@ -130,7 +130,7 @@ function DocBar({ s, onDesigns, onKeep }: { s: DocState } & Pick<EditorProps, 'o
   }
   // The folders on this computer that documents are saved in. A chapter is saved with its handbook.
   const [links, setLinks] = useState<FolderLink[]>([])
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(false), [progress, setProgress] = useState('')
   useEffect(() => { if (canUseFolders()) void listFolderLinks().then(setLinks, () => undefined) }, [doc.id])
   const owner = folderOwner(libraryNow(s), doc.id, new Set(links.map((l) => l.id))), link = links.find((l) => l.id === owner)
   const saveFolder = async (to?: FolderLink) => {
@@ -143,14 +143,14 @@ function DocBar({ s, onDesigns, onKeep }: { s: DocState } & Pick<EditorProps, 'o
       await saveDoc(getDocState()?.history.now ?? doc)
       const id = to?.id ?? doc.id, handle = to?.handle ?? await placeIn(chosen, id, shown || doc.kind)
       try {
-        const done = await saveInFolder(folderAt(handle), id, askInDialog)
+        const done = await saveInFolder(folderAt(handle), id, askInDialog, (...p) => setProgress(progressText(...p)))
         if (done) { await saveFolderLink({ id, handle }); setLinks(await listFolderLinks()) }
         say(done ? savedReport(handle.name, done) : 'Not saved in the folder.')
       } finally { await showAgain(doc.id, lang) }
     } catch (e) {
       if (!(e instanceof FolderError)) console.error(e)
       say(e instanceof FolderError ? e.message : 'The folder could not be saved. Your work is still on this device.')
-    } finally { setBusy(false) }
+    } finally { setBusy(false); setProgress('') }
   }
   const exportHtml = async () => {
     const html = await documentHtml(doc, libraryNow(s), lang, shown || 'Document')
@@ -162,7 +162,7 @@ function DocBar({ s, onDesigns, onKeep }: { s: DocState } & Pick<EditorProps, 'o
       <button onClick={onDesigns} aria-label="Designs"><Label icon="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" text="Designs" /></button>
       {s.viewing ? <ViewedTitle title={shown} onKeep={() => void onKeep()} /> : <>
       <input className="title" aria-label="Document title" placeholder={lang === original ? 'Untitled notice' : textIn(doc.title, original, original) || 'Untitled notice'} value={title} onChange={(e) => editDoc((d) => ({ ...d, title: withText(d.title, lang, e.target.value) }), 'doc title')} />
-      <span className={`saved ${s.saving}`} role="status">{s.saving === 'failed' ? 'Not saved. Export the document file to keep your work.' : s.saving === 'saving' ? 'Saving…' : 'Saved on this device'}</span>
+      <span className={`saved ${s.saving}`} role="status">{s.saving === 'failed' ? 'Not saved. Export the document file to keep your work.' : progress || (s.saving === 'saving' ? 'Saving…' : 'Saved on this device')}</span>
       </>}
       <div className="segments dark lang" role="group" aria-label="Language">
         {LANGS.filter((l) => !s.viewing || doc.languages.includes(l)).map((l) => (

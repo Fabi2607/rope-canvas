@@ -7,7 +7,7 @@ import { newFolder, partsOf } from '../model/folder'
 import { importLibrary, loadDoc, loadKnown, loadLibrary, saveDoc } from '../storage/db'
 import { FolderChanged, folderOf, type OpenFolder } from '../storage/folders'
 import { unzip } from '../storage/zip'
-import { folderOwner, saveInFolder, zipOf } from './folders'
+import { folderOwner, progressText, saveInFolder, zipOf } from './folders'
 
 /** A folder in memory that notes what is written to it. */
 function memory() {
@@ -44,10 +44,10 @@ async function others(m: ReturnType<typeof memory>, was: Doc, now: Doc, path = [
 
 it('writes everything once, then only what changed', async () => {
   const m = memory()
-  expect(await saveInFolder(m.folder, book.id, never)).toEqual({ written: 4, brought: 0, copies: 0 })
+  expect(await saveInFolder(m.folder, book.id, never)).toEqual({ written: 4, brought: 0, copies: 0, removed: 0 })
   expect(m.log.at(-1)).toBe('handbook.ropecanvas.json')
   m.log.length = 0
-  expect(await saveInFolder(m.folder, book.id, never)).toEqual({ written: 0, brought: 0, copies: 0 })
+  expect(await saveInFolder(m.folder, book.id, never)).toEqual({ written: 0, brought: 0, copies: 0, removed: 0 })
   await saveDoc(titled(two, 'Two, revised'))
   expect(await saveInFolder(m.folder, book.id, never)).toMatchObject({ written: 1 })
   expect(m.log).toEqual([expect.stringMatching(/^chapters\/two-/)])
@@ -58,7 +58,7 @@ it('brings in a chapter that somebody else changed, beside our own change to ano
   await saveInFolder(m.folder, book.id, never)
   await others(m, two, titled(two, 'Two by Ben'))
   await saveDoc(titled(one, 'One by Anna'))
-  expect(await saveInFolder(m.folder, book.id, never)).toEqual({ written: 1, brought: 1, copies: 0 })
+  expect(await saveInFolder(m.folder, book.id, never)).toEqual({ written: 1, brought: 1, copies: 0, removed: 0 })
   expect((await loadDoc(two.id))?.title.en).toBe('Two by Ben')
   expect(m.log).toEqual([expect.stringMatching(/^chapters\/one-/)])
 })
@@ -82,7 +82,7 @@ it('takes in a conflicted copy, and clears it up once its content is safe', asyn
   await saveInFolder(m.folder, book.id, never)
   const path = [...m.files.keys()].find((p) => p.includes('two'))!, copy = path.replace('.json', ' (conflicted copy 2026-12-27).json')
   await others(m, two, titled(two, 'Two by Ben'), copy)
-  expect(await saveInFolder(m.folder, book.id, never)).toEqual({ written: 1, brought: 1, copies: 1 })
+  expect(await saveInFolder(m.folder, book.id, never)).toEqual({ written: 1, brought: 1, copies: 1, removed: 0 })
   expect(m.log).toEqual([path, `- ${copy}`])
   expect((await loadDoc(two.id))?.title.en).toBe('Two by Ben')
 })
@@ -137,7 +137,44 @@ it('reads again where the place says that a file changed just before it was writ
     if (first) { first = false; await others(m, two, titled(two, 'Two by Ben')); throw new FolderChanged() }
     await m.folder.write(path, data)
   } }
-  expect(await saveInFolder(folder, book.id, never)).toEqual({ written: 1, brought: 1, copies: 0 })
+  expect(await saveInFolder(folder, book.id, never)).toEqual({ written: 1, brought: 1, copies: 0, removed: 0 })
   expect((await loadDoc(two.id))?.title.en).toBe('Two by Ben')
   expect(m.log).toEqual([expect.stringMatching(/^chapters\/one-/)])
+})
+
+it('removes the files of what the document no longer uses, once it is written, and no others', async () => {
+  const m = memory()
+  await saveInFolder(m.folder, book.id, never)
+  // Somebody is about to add a chapter: its file is there, the handbook does not name it yet.
+  const three: Doc = { ...newDoc(), id: `three${n}`, title: { en: 'Three' } }, early = 'chapters/three-123456.ropecanvas.json'
+  await m.folder.write(early, partsOf({ ...(await loadLibrary()), docs: [three] }, three, {})[0].content())
+  m.log.length = 0
+  await saveDoc({ ...book, blocks: book.blocks.slice(1), updated: book.updated + 1 })
+  expect(await saveInFolder(m.folder, book.id, never)).toEqual({ written: 1, brought: 0, copies: 0, removed: 2 })
+  expect(m.log[0]).toBe('handbook.ropecanvas.json')
+  expect(m.log.slice(1).sort()).toEqual([expect.stringMatching(/^- chapters\/one-/), expect.stringMatching(/^- pictures\//)])
+  expect(m.files.has(early)).toBe(true)
+  // The chapter is still here, with its picture, and goes back into the folder with the handbook.
+  expect((await loadDoc(one.id))?.title.en).toBe('One')
+  await saveDoc({ ...book, updated: book.updated + 2 })
+  expect(await saveInFolder(m.folder, book.id, never)).toMatchObject({ written: 3, removed: 0 })
+})
+
+it('keeps the file of a chapter that somebody changes while it is being removed', async () => {
+  const m = memory()
+  await saveInFolder(m.folder, book.id, never)
+  await saveDoc({ ...book, blocks: book.blocks.slice(0, 1), updated: book.updated + 1 })
+  const path = [...m.files.keys()].find((p) => p.includes('two'))!
+  const folder: OpenFolder = { ...m.folder, remove: async () => { await others(m, two, titled(two, 'Two by Ben')); throw new FolderChanged() } }
+  expect(await saveInFolder(folder, book.id, never)).toMatchObject({ written: 1, removed: 0 })
+  expect(new TextDecoder().decode(m.files.get(path)!.data)).toContain('Two by Ben')
+})
+
+it('says how far it is', async () => {
+  const m = memory(), said: string[] = []
+  await saveInFolder(m.folder, book.id, never, (...p) => said.push(progressText(...p)))
+  expect(said).toEqual([1, 2, 3, 4].map((i) => `Writing ${i} of 4 files…`))
+  said.length = 0
+  await saveInFolder(m.folder, book.id, never, (...p) => said.push(progressText(...p)))
+  expect(said.at(-1)).toBe('Reading 3 of 3 files…')
 })

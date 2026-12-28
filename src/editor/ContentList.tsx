@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { download } from '../export/files'
 import { PackError, type Pack, type PackStyle } from '../model/packs'
-import { allPacks, importPack, isBuiltIn, isOn, isStored, packFile, removePack, setLogo, turnPack, usePacks } from '../packs/content'
+import { allPacks, importPack, isBuiltIn, isOn, isStored, isSupplied, packFile, packSource, removePack, setLogo, turnPack, usePacks } from '../packs/content'
 import { say, setTool } from './store'
 
 /** Pictures a logo may be: kept small, since a style carries its logo in every document file and web page. */
@@ -52,7 +52,7 @@ const putDown = () => setTool('select')
 export function ContentList() {
   // Those turned off are listed too, to turn them on again.
   usePacks()
-  const packs = allPacks()
+  const packs = allPacks(), source = packSource()
   const file = useRef<HTMLInputElement>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
   const open = async (f: File) => {
@@ -72,10 +72,11 @@ export function ContentList() {
         <button className="primary" onClick={() => file.current!.click()}>Import a content pack</button>
         <input ref={file} type="file" accept=".json,application/json" hidden aria-label="Content pack file" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void open(f) }} />
       </div>
+      {source && <source.Panel />}
       {packs.length === 0 && <p className="hint">No content packs installed.</p>}
       <ul className="pack-list">
         {packs.map((p) => {
-          const where = isStored(p.id) ? (isBuiltIn(p.id) ? 'Changed on this device' : 'Imported') : 'Built into this app'
+          const there = isSupplied(p.id), where = there ? `From ${source?.name ?? 'elsewhere'}` : isStored(p.id) ? (isBuiltIn(p.id) ? 'Changed on this device' : 'Imported') : 'Built into this app'
           return (
             <li key={p.id} aria-label={p.name} className={isOn(p.id) ? undefined : 'off'}>
               <div className="pack-head">
@@ -84,10 +85,10 @@ export function ContentList() {
                 <label className="check"><input type="checkbox" checked={isOn(p.id)} onChange={(e) => { putDown(); turnPack(p.id, e.target.checked) }} />In use</label>
               </div>
               {p.about && <p className="hint">{p.about}</p>}
-              {isOn(p.id) && p.styles.map((s) => <Logo key={s.id} pack={p} s={s} />)}
+              {isOn(p.id) && !there && p.styles.map((s) => <Logo key={s.id} pack={p} s={s} />)}
               <div className="buttons">
                 <button onClick={() => download(`${p.id}.ropecanvas-pack.json`, packFile(p))}>Export pack file</button>
-                {isStored(p.id) && (confirming === p.id
+                {!there && isStored(p.id) && (confirming === p.id
                   ? <button className="danger" onClick={() => void remove(p.id)}>{isBuiltIn(p.id) ? 'Undo the changes' : 'Remove for good'}</button>
                   : <button onClick={() => setConfirming(p.id)}>{isBuiltIn(p.id) ? 'Undo changes…' : 'Remove…'}</button>)}
               </div>

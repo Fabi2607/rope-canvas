@@ -316,7 +316,7 @@ export const TEXT: Record<ChapterId, ReactNode> = {
       <li><b>Export → Folder as a zip file</b> works in every browser.</li>
       <li><b>Open it:</b> Designs → Documents → <b>Import folder</b>, or <b>Import project file</b> for the zip file.</li>
     </ul>
-    <p>Do not rename or change the pictures in the folder. Saving deletes no chapters: one you take out of a handbook stays in the folder, unused, until you delete it there.</p>
+    <p>Do not rename or change the pictures in the folder. If you take a chapter, drawing or picture out of a document, the next save removes its file from the folder. Chapters and drawings stay under Designs on your device.</p>
     <h3>Work on the same thing in turns</h3>
     <p>Import updates your copy if only the file has changed. If both sides have changed, you choose for each item: the file’s, your own, or both.</p>
     <h3>Backup</h3>

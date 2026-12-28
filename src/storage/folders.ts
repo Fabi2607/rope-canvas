@@ -17,6 +17,9 @@ export interface OpenFolder extends Folder {
 export class FolderError extends Error {}
 export class FolderChanged extends Error {}
 
+/** How far reading or writing a folder is, in files. */
+export type Progress = (what: 'read' | 'write', done: number, of: number) => void
+
 /** Does something with each, a few at a time: a folder on a server answers slowly, but several at once. */
 export async function each<T>(all: readonly T[], job: (x: T) => Promise<void>, atOnce = 6): Promise<void> {
   const rest = all.values()
