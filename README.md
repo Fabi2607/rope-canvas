@@ -74,6 +74,10 @@ Forgejo does this by itself: `.forgejo/workflows/deploy.yml` checks every push a
 | Space or middle button, drag | Pan |
 | ? | User manual |
 
+## Bugs and changes
+
+Please report bugs [on GitHub](https://github.com/Fabi2607/rope-canvas/issues), and those of the Nextcloud app [in its own repository](https://github.com/Fabi2607/nextcloud-rope-canvas/issues). The repositories there are copies of those on Forgejo, which overwrite them: changes are merged [on Forgejo](https://git.tsaro.io/RopeCanvas/rope-canvas).
+
 ## Product names
 
 Product names and trademarks belong to their owners. The product drawings are our own simplified illustrations, without logos. They are not supplied or endorsed by the manufacturers and do not replace the instructions for use.
