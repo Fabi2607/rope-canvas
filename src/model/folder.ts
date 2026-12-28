@@ -24,6 +24,8 @@ export interface FolderRead {
   /** Where each part is, and the fingerprint of what is there. */
   paths: Map<string, string>
   prints: Map<string, string>
+  /** What the documents at the top use of what is there, and what the further versions use. */
+  used: Set<string>
   /** The files of the further versions. */
   copies: string[]
   pictures: Map<string, FolderPicture>
@@ -147,7 +149,7 @@ export function readFolder(files: readonly FolderFile[], texts: ReadonlyMap<stri
     const b = bundleOf(lib, root)
     for (const x of itemsOf(b)) used.add(knownKey(x.of, x.item.id))
     for (const r of b.releases) used.add(releaseKey(r))
-    for (const p of b.pictures) if (!have(p.id)) wanted.add(p.id)
+    for (const p of b.pictures) { used.add(pictureKey(p.id)); if (!have(p.id)) wanted.add(p.id) }
     for (const d of b.docs) {
       const refs = [...designRefs(d).map((r) => ({ of: 'design' as const, id: r.design, pin: r.pin })), ...docRefs(d).map((r) => ({ of: 'doc' as const, id: r.doc, pin: r.pin }))]
       for (const { of, id, pin } of refs) {
@@ -172,7 +174,7 @@ export function readFolder(files: readonly FolderFile[], texts: ReadonlyMap<stri
     roots: tops.map((d) => d.id), versions: first.length ? [first, ...layers.filter(Boolean)].map((l) => ({ lib: join(l), known: knownOf(l) })) : [],
     paths: new Map([...main.map((v) => [v.key, v.path] as const), ...[...pictures].map(([id, p]) => [pictureKey(id), p.path] as const)]),
     prints: new Map(main.flatMap((v) => (v.print ? [[v.key, v.print] as const] : []))),
-    copies: further.map(({ v }) => v.path), pictures, wanted: [...wanted], missing: missing.size, unreadable,
+    used, copies: further.map(({ v }) => v.path), pictures, wanted: [...wanted], missing: missing.size, unreadable,
   }
 }
 

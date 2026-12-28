@@ -8,7 +8,8 @@ import type { Design } from './types'
  * has been exchanged in (`Known`): exporting adds the state it is sent in, importing keeps both sides'. An import then
  * tells for each one that is here already which side changed since: when the state here is one the file knows, only
  * the file changed; when the file's state is one known here, only this side did; otherwise both did, and the person
- * importing chooses.
+ * importing chooses. Someone may also have gone back to an earlier state, which both sides know: the last state exchanged
+ * here then tells whether this side changed since.
  */
 
 export type Kind = 'design' | 'doc'
@@ -40,7 +41,8 @@ export interface ImportPlan {
   hereKnown: Known
 }
 
-const merge = (...lists: (string[] | undefined)[]) => [...new Set(lists.flatMap((l) => l ?? []))].slice(-KNOWN_KEEP)
+/** The latest state comes last, also when it is one from before. */
+const merge = (...lists: (string[] | undefined)[]) => [...new Set(lists.flatMap((l) => l ?? []).reverse())].reverse().slice(-KNOWN_KEEP)
 const itemOf = (of: Kind, x: Design | Doc): Item => (of === 'design' ? { of, item: x as Design } : { of, item: x as Doc })
 const titleOf = (of: Kind, x: Design | Doc) => (of === 'design' ? (x as Design).title : Object.values((x as Doc).title).find(Boolean) ?? '')
 const releaseKey = (r: Release) => `${r.of} ${r.id} ${r.number}`
@@ -65,7 +67,8 @@ export function planImport(here: Library, hereKnown: Known, file: Library, fileK
     const base = { key, of, id: theirs.id, title: titleOf(of, theirs), theirs }
     if (!mine) return items.push({ ...base, action: 'add' })
     const m = fingerprint(itemOf(of, mine)), t = fingerprint(itemOf(of, theirs))
-    const action: Action = m === t ? 'same' : fileKnown[key]?.includes(m) ? 'update' : hereKnown[key]?.includes(t) ? 'keep' : 'conflict'
+    const last = hereKnown[key]?.at(-1), old = { mine: !!fileKnown[key]?.includes(m), theirs: !!hereKnown[key]?.includes(t) }
+    const action: Action = m === t ? 'same' : old.mine && (last === undefined || last === m) ? 'update' : old.theirs && (t === last || !old.mine) ? 'keep' : 'conflict'
     items.push({ ...base, action, mine })
   }
   for (const d of file.designs) look('design', d)

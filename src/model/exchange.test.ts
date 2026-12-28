@@ -78,6 +78,21 @@ describe('exchange', () => {
     expect(planImport(lib([design()]), {}, old, {}).items.map((x) => x.action)).toEqual(['conflict'])
   })
 
+  it('does not take going back to an earlier state for having changed nothing', () => {
+    const lib = (d: Design): Library => ({ designs: [d], docs: [], releases: [], pictures: [] })
+    const a = design(), b = edit(a, 'Second'), c = edit(a, 'Third'), key = 'design:d1'
+    const one = exported({}, [{ of: 'design', item: a }]), two = exported(one, [{ of: 'design', item: b }])
+    const act = (mine: Design, here: Known, theirs: Design, file: Known) => planImport(lib(mine), here, lib(theirs), file).items[0].action
+    // Saved as b, then undone here: the file still says b.
+    expect(act(a, two, b, two)).toBe('keep')
+    // The undone state is exchanged, and reaches somebody who has b and changed nothing.
+    const back = exported(two, [{ of: 'design', item: a }])
+    expect(back[key].at(-1)).toBe(one[key][0])
+    expect(act(b, two, a, back)).toBe('update')
+    // Undone here, while somebody else went on from b.
+    expect(act(a, two, c, exported(two, [{ of: 'design', item: c }]))).toBe('conflict')
+  })
+
   it('adds releases not here yet, and reports one whose number is here with other content', () => {
     const d = design()
     const here: Library = { ...lib([d]), releases: [{ of: 'design', id: 'd1', number: 1, saved: 1, note: '', design: d }] }

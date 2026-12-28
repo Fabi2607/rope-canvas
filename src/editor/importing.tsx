@@ -6,7 +6,7 @@ import type { Known } from '../model/file-format'
 import { pictureFrom, readFolder, isProjectFile, type FolderRead } from '../model/folder'
 import type { Design } from '../model/types'
 import { loadKnown, loadLibrary, saveDesign, saveDoc, storeImport } from '../storage/db'
-import { each, type Folder } from '../storage/folders'
+import { each, type Folder, type Progress } from '../storage/folders'
 import { when } from './MyDesigns'
 import { docTitle } from './shelves'
 import { getState, openDesign } from './store'
@@ -46,15 +46,20 @@ export function reportOf(results: ImportResult[]): string {
 }
 
 /** Reads a folder, with the pictures that are not here yet. */
-export async function readAll(folder: Folder): Promise<FolderRead & { files: Awaited<ReturnType<Folder['list']>> }> {
+export async function readAll(folder: Folder, progress?: Progress): Promise<FolderRead & { files: Awaited<ReturnType<Folder['list']>> }> {
   const files = await folder.list(), texts = new Map<string, string>()
-  await each(files.filter((f) => isProjectFile(f.path)), async ({ path }) => { texts.set(path, new TextDecoder().decode(await folder.read(path))) })
+  const projects = files.filter((f) => isProjectFile(f.path))
+  let done = 0, all = projects.length
+  const one = () => progress?.('read', ++done, all)
+  await each(projects, async ({ path }) => { texts.set(path, new TextDecoder().decode(await folder.read(path))); one() })
   const here = new Set((await loadLibrary()).pictures.map((p) => p.id))
   const read = readFolder(files, texts, (id) => here.has(id))
+  all += read.wanted.length
   await each(read.wanted, async (id) => {
     const at = read.pictures.get(id)!, p = pictureFrom(id, at, await folder.read(at.path))
     if (p) read.versions[0].lib.pictures.push(p)
     else read.unreadable.push({ path: at.path, reason: 'This picture was changed, or has not arrived in full.' })
+    one()
   })
   return { ...read, files }
 }
