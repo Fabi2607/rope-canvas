@@ -10,10 +10,13 @@ export interface Version { key: number; designId: string; saved: number; design:
 const KEEP_VERSIONS = 20
 
 let opening: Promise<IDBDatabase> | null = null
-let name = 'rope-canvas-studio'
+const USUAL = 'rope-canvas-studio'
+let name = USUAL
 
 /** Another database, chosen before anything is read: where one address serves several people, each has their own. */
 export const nameDatabase = (n: string): void => { name = n; opening = null }
+/** The key for something small in the browser's other storage, which that person has to themselves as well. */
+export const ownKey = (key: string): string => (name === USUAL ? key : `${name}-${key}`)
 
 function open(): Promise<IDBDatabase> {
   opening ??= new Promise<IDBDatabase>((resolve, reject) => {

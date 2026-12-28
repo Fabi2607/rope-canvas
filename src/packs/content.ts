@@ -1,11 +1,12 @@
+import type { ComponentType } from 'react'
 import { PackError, parsePack, toPackFile, withLogo, type Pack, type PackStyle } from '../model/packs'
-import { deletePack, listPacks, savePack } from '../storage/db'
+import { deletePack, listPacks, ownKey, savePack } from '../storage/db'
 import { installPacks, useInstalledPacks } from './install'
 import { LOCAL_PACKS } from './local'
 
 /**
  * Content packs on this device: those built into this build (none in the public one), then those imported, which are
- * stored and replace a built-in pack with the same id. Every stored pack is checked again whenever it is read.
+ * stored and replace a built-in pack with the same id, then those that a program containing the app supplies. Every stored pack is checked again whenever it is read.
  * A pack may be turned off: it stays on this device, but nothing of it is installed.
  */
 const BUILT_IN: Pack[] = LOCAL_PACKS.flatMap((text) => {
@@ -14,11 +15,25 @@ const BUILT_IN: Pack[] = LOCAL_PACKS.flatMap((text) => {
 })
 let stored: Pack[] = []
 
+/** Where a program that contains the app takes packs from: its name, and what the Content tab shows to choose them. */
+export interface PackSource { name: string; Panel: ComponentType }
+let source: PackSource | null = null, supplied: Pack[] = []
+export const packSource = () => source
+/** To be set before the app starts. */
+export const setPackSource = (s: PackSource): void => { source = s }
+export const isSupplied = (id: string) => supplied.some((p) => p.id === id)
+/** The packs from there, in place of those supplied before. They are not stored here, and can be changed only there. */
+export function supplyPacks(packs: Pack[]): void {
+  supplied = packs
+  install()
+}
+const fromThere = (p: Pack) => new PackError(`“${p.name}” comes from ${source?.name ?? 'elsewhere'} and can only be changed there.`)
+
 /** The ids of the packs turned off. Kept apart from the packs, where it can be read before the first drawing. */
 const OFF = 'rope-canvas-packs-off'
 function readOff(): Set<string> {
   try {
-    const ids: unknown = JSON.parse(localStorage.getItem(OFF) ?? '[]')
+    const ids: unknown = JSON.parse(localStorage.getItem(ownKey(OFF)) ?? '[]')
     return new Set(Array.isArray(ids) ? ids.filter((x) => typeof x === 'string') : [])
   } catch { return new Set() }
 }
@@ -26,7 +41,7 @@ let off = new Set<string>()
 export const isOn = (id: string) => !off.has(id)
 
 /** Every pack on this device, turned off or not. */
-export const allPacks = (): Pack[] => [...new Map([...BUILT_IN, ...stored].map((p) => [p.id, p])).values()]
+export const allPacks = (): Pack[] => [...new Map([...BUILT_IN, ...stored, ...supplied].map((p) => [p.id, p])).values()]
 const install = () => installPacks(allPacks().filter((p) => isOn(p.id)))
 
 function note(id: string, on: boolean): void {
@@ -34,7 +49,7 @@ function note(id: string, on: boolean): void {
   if (on) off.delete(id)
   else off.add(id)
   // Without storage it holds until the app is closed.
-  try { localStorage.setItem(OFF, JSON.stringify([...off])) } catch { /* nothing to do */ }
+  try { localStorage.setItem(ownKey(OFF), JSON.stringify([...off])) } catch { /* nothing to do */ }
 }
 /** Turns a pack on or off. */
 export function turnPack(id: string, on: boolean): void {
@@ -52,9 +67,9 @@ export function installBuiltIn(): void {
 }
 
 let loading: Promise<void> = Promise.resolve()
-/** Settles once the packs stored on this device are installed. */
+/** Settles once the packs stored on this device are installed, and those supplied at the start. */
 export const packsLoaded = () => loading
-export const loadPacks = () => (loading = readPacks())
+export const loadPacks = (supply?: Promise<void>) => (loading = Promise.all([readPacks(), supply]).then(() => undefined))
 
 /** Adds the stored packs. One that no longer passes the checks is left out, not lost: it stays stored. */
 async function readPacks(): Promise<void> {
@@ -65,6 +80,7 @@ async function readPacks(): Promise<void> {
 
 export async function importPack(text: string): Promise<Pack> {
   const pack = parsePack(text)
+  if (isSupplied(pack.id)) throw fromThere(pack)
   await savePack(pack)
   // Who imports a pack wants to use it.
   note(pack.id, true)
@@ -83,6 +99,7 @@ export async function removePack(id: string): Promise<void> {
 export async function setLogo(packId: string, styleId: string, logo: { src: string; height?: number; place?: string; clear?: number } | null): Promise<void> {
   const pack = allPacks().find((p) => p.id === packId)
   if (!pack) throw new PackError('That pack is not installed.')
+  if (isSupplied(packId)) throw fromThere(pack)
   const styles = pack.styles.map((s): PackStyle => (s.id === styleId ? withLogo(s, logo) : s))
   await savePack({ ...pack, styles })
   await loadPacks()
